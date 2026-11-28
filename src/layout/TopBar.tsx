@@ -1,7 +1,6 @@
 import { ArrowLeftIcon, ArrowRightIcon, SidebarSimpleIcon } from "@phosphor-icons/react";
 import { useEffect } from "react";
-import { history, useCanGo } from "@/features/chats";
-import { TabStrip } from "@/features/tabs";
+import { tabs, TabStrip, useCanGo } from "@/features/tabs";
 import { UpdateButton } from "@/features/updater";
 import { useShortcut, type ActionId } from "@/keybindings";
 import { isMac } from "@/lib/platform";
@@ -82,21 +81,21 @@ export function TopBar() {
 }
 
 /**
- * Back and forward through the chats the main pane showed, also on their
+ * Back and forward through the chats the shown tab showed, also on their
  * shortcuts and the mouse's side buttons.
  */
 function HistoryButtons() {
     const canBack = useCanGo(-1);
     const canForward = useCanGo(1);
-    useShortcut("goBack", history.back);
-    useShortcut("goForward", history.forward);
+    useShortcut("goBack", tabs.back);
+    useShortcut("goForward", tabs.forward);
     useEffect(() => {
         // Buttons 3 and 4: a mouse's back and forward side buttons.
         const onMouseUp = (event: MouseEvent) => {
             if (event.button !== 3 && event.button !== 4) return;
             event.preventDefault();
-            if (event.button === 3) history.back();
-            else history.forward();
+            if (event.button === 3) tabs.back();
+            else tabs.forward();
         };
         // Without this the webview would run its own (empty) history.
         const swallow = (event: MouseEvent) => {
@@ -112,13 +111,13 @@ function HistoryButtons() {
 
     return (
         <>
-            <IconButton label="Go back" shortcut="goBack" onClick={history.back} disabled={!canBack}>
+            <IconButton label="Go back" shortcut="goBack" onClick={tabs.back} disabled={!canBack}>
                 <ArrowLeftIcon className="size-4" />
             </IconButton>
             <IconButton
                 label="Go forward"
                 shortcut="goForward"
-                onClick={history.forward}
+                onClick={tabs.forward}
                 disabled={!canForward}
             >
                 <ArrowRightIcon className="size-4" />

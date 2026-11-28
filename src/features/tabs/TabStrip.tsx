@@ -13,14 +13,16 @@ import { tabClassName, tabCloseClassName, tabPressProps, useRevealActive, useSid
 
 /**
  * The open chats as tabs across the top bar, browser-like: a press shows one,
- * dragging reorders, middle-click or × closes, right-click for more. Past
+ * dragging reorders, middle-click or × closes, right-click for more. A chat
+ * picked elsewhere (the sidebar, a link) shows in the shown tab, which keeps
+ * its own back and forward; a new tab is asked for (`tabs.open`, "+"). Past
  * its room the strip scrolls (the wheel scrolls it sideways) and a menu after
  * it lists the tabs out of view; then "+" opens the new-chat view and an
  * empty strip still drags the window.
  */
 export function TabStrip() {
     const list = useTabsStore((s) => s.tabs);
-    const active = useChatsStore((s) => s.activeChatId);
+    const active = useTabsStore((s) => s.activeId);
     const scroller = useRef<HTMLDivElement>(null);
     const lone = isLoneNewTab(list);
     const hidden = useHiddenTabs(scroller, list);
@@ -59,9 +61,9 @@ export function TabStrip() {
             >
                 {list.map((tab, index) => (
                     <TabItem
-                        key={keyOf(tab)}
+                        key={tab.id}
                         tab={tab}
-                        active={tab === active}
+                        active={tab.id === active}
                         closable={!lone}
                         onPointerDown={(event) => drag(event, index)}
                     />
@@ -77,9 +79,6 @@ export function TabStrip() {
     );
 }
 
-/** A tab's `data-tab-key`: its chat id, or "new". */
-const keyOf = (tab: Tab) => tab ?? "new";
-
 /** The tabs not wholly in the strip's view, in strip order. */
 function useHiddenTabs(scroller: RefObject<HTMLDivElement | null>, list: Tab[]): Tab[] {
     const [hidden, setHidden] = useState<Tab[]>([]);
@@ -94,7 +93,7 @@ function useHiddenTabs(scroller: RefObject<HTMLDivElement | null>, list: Tab[]):
                     if (entry.intersectionRatio < 0.99) out.add(key);
                     else out.delete(key);
                 }
-                setHidden(list.filter((t) => out.has(keyOf(t))));
+                setHidden(list.filter((t) => out.has(t.id)));
             },
             { root, threshold: [0, 0.99] }
         );
@@ -124,7 +123,7 @@ function OverflowMenu({ hidden }: { hidden: Tab[] }) {
             </Tooltip>
             <Menu.Content align="end" sideOffset={6} className="max-h-96 w-64 min-w-0 overflow-y-auto">
                 {hidden.map((tab) => (
-                    <OverflowItem key={keyOf(tab)} tab={tab} />
+                    <OverflowItem key={tab.id} tab={tab} />
                 ))}
             </Menu.Content>
         </Menu>
@@ -133,9 +132,9 @@ function OverflowMenu({ hidden }: { hidden: Tab[] }) {
 
 /** A tab's chat (none for the new-chat view), its title, and whether it works or waits on the user. */
 function useTabChat(tab: Tab) {
-    const chat = useChatsStore((s) => (tab ? s.chats.find((c) => c.id === tab) : undefined));
-    const working = useWorking(tab);
-    const asking = useAsking(tab);
+    const chat = useChatsStore((s) => (tab.chatId ? s.chats.find((c) => c.id === tab.chatId) : undefined));
+    const working = useWorking(tab.chatId);
+    const asking = useAsking(tab.chatId);
     const title = chat ? chatTitle(chat) : UNTITLED;
     return { chat, title, working, asking };
 }
@@ -143,7 +142,7 @@ function useTabChat(tab: Tab) {
 function OverflowItem({ tab }: { tab: Tab }) {
     const { chat, title, working, asking } = useTabChat(tab);
     return (
-        <Menu.Item onClick={() => useChatsStore.getState().select(tab)}>
+        <Menu.Item onClick={() => tabs.select(tab.id)}>
             <TabIcon tab={tab} harness={chat?.config.harness} />
             <TabTitle title={title} working={working && !asking} />
         </Menu.Item>
@@ -162,12 +161,12 @@ function TabTitle({ title, working }: { title: string; working: boolean }) {
 
 /** A tab's mark: a pulsing dot while it waits on the user, the new-chat pencil, or the provider's mark. */
 function TabIcon({ tab, harness }: { tab: Tab; harness: HarnessId | undefined }) {
-    const asking = useAsking(tab);
+    const asking = useAsking(tab.chatId);
     return (
         <span className="flex w-3.5 shrink-0 justify-center">
             {asking ? (
                 <span role="img" aria-label="Needs your answer" className="size-1.5 animate-pulse rounded-full bg-warning" />
-            ) : tab === null ? (
+            ) : tab.chatId === null ? (
                 <NotePencilIcon className="size-3.5" />
             ) : (
                 <HarnessMark harness={harness} className="size-3" />
@@ -198,11 +197,11 @@ function TabItem({
                     role="tab"
                     aria-selected={active}
                     data-tab-active={active || undefined}
-                    data-tab-key={keyOf(tab)}
+                    data-tab-key={tab.id}
                     tabIndex={active ? 0 : -1}
                     {...tabPressProps({
-                        select: () => useChatsStore.getState().select(tab),
-                        close: closable ? () => tabs.close(tab) : undefined,
+                        select: () => tabs.select(tab.id),
+                        close: closable ? () => tabs.close(tab.id) : undefined,
                         onPointerDown
                     })}
                     className={cn(tabClassName(active), "w-48 min-w-24 gap-2")}
@@ -215,7 +214,7 @@ function TabItem({
                             data-tab-close
                             aria-label={`Close ${title}`}
                             tabIndex={-1}
-                            onClick={() => tabs.close(tab)}
+                            onClick={() => tabs.close(tab.id)}
                             className={tabCloseClassName(active)}
                         >
                             <XIcon className="size-3" />
@@ -242,16 +241,16 @@ function TabItem({
 
 function TabMenuItems({ tab, closable }: { tab: Tab; closable: boolean }) {
     const list = useTabsStore((s) => s.tabs);
-    const last = list.indexOf(tab) === list.length - 1;
+    const last = list.at(-1)?.id === tab.id;
     return (
         <>
-            <Menu.Item disabled={!closable} onClick={() => tabs.close(tab)}>
+            <Menu.Item disabled={!closable} onClick={() => tabs.close(tab.id)}>
                 Close
             </Menu.Item>
-            <Menu.Item disabled={list.length < 2} onClick={() => tabs.closeOthers(tab)}>
+            <Menu.Item disabled={list.length < 2} onClick={() => tabs.closeOthers(tab.id)}>
                 Close others
             </Menu.Item>
-            <Menu.Item disabled={last} onClick={() => tabs.closeToRight(tab)}>
+            <Menu.Item disabled={last} onClick={() => tabs.closeToRight(tab.id)}>
                 Close to the right
             </Menu.Item>
         </>

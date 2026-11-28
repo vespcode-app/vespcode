@@ -11,11 +11,13 @@ import {
     PencilSimpleIcon,
     PushPinIcon,
     PushPinSlashIcon,
+    TabsIcon,
     TrashIcon
 } from "@phosphor-icons/react";
 import { activity, chats, chatTitle, useChatsStore, useWorking } from "@/features/chats";
 import { handOff, handoffBlocked } from "@/features/chat/handoff";
 import { HarnessMark } from "@/features/models";
+import { tabs } from "@/features/tabs/store";
 import { cn } from "@/lib/cn";
 import { timeAgo, useMinuteClock } from "@/lib/time";
 import type { Chat } from "@/proto";
@@ -38,7 +40,9 @@ export const CARD_DWELL = 300;
  * since its last activity, with a dot while it has unread replies. The title
  * shimmers while it works. Idle chats are dimmed, so the others stand out.
  * The "⋯" button (on hover, over the status) and a right-click open the
- * same menu: Rename (in place), Pin, Archive, Delete. Resting on it shows
+ * same menu: Open in new tab, Rename (in place), Pin, Archive, Delete. A
+ * click shows it in the shown tab; with Ctrl/Cmd, or the middle button, it
+ * opens in a tab of its own behind that one. Resting on it shows
  * its card (`ChatCard`) beside the sidebar; a click or a menu hides it.
  * `nested` indents a chat an agent started under its parent's row. A chat
  * with such chats under it (`kids`) hides or shows them from a caret over
@@ -100,7 +104,18 @@ export function ChatRow({
                     ) : (
                         <button
                             type="button"
-                            onClick={() => chats.select(chat.id)}
+                            // As a browser's links: Ctrl/Cmd or the middle button opens a tab behind the shown one.
+                            onClick={(event) => {
+                                if (event.ctrlKey || event.metaKey) tabs.open(chat.id, true);
+                                else chats.select(chat.id);
+                            }}
+                            onAuxClick={(event) => {
+                                if (event.button === 1) tabs.open(chat.id, true);
+                            }}
+                            // Middle-click would otherwise start autoscroll.
+                            onMouseDown={(event) => {
+                                if (event.button === 1) event.preventDefault();
+                            }}
                             aria-current={active ? "page" : undefined}
                             className={cn(
                                 rowClassName(active),
@@ -267,7 +282,7 @@ function RowStatus({ chat, status }: { chat: Chat; status: ChatStatus }) {
     );
 }
 
-/** A chat's menu: Rename, Pin, Archive, Delete. The sidebar's rows and the chat's header share it. */
+/** A chat's menu: Open in new tab (unless it's the shown one), Rename, Pin, Archive, Delete. The sidebar's rows and the chat's header share it. */
 export function ChatMenuItems({
     chat,
     onRename,
@@ -284,8 +299,15 @@ export function ChatMenuItems({
     // A new chat carries this one on, with a summary of it.
     const working = useWorking(chat.id);
     const blocked = handoffBlocked(working, chat.lastMessageAt != null);
+    const shown = useChatsStore((s) => s.activeChatId === chat.id);
     return (
         <>
+            {!shown && (
+                <Menu.Item onClick={() => tabs.open(chat.id)}>
+                    <TabsIcon />
+                    Open in new tab
+                </Menu.Item>
+            )}
             <Menu.Item onClick={onRename}>
                 <PencilSimpleIcon />
                 Rename

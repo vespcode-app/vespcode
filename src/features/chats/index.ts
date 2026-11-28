@@ -10,7 +10,6 @@ export {
     useWorking,
     workDir
 } from "./store";
-export { history, useCanGo } from "./history";
 export { useChatsRuntime } from "./useChatsRuntime";
 export { AttachmentChip } from "./AttachmentChip";
 export { useImageViewer } from "./useImageViewer";

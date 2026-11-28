@@ -1,10 +1,11 @@
 import { create } from "zustand";
 import type { Attachment, InputResponse, Message, MessagesUpdate } from "@/proto";
 import { chatsApi, type Unwatch } from "@/features/chats/api";
-import { chats, useChatsStore } from "@/features/chats/store";
+import { useChatsStore } from "@/features/chats/store";
 import { useComposerStore } from "@/features/composer/store";
 import { git } from "@/features/git/store";
 import { settings } from "@/features/settings";
+import { tabs } from "@/features/tabs/store";
 import { errorMessage } from "@/lib/errors";
 import { toast } from "@/ui";
 import { newChatConfig } from "./config";
@@ -145,7 +146,7 @@ export async function send(prompt: string, attachments: Attachment[] = []) {
             if (useSetups.getState().draft?.error) return;
             return warn("Couldn't start a chat")(error);
         }
-        chats.select(chatId);
+        tabs.started(chatId);
     }
     await attach(chatId);
     await chatsApi.send(chatId, text, attachments).catch(warn("Couldn't send"));
