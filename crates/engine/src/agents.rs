@@ -1,4 +1,4 @@
-//! Agents running agents: a chat's agent starts chats of its own (Outcode's
+//! Agents running agents: a chat's agent starts chats of its own (VespCode's
 //! `start_chat` tool), its children. A child is an ordinary chat the user
 //! can open, answer and stop; it runs in its parent's folder and worktree
 //! with the parent's access and plan mode, and can't start chats itself.
@@ -8,7 +8,7 @@
 use std::collections::BTreeSet;
 use std::time::Duration;
 
-use outcode_proto::{Chat, ChatConfig, ChatsUpdate, HarnessId, Message, MessagePart, MessageRole, MessageStatus, ReasoningLevel};
+use vespcode_proto::{Chat, ChatConfig, ChatsUpdate, HarnessId, Message, MessagePart, MessageRole, MessageStatus, ReasoningLevel};
 use tokio::sync::mpsc;
 
 use crate::{Engine, EngineError, Result};

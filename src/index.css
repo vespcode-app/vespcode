@@ -136,7 +136,7 @@
     }
 }
 
-/* Outcode Slate, until the theme is applied on a first launch. */
+/* VespCode Slate, until the theme is applied on a first launch. */
 :root {
     --font-ui: "Geist Variable";
     color-scheme: dark;

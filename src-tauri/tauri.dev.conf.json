@@ -1,6 +1,6 @@
 {
-    "productName": "Outcode Dev",
-    "identifier": "com.outcode.dev",
+    "productName": "VespCode Dev",
+    "identifier": "com.vespcode.dev",
     "bundle": {
         "icon": [
             "icons/dev/32x32.png",

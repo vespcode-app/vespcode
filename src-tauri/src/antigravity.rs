@@ -1,8 +1,8 @@
 //! Antigravity as a provider (Settings › Providers): its status, signing in
 //! and out, updating it, the newest release, and the plan's quota.
 
-use outcode_harness::antigravity::provider::{self, SignInControl};
-use outcode_proto::{ProviderStatus, SignInStarted, UsageWindow};
+use vespcode_harness::antigravity::provider::{self, SignInControl};
+use vespcode_proto::{ProviderStatus, SignInStarted, UsageWindow};
 use serde_json::Value;
 use tauri::{AppHandle, State};
 use tauri_plugin_opener::OpenerExt;

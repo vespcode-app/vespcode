@@ -6,7 +6,7 @@
 use std::collections::HashSet;
 use std::time::Duration;
 
-use outcode_proto::ChatsUpdate;
+use vespcode_proto::ChatsUpdate;
 
 use crate::text_runs::{about_request, collect_text};
 use crate::{Engine, TextUse};

@@ -70,7 +70,7 @@ const useProjectsStore = create<ProjectsState>()(
             reorder: (order) => set({ order })
         }),
         {
-            name: "outcode.projects",
+            name: "vespcode.projects",
             storage: createJSONStorage(() => localStorage),
             partialize: (s) => ({ projects: s.projects, removed: s.removed, names: s.names, order: s.order })
         }

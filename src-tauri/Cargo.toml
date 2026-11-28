@@ -1,7 +1,7 @@
 [package]
 name = "app"
 version = "0.2.0"
-description = "Outcode desktop app"
+description = "VespCode desktop app"
 authors = ["ChillWoW"]
 license = "GPL-3.0-only"
 repository = "https://github.com/ChillWoW/outcode"
@@ -31,14 +31,16 @@ semver = "1"
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls-no-provider"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 fontdb = "0.24.0"
-outcode-proto.workspace = true
-outcode-harness.workspace = true
-outcode-store.workspace = true
-outcode-engine.workspace = true
-outcode-mcp.workspace = true
-outcode-git.workspace = true
-outcode-terminal.workspace = true
+vespcode-proto.workspace = true
+vespcode-harness.workspace = true
+vespcode-store.workspace = true
+vespcode-engine.workspace = true
+vespcode-mcp.workspace = true
+vespcode-git.workspace = true
+vespcode-terminal.workspace = true
 base64 = "0.22"
+# Where the system keeps an app's folders, for the move from Outcode (`migration.rs`).
+dirs = "7"
 # Walks a chat folder the way git sees it, for the `@` menu.
 ignore = "0.4"
 # The file panel's text search: ripgrep's matcher and searcher over that walk.

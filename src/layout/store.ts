@@ -222,7 +222,7 @@ export const useLayoutStore = create<LayoutState>()(
             };
         },
         {
-            name: "outcode.layout",
+            name: "vespcode.layout",
             version: 1,
             storage: createJSONStorage(() => localStorage),
             partialize: (s): FitInput => ({ open: s.open, widths: s.widths, usedAt: s.usedAt }),

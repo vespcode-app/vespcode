@@ -9,7 +9,7 @@
 //! the document still deserializes, so a bad field falls back to its previous
 //! value instead of failing the whole file.
 
-use outcode_proto::{AccessMode, ReasoningLevel};
+use vespcode_proto::{AccessMode, ReasoningLevel};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -53,7 +53,7 @@ impl Default for Settings {
     }
 }
 
-pub const DEFAULT_THEME: &str = "Outcode Slate";
+pub const DEFAULT_THEME: &str = "VespCode Slate";
 /// Bundled with the frontend, so always available.
 pub const DEFAULT_FONT_FAMILY: &str = "Geist";
 
@@ -287,7 +287,7 @@ pub enum IdleCompaction {
     /// first unless the user keeps the full history.
     #[default]
     OnReturn,
-    /// Just before its prompt cache expires Outcode sends `/compact` itself,
+    /// Just before its prompt cache expires VespCode sends `/compact` itself,
     /// while the app is open.
     BeforeCacheExpires,
     Off,
@@ -440,7 +440,7 @@ impl Default for WorktreesSettings {
         Self {
             location: String::new(),
             branch_naming: BranchNaming::Static,
-            branch_prefix: "outcode".into(),
+            branch_prefix: "vespcode".into(),
             delete_branch: false,
         }
     }
@@ -629,6 +629,10 @@ impl Settings {
         settings.version = SETTINGS_VERSION;
         let appearance = &mut settings.appearance;
         appearance.theme = non_empty(&appearance.theme, DEFAULT_THEME);
+        // The built-in themes' names from when VespCode was called Outcode.
+        if let Some(name) = appearance.theme.strip_prefix("Outcode ").filter(|n| ["Slate", "Chalk"].contains(n)) {
+            appearance.theme = format!("VespCode {name}");
+        }
         appearance.font_family = non_empty(&appearance.font_family, DEFAULT_FONT_FAMILY);
         appearance.code_font_family = appearance.code_font_family.trim().into();
         appearance.layout = LayoutColumn::normalize(&appearance.layout);

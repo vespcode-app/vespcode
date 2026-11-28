@@ -231,7 +231,7 @@ export type Settings = {
 export const DEFAULT_SETTINGS: Settings = {
     version: 1,
     appearance: {
-        theme: "Outcode Slate",
+        theme: "VespCode Slate",
         fontFamily: "Geist",
         codeFontFamily: "",
         layout: ["dock", "chats", "main", "tabs", "files"]
@@ -303,7 +303,7 @@ export const DEFAULT_SETTINGS: Settings = {
     worktrees: {
         location: "",
         branchNaming: "static",
-        branchPrefix: "outcode",
+        branchPrefix: "vespcode",
         deleteBranch: false
     },
     diffs: {

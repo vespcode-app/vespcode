@@ -1,4 +1,4 @@
-//! outcode-git — a project folder's branches and Outcode's worktrees, over
+//! vespcode-git — a project folder's branches and VespCode's worktrees, over
 //! the `git` the user has installed: list branches, switch, branch off one,
 //! delete one; add, restore and remove a chat's worktree; read its history;
 //! snapshot it as a turn starts, to show and undo what the turn changed.
@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
 
-use outcode_proto::{GitBranch, GitChanges, GitFileState, GitRepo, Worktree};
+use vespcode_proto::{GitBranch, GitChanges, GitFileState, GitRepo, Worktree};
 use tokio::process::Command;
 
 #[derive(Debug, thiserror::Error)]
@@ -54,7 +54,7 @@ impl Output {
                     .find_map(|p| line.strip_prefix(p))
                     .unwrap_or(line)
             })
-            // The hints after an error are about the git CLI, not Outcode.
+            // The hints after an error are about the git CLI, not VespCode.
             .filter(|line| !line.is_empty() && !line.starts_with("hint:"))
             .collect::<Vec<_>>()
             .join("\n");
@@ -762,10 +762,10 @@ mod tests {
         let dir = store.path().join("abc");
 
         // From a subfolder: the agent runs in the same one of the worktree.
-        let wt = add_worktree(&path.join("pkg/app"), &dir, None, "outcode", "Fix the login bug, please!")
+        let wt = add_worktree(&path.join("pkg/app"), &dir, None, "vespcode", "Fix the login bug, please!")
             .await
             .unwrap();
-        assert_eq!(wt.branch, "outcode/fix-the-login-bug-please");
+        assert_eq!(wt.branch, "vespcode/fix-the-login-bug-please");
         assert_eq!(wt.base, "main");
         assert!(Path::new(&wt.root).join(".git").exists());
         assert!(wt.path.replace('\\', "/").ends_with("/pkg/app"));
@@ -780,10 +780,10 @@ mod tests {
 
         // The same hint again gets a numbered branch.
         let dir2 = store.path().join("def");
-        let wt2 = add_worktree(path, &dir2, Some("main"), "outcode", "Fix the login bug, please!")
+        let wt2 = add_worktree(path, &dir2, Some("main"), "vespcode", "Fix the login bug, please!")
             .await
             .unwrap();
-        assert_eq!(wt2.branch, "outcode/fix-the-login-bug-please-2");
+        assert_eq!(wt2.branch, "vespcode/fix-the-login-bug-please-2");
 
         // Another prefix, or none.
         let wt3 = add_worktree(path, &store.path().join("ghi"), None, "me/", "Fix it").await.unwrap();

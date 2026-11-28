@@ -1,4 +1,4 @@
-//! outcode-engine — chats and their live runs, over the store.
+//! vespcode-engine — chats and their live runs, over the store.
 //!
 //! Each chat has at most one live run: started by its first prompt (resuming
 //! the CLI's session, so the agent remembers the chat), kept for the prompts
@@ -18,14 +18,14 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use outcode_git::GitError;
-use outcode_harness::{Harness, HarnessError, RunHandle};
-use outcode_proto::{
+use vespcode_git::GitError;
+use vespcode_harness::{Harness, HarnessError, RunHandle};
+use vespcode_proto::{
     AgentEvent, Attachment, BackgroundTask, BackgroundTaskKind, Chat, ChatConfig, ChatsUpdate, ContextWindow, DoneStatus,
     HarnessId, InputResponse, McpServer, MessagePart, MessagesUpdate, NewWorktree, QueuedPrompt, RunRequest, SecretRequest,
     Session, WorktreeStep, has_running_spawn, has_spawn,
 };
-use outcode_store::{Store, StoreError, Turn, new_id, now_ms};
+use vespcode_store::{Store, StoreError, Turn, new_id, now_ms};
 use tokio::sync::{mpsc, watch};
 
 mod agents;
@@ -68,7 +68,7 @@ fn task_label(task: &BackgroundTask) -> String {
 /// promised word of it, and none will come.
 fn lost_work_note(lost: &[String]) -> String {
     format!(
-        "[Note from Outcode, not the user: the session restarted. This background work was still running and \
+        "[Note from VespCode, not the user: the session restarted. This background work was still running and \
          ended with it, unfinished; no completion notice will arrive for it: {}. Restart what you still need.]",
         lost.join("; ")
     )
@@ -157,9 +157,9 @@ pub struct WorktreeOptions {
 impl Default for WorktreeOptions {
     fn default() -> Self {
         Self {
-            dir: std::env::temp_dir().join("outcode-worktrees"),
+            dir: std::env::temp_dir().join("vespcode-worktrees"),
             semantic: false,
-            prefix: "outcode".into(),
+            prefix: "vespcode".into(),
             delete_branch: false,
         }
     }
@@ -189,7 +189,7 @@ struct Shared {
     store: Store,
     hooks: Hooks,
     state: Mutex<State>,
-    /// Outcode's own MCP server, launched beside each chat's agent.
+    /// VespCode's own MCP server, launched beside each chat's agent.
     mcp: Mutex<Option<McpServer>>,
 }
 
@@ -301,11 +301,11 @@ impl Engine {
         engine.recover_handoffs();
         // Earlier launches' turn snapshots: unreachable now.
         let snapshots = engine.shared.hooks.turn_snapshots.clone();
-        std::thread::spawn(move || outcode_git::sweep_turn_snapshots(&snapshots));
+        std::thread::spawn(move || vespcode_git::sweep_turn_snapshots(&snapshots));
         engine
     }
 
-    /// Launches `server` (Outcode's MCP server) beside each run started from now on.
+    /// Launches `server` (VespCode's MCP server) beside each run started from now on.
     pub fn set_mcp(&self, server: Option<McpServer>) {
         *lock(&self.shared.mcp) = server;
     }
@@ -362,9 +362,9 @@ impl Engine {
             (options.prefix, hint.to_owned())
         };
         progress(WorktreeStep::CheckingOut {
-            branch: outcode_git::prefixed(&prefix, &outcode_git::branch_slug(&hint)),
+            branch: vespcode_git::prefixed(&prefix, &vespcode_git::branch_slug(&hint)),
         });
-        let made = outcode_git::add_worktree(Path::new(&cwd), &dir, worktree.base.as_deref(), &prefix, &hint).await?;
+        let made = vespcode_git::add_worktree(Path::new(&cwd), &dir, worktree.base.as_deref(), &prefix, &hint).await?;
         let saved = self.store().create_chat(cwd.clone(), config).and_then(|mut chat| {
             chat.worktree = Some(made.clone());
             self.store().save_chat(&chat)?;
@@ -373,7 +373,7 @@ impl Engine {
         let chat = match saved {
             Ok(chat) => chat,
             Err(e) => {
-                let _ = outcode_git::remove_worktree(Path::new(&cwd), &made).await;
+                let _ = vespcode_git::remove_worktree(Path::new(&cwd), &made).await;
                 return Err(e.into());
             }
         };
@@ -494,11 +494,11 @@ impl Engine {
             let delete_branch = (self.shared.hooks.worktrees)().delete_branch;
             tokio::spawn(async move {
                 let cwd = Path::new(&cwd);
-                if let Err(e) = outcode_git::remove_worktree(cwd, &worktree).await {
+                if let Err(e) = vespcode_git::remove_worktree(cwd, &worktree).await {
                     eprintln!("[engine] removing worktree {}: {e}", worktree.root);
                 } else if delete_branch
                     && cwd.is_dir()
-                    && let Err(e) = outcode_git::delete(cwd, &worktree.branch).await
+                    && let Err(e) = vespcode_git::delete(cwd, &worktree.branch).await
                 {
                     eprintln!("[engine] deleting branch {}: {e}", worktree.branch);
                 }
@@ -630,7 +630,7 @@ impl Engine {
 
         // Its folder may have been deleted since; bring it back first.
         if let Some(worktree) = &chat.worktree
-            && let Err(error) = outcode_git::restore_worktree(Path::new(&chat.cwd), worktree)
+            && let Err(error) = vespcode_git::restore_worktree(Path::new(&chat.cwd), worktree)
         {
             let message = format!("The chat's worktree is missing and couldn't be restored: {error}");
             self.fail_turn(watchers, &mut turn, message);

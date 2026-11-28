@@ -79,32 +79,32 @@ function seed() {
     };
     const DAY = 24 * HOUR;
     const harness = (id: HarnessId): Partial<Chat> => ({ config: seedConfig(id) });
-    const outcode = "C:\\dev\\outcode";
+    const vespcode = "C:\\dev\\vespcode";
     const website = "C:\\dev\\website";
     const api = "C:\\dev\\api-server";
 
-    // outcode: every kind of row, and enough of them for "Show more".
-    chat(outcode, "Sidebar chat list", 0.2 * HOUR);
-    chat(outcode, "Fix the resize handle", 5 * HOUR, { pinnedAt: now - HOUR });
-    chat(outcode, "Release checklist", 9 * DAY, { pinnedAt: now - 2 * HOUR, ...harness("codex") });
-    const orchestrator = chat(outcode, "Split the settings schema", 0.5 * HOUR);
-    const child = chat(outcode, "Migrate the theme settings", 0.4 * HOUR, { parentChatId: orchestrator });
-    chat(outcode, "Update the keybinding docs", 0.45 * HOUR, { parentChatId: orchestrator, ...harness("codex") });
-    const waiting = chat(outcode, "Collapse the sidebar", HOUR);
-    chat(outcode, undefined, 26 * HOUR);
-    chat(outcode, "Terminal tab titles on Windows", 2 * DAY, {
+    // vespcode: every kind of row, and enough of them for "Show more".
+    chat(vespcode, "Sidebar chat list", 0.2 * HOUR);
+    chat(vespcode, "Fix the resize handle", 5 * HOUR, { pinnedAt: now - HOUR });
+    chat(vespcode, "Release checklist", 9 * DAY, { pinnedAt: now - 2 * HOUR, ...harness("codex") });
+    const orchestrator = chat(vespcode, "Split the settings schema", 0.5 * HOUR);
+    const child = chat(vespcode, "Migrate the theme settings", 0.4 * HOUR, { parentChatId: orchestrator });
+    chat(vespcode, "Update the keybinding docs", 0.45 * HOUR, { parentChatId: orchestrator, ...harness("codex") });
+    const waiting = chat(vespcode, "Collapse the sidebar", HOUR);
+    chat(vespcode, undefined, 26 * HOUR);
+    chat(vespcode, "Terminal tab titles on Windows", 2 * DAY, {
         ...harness("antigravity"),
         worktree: {
-            root: "~/.outcode/worktrees/a1b2c3d4/outcode",
-            path: "~/.outcode/worktrees/a1b2c3d4/outcode",
-            branch: "outcode/terminal-tab-titles",
+            root: "~/.vespcode/worktrees/a1b2c3d4/vespcode",
+            path: "~/.vespcode/worktrees/a1b2c3d4/vespcode",
+            branch: "vespcode/terminal-tab-titles",
             base: "main"
         }
     });
-    chat(outcode, "A much longer chat title that has to be cut off somewhere in the row", 3 * DAY);
-    chat(outcode, "Updater retry on flaky networks", 5 * DAY, harness("codex"));
-    chat(outcode, "Toast stacking order", 12 * DAY);
-    const buried = chat(outcode, "Font fallback for CJK", 40 * DAY);
+    chat(vespcode, "A much longer chat title that has to be cut off somewhere in the row", 3 * DAY);
+    chat(vespcode, "Updater retry on flaky networks", 5 * DAY, harness("codex"));
+    chat(vespcode, "Toast stacking order", 12 * DAY);
+    const buried = chat(vespcode, "Font fallback for CJK", 40 * DAY);
 
     // website: one chat that replies while another is open.
     const replying = chat(website, "Landing page copy", 3 * DAY);
@@ -112,7 +112,7 @@ function seed() {
     chat(website, "Old experiment", 20 * DAY, { archived: true });
     chat(website, "Blog engine spike", 70 * DAY, { archived: true, ...harness("codex") });
 
-    if (devCompact) seedCompaction(devCompact, outcode);
+    if (devCompact) seedCompaction(devCompact, vespcode);
 
     // api-server: nothing going on.
     chat(api, "Rate limiter", 4 * DAY, harness("codex"));
@@ -497,12 +497,12 @@ export const dev = {
     ): Promise<Chat> {
         const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
         const words = (worktree.hint ?? "").toLowerCase().match(/[a-z0-9]+/g) ?? [];
-        const branch = `outcode/${words.slice(0, 5).join("-") || "chat"}`;
+        const branch = `vespcode/${words.slice(0, 5).join("-") || "chat"}`;
         onProgress?.({ step: "naming" });
         await wait(900);
         onProgress?.({ step: "checkingOut", branch });
         await wait(1200);
-        const root = `~/.outcode/worktrees/a1b2c3d4/${baseName(cwd) || "repo"}`;
+        const root = `~/.vespcode/worktrees/a1b2c3d4/${baseName(cwd) || "repo"}`;
         const chat = this.create(cwd, config);
         return save({ ...chat, worktree: { root, path: root, branch, base: worktree.base ?? "main" } });
     },
@@ -616,7 +616,7 @@ export const dev = {
         const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
         const image = /\.(png|jpe?g|gif|webp)$/i.test(name);
         const mimeType = image ? `image/${name.split(".").pop()!.toLowerCase().replace("jpg", "jpeg")}` : "text/plain";
-        const path = `C:\\Users\\dev\\.outcode.dev\\attachments\\${crypto.randomUUID()}\\${name}`;
+        const path = `C:\\Users\\dev\\.vespcode.dev\\attachments\\${crypto.randomUUID()}\\${name}`;
         urls.set(path, `data:${mimeType};base64,${data}`);
         return { path, name, mimeType, size: bytes.length };
     },

@@ -9,7 +9,7 @@ use std::io::Write;
 use std::path::{Component, Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use outcode_proto::{FileText, LineEnding, ReadOnlyReason, WriteOutcome};
+use vespcode_proto::{FileText, LineEnding, ReadOnlyReason, WriteOutcome};
 use tauri::ipc::Response;
 
 use crate::{blocking, err};
@@ -147,7 +147,7 @@ fn write(
 
     let dir = file.parent().ok_or("The file has no folder.")?;
     let stamp = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
-    let temp = dir.join(format!(".outcode-save-{}-{stamp}.tmp", std::process::id()));
+    let temp = dir.join(format!(".vespcode-save-{}-{stamp}.tmp", std::process::id()));
     let result = (|| {
         let mut out = std::fs::File::create(&temp).map_err(err)?;
         out.write_all(&bytes).map_err(err)?;

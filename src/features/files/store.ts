@@ -41,7 +41,7 @@ export const useFilesStore = create<FilesState>()(
             showIgnored: false
         }),
         {
-            name: "outcode.files",
+            name: "vespcode.files",
             version: 0,
             storage: createJSONStorage(() => localStorage),
             partialize: (s) => ({ expanded: s.expanded, showIgnored: s.showIgnored })

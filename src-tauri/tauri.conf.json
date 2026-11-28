@@ -1,9 +1,9 @@
 {
     "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-    "productName": "Outcode",
-    "mainBinaryName": "Outcode",
+    "productName": "VespCode",
+    "mainBinaryName": "VespCode",
     "version": "0.2.0",
-    "identifier": "com.outcode",
+    "identifier": "com.vespcode",
     "build": {
         "frontendDist": "../build",
         "devUrl": "http://localhost:1421",
@@ -13,7 +13,7 @@
     "app": {
         "windows": [
             {
-                "title": "Outcode",
+                "title": "VespCode",
                 "width": 1200,
                 "height": 800,
                 "minWidth": 900,

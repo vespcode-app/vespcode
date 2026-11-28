@@ -12,7 +12,7 @@ type TabsState = {
 
 export const useTabsStore = create<TabsState>()(
     persist(() => ({ tabs: [] as Tab[] }), {
-        name: "outcode.tabs",
+        name: "vespcode.tabs",
         storage: createJSONStorage(() => localStorage)
     })
 );

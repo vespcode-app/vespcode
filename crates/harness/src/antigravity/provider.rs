@@ -16,7 +16,7 @@ use std::process::Stdio;
 use std::sync::Arc;
 use std::time::Duration;
 
-use outcode_proto::{ProviderAccount, ProviderStatus, UsageWindow};
+use vespcode_proto::{ProviderAccount, ProviderStatus, UsageWindow};
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::{Child, ChildStdin, Command};
@@ -29,7 +29,7 @@ use crate::cli::{self, Output, failed};
 /// What ACP answers a signed-out CLI.
 pub(super) const SIGNED_OUT: &str = "Authentication required";
 
-/// The oldest `agy` Outcode drives: open model access over ACP.
+/// The oldest `agy` VespCode drives: open model access over ACP.
 pub const MIN_VERSION: [u32; 3] = [1, 5, 1];
 pub const INSTALL_URL: &str = "https://antigravity.google/docs/getting-started";
 /// Where Google's updater publishes each platform's newest release.
@@ -85,7 +85,7 @@ pub fn supported(version: &str) -> bool {
 
 fn too_old(version: &str) -> HarnessError {
     let [a, b, c] = MIN_VERSION;
-    failed(format!("Outcode needs agy {a}.{b}.{c} or newer (this is {version}); update it."))
+    failed(format!("VespCode needs agy {a}.{b}.{c} or newer (this is {version}); update it."))
 }
 
 /// The binary and its version, refused when too old to ask safely.
@@ -473,7 +473,7 @@ mod tests {
     }
 
     /// Reads this machine's agy (no turns, no quota spent, and signed out
-    /// no sign-in starts): `cargo test -p outcode-harness antigravity::provider::tests::live_status -- --ignored --nocapture`.
+    /// no sign-in starts): `cargo test -p vespcode-harness antigravity::provider::tests::live_status -- --ignored --nocapture`.
     #[tokio::test]
     #[ignore = "needs agy installed"]
     async fn live_status_and_usage() {
@@ -488,11 +488,11 @@ mod tests {
     }
 
     /// Signs in for real: prints the link, then waits for the code to be
-    /// written to `$OUTCODE_AGY_CODE_FILE`.
+    /// written to `$VESPCODE_AGY_CODE_FILE`.
     #[tokio::test]
     #[ignore = "needs a person to open the link and paste the code"]
     async fn live_sign_in() {
-        let file = std::path::PathBuf::from(std::env::var("OUTCODE_AGY_CODE_FILE").expect("OUTCODE_AGY_CODE_FILE"));
+        let file = std::path::PathBuf::from(std::env::var("VESPCODE_AGY_CODE_FILE").expect("VESPCODE_AGY_CODE_FILE"));
         let _ = std::fs::remove_file(&file);
         let sign_in = start_sign_in(None).await.unwrap();
         println!("LINK {}", sign_in.url());

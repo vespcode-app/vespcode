@@ -12,7 +12,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use outcode_proto::{ProviderAccount, ProviderStatus, UsageWindow};
+use vespcode_proto::{ProviderAccount, ProviderStatus, UsageWindow};
 use serde_json::{Value, json};
 use tokio::process::Command;
 use tokio::sync::Notify;
@@ -200,7 +200,7 @@ pub async fn install() -> Result<(), HarnessError> {
     cli::output_ok(installer, UPDATE_TIMEOUT, WHO).await?;
     if find(None).is_err() {
         return Err(failed(
-            "The installer finished, but `codex` wasn't found. Add it to PATH and restart Outcode.",
+            "The installer finished, but `codex` wasn't found. Add it to PATH and restart VespCode.",
         ));
     }
     Ok(())
@@ -372,7 +372,7 @@ mod tests {
         assert_eq!(rfc3339(951_782_400), "2000-02-29T00:00:00Z");
     }
 
-    /// Reads this machine's codex: `cargo test -p outcode-harness codex::provider -- --ignored --nocapture`.
+    /// Reads this machine's codex: `cargo test -p vespcode-harness codex::provider -- --ignored --nocapture`.
     #[tokio::test]
     #[ignore = "needs codex installed and signed in"]
     async fn live_status_and_usage() {

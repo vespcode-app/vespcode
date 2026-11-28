@@ -19,12 +19,17 @@ import type { ComponentType } from "react";
 import type { MessagePart, ToolCall } from "@/proto";
 import type { JsonValue } from "@/proto/serde_json/JsonValue";
 import type { ToolPart } from "../fold";
-import { OutcodeIcon } from "./OutcodeIcon";
+import { VespCodeIcon } from "./VespCodeIcon";
 
 export type { ToolPart };
 
-/** Outcode's own MCP server (`McpServer::OUTCODE`): its tools get the app's mark. */
-export const OUTCODE_SERVER = "outcode";
+/**
+ * Whether `server` is VespCode's own MCP server (`McpServer::VESPCODE`), whose
+ * tools get the app's mark; `outcode` in chats from before the rename.
+ */
+export function isOwnServer(server: string): boolean {
+    return server === "vespcode" || server === "outcode";
+}
 type ReasoningPart = Extract<MessagePart, { kind: "reasoning" }>;
 
 /**
@@ -250,9 +255,9 @@ export function iconOf(call: ToolCall): ToolIcon {
         case "todo":
             return ListChecksIcon;
         case "mcp":
-            if (call.server !== OUTCODE_SERVER) return PlugsConnectedIcon;
+            if (!isOwnServer(call.server)) return PlugsConnectedIcon;
             // Its browser tools act on a page, as a fetch reads one.
-            return call.tool.startsWith("browser_") ? GlobeIcon : OutcodeIcon;
+            return call.tool.startsWith("browser_") ? GlobeIcon : VespCodeIcon;
         case "subagent":
             return RobotIcon;
         default:

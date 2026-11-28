@@ -6,8 +6,8 @@
 
 use std::path::PathBuf;
 
-use outcode_harness::claude::{parse_env, split_args};
-use outcode_terminal::{Shell, Sink, Terminals};
+use vespcode_harness::claude::{parse_env, split_args};
+use vespcode_terminal::{Shell, Sink, Terminals};
 use serde::Serialize;
 use tauri::ipc::{Channel, InvokeBody, InvokeResponseBody, Request};
 use tauri::{AppHandle, State, Webview};
@@ -45,7 +45,7 @@ fn shell(app: &AppHandle, settings: &TerminalSettings, cwd: Option<String>) -> S
         args: (!settings.shell_args.is_empty()).then(|| split_args(&settings.shell_args)),
         env: parse_env(&settings.env),
         cwd: cwd.filter(|dir| !dir.is_empty()).map(PathBuf::from),
-        term_program: Some(("Outcode".into(), app.package_info().version.to_string())),
+        term_program: Some(("VespCode".into(), app.package_info().version.to_string())),
     }
 }
 

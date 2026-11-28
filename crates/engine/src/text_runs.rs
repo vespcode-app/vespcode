@@ -4,8 +4,8 @@
 
 use std::time::Duration;
 
-use outcode_harness::{HarnessError, Run};
-use outcode_proto::{AgentEvent, DoneStatus};
+use vespcode_harness::{HarnessError, Run};
+use vespcode_proto::{AgentEvent, DoneStatus};
 
 use crate::{Engine, TextUse};
 

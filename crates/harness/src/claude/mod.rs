@@ -50,7 +50,7 @@ use std::process::Stdio;
 use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
 
-use outcode_proto::{
+use vespcode_proto::{
     AccessMode, AgentEvent, ApprovalDecision, Catalog, DoneStatus, HarnessId, InputResponse, RunRequest, SlashCommand,
     UserInputAnswer, UserInputQuestion,
 };
@@ -72,10 +72,10 @@ pub use models::catalog;
 pub use overrides::{configure, parse_env, split_args};
 
 const NAME: &str = "claude";
-const INITIALIZE_ID: &str = "outcode_initialize";
+const INITIALIZE_ID: &str = "vespcode_initialize";
 /// Asked once `initialize` answers: the context window, before the first
 /// turn's `result` would report it.
-const CONTEXT_USAGE_ID: &str = "outcode_context_usage";
+const CONTEXT_USAGE_ID: &str = "vespcode_context_usage";
 /// How long the first prompt waits on the `initialize` response.
 const INITIALIZE_WAIT: Duration = Duration::from_secs(5);
 /// How long an interrupted turn may take to report its end before the run
@@ -246,7 +246,7 @@ fn start(request: RunRequest, binary: Option<&Path>, text: bool) -> Result<Run, 
     let exe = find(binary)?;
     let mut cmd = overrides::command(&exe);
     cmd.args(ARGS)
-        // Set when Outcode itself runs inside Claude Code; the child would
+        // Set when VespCode itself runs inside Claude Code; the child would
         // otherwise think it's nested.
         .env_remove("CLAUDECODE")
         .stdin(Stdio::piped())
@@ -636,13 +636,13 @@ impl Session {
                 if (access, plan) != (self.access, self.plan) {
                     self.access = access;
                     self.plan = plan;
-                    let id = self.control_id("outcode_mode");
+                    let id = self.control_id("vespcode_mode");
                     self.write(wire::set_permission_mode_line(&id, permission_mode(access, plan)));
                 }
                 Ok(())
             }
             RunCommand::StopTask { task_id } => {
-                let id = self.control_id("outcode_stop");
+                let id = self.control_id("vespcode_stop");
                 self.write(wire::stop_task_line(&id, &task_id));
                 Ok(())
             }
@@ -655,7 +655,7 @@ impl Session {
                     self.first_deadline = None;
                     return self.end_turn(DoneStatus::Interrupted).await;
                 }
-                let id = self.control_id("outcode_interrupt");
+                let id = self.control_id("vespcode_interrupt");
                 self.write(wire::interrupt_line(&id));
                 // Whatever the turn waited on is refused, so it can stop.
                 for request_id in std::mem::take(&mut self.pending).into_keys() {
@@ -746,7 +746,7 @@ impl Session {
     /// the last plan left it in the access mode.
     fn enter_plan(&mut self) {
         if self.plan {
-            let id = self.control_id("outcode_mode");
+            let id = self.control_id("vespcode_mode");
             self.write(wire::set_permission_mode_line(&id, "plan"));
         }
     }
@@ -858,14 +858,14 @@ async fn wait_or_kill(child: &mut Child) -> Option<std::process::ExitStatus> {
 
 /// The inline `--mcp-config` JSON for an injected server. `timeout` (ms) is
 /// how long one of its tool calls may run.
-fn mcp_config_arg(mcp: &outcode_proto::McpServer) -> String {
+fn mcp_config_arg(mcp: &vespcode_proto::McpServer) -> String {
     serde_json::json!({
         "mcpServers": {
             &mcp.name: {
                 "command": mcp.command,
                 "args": mcp.args,
                 "env": mcp.env,
-                "timeout": outcode_proto::McpServer::TOOL_TIMEOUT_SECS * 1000,
+                "timeout": vespcode_proto::McpServer::TOOL_TIMEOUT_SECS * 1000,
             }
         }
     })
@@ -874,7 +874,7 @@ fn mcp_config_arg(mcp: &outcode_proto::McpServer) -> String {
 
 #[cfg(test)]
 mod tests {
-    use outcode_proto::UserInputOption;
+    use vespcode_proto::UserInputOption;
     use serde_json::json;
 
     use super::*;

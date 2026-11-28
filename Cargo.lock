@@ -69,6 +69,7 @@ name = "app"
 version = "0.2.0"
 dependencies = [
  "base64 0.22.1",
+ "dirs",
  "fontdb",
  "grep-matcher",
  "grep-regex",
@@ -76,13 +77,6 @@ dependencies = [
  "ignore",
  "log",
  "notify",
- "outcode-engine",
- "outcode-git",
- "outcode-harness",
- "outcode-mcp",
- "outcode-proto",
- "outcode-store",
- "outcode-terminal",
  "reqwest",
  "rustls",
  "semver",
@@ -99,6 +93,13 @@ dependencies = [
  "tempfile",
  "tokio",
  "trash",
+ "vespcode-engine",
+ "vespcode-git",
+ "vespcode-harness",
+ "vespcode-mcp",
+ "vespcode-proto",
+ "vespcode-store",
+ "vespcode-terminal",
  "webview2-com",
  "windows-core",
 ]
@@ -2994,90 +2995,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "outcode-engine"
-version = "0.0.1"
-dependencies = [
- "outcode-git",
- "outcode-harness",
- "outcode-proto",
- "outcode-store",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
-]
-
-[[package]]
-name = "outcode-git"
-version = "0.0.1"
-dependencies = [
- "ignore",
- "outcode-proto",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "uuid",
-]
-
-[[package]]
-name = "outcode-harness"
-version = "0.0.1"
-dependencies = [
- "base64 0.22.1",
- "filetime",
- "outcode-proto",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "tokio",
-]
-
-[[package]]
-name = "outcode-mcp"
-version = "0.0.1"
-dependencies = [
- "outcode-harness",
- "outcode-proto",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
- "uuid",
-]
-
-[[package]]
-name = "outcode-proto"
-version = "0.0.1"
-dependencies = [
- "serde",
- "serde_json",
- "ts-rs",
-]
-
-[[package]]
-name = "outcode-store"
-version = "0.0.1"
-dependencies = [
- "outcode-proto",
- "rusqlite",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "uuid",
-]
-
-[[package]]
-name = "outcode-terminal"
-version = "0.0.1"
-dependencies = [
- "libc",
- "portable-pty",
- "sysinfo",
- "thiserror 2.0.21",
-]
-
-[[package]]
 name = "pango"
 version = "0.18.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5324,6 +5241,90 @@ name = "version_check"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
+
+[[package]]
+name = "vespcode-engine"
+version = "0.0.1"
+dependencies = [
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "vespcode-git",
+ "vespcode-harness",
+ "vespcode-proto",
+ "vespcode-store",
+]
+
+[[package]]
+name = "vespcode-git"
+version = "0.0.1"
+dependencies = [
+ "ignore",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "uuid",
+ "vespcode-proto",
+]
+
+[[package]]
+name = "vespcode-harness"
+version = "0.0.1"
+dependencies = [
+ "base64 0.22.1",
+ "filetime",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "vespcode-proto",
+]
+
+[[package]]
+name = "vespcode-mcp"
+version = "0.0.1"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "uuid",
+ "vespcode-harness",
+ "vespcode-proto",
+]
+
+[[package]]
+name = "vespcode-proto"
+version = "0.0.1"
+dependencies = [
+ "serde",
+ "serde_json",
+ "ts-rs",
+]
+
+[[package]]
+name = "vespcode-store"
+version = "0.0.1"
+dependencies = [
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "uuid",
+ "vespcode-proto",
+]
+
+[[package]]
+name = "vespcode-terminal"
+version = "0.0.1"
+dependencies = [
+ "libc",
+ "portable-pty",
+ "sysinfo",
+ "thiserror 2.0.21",
+]
 
 [[package]]
 name = "vswhom"

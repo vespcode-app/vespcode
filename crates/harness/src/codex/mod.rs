@@ -33,10 +33,10 @@
 //! - ⚠ App-servers starting together race on `$CODEX_HOME`'s SQLite and one
 //!   dies: they start one at a time, with retries ([`rpc::start`]).
 //!
-//! [`AgentEvent::Subagent`]: outcode_proto::AgentEvent::Subagent
-//! [`AgentEvent::PromptSuggestion`]: outcode_proto::AgentEvent::PromptSuggestion
-//! [`InputRequest::Approval`]: outcode_proto::InputRequest::Approval
-//! [`InputRequest::Plan`]: outcode_proto::InputRequest::Plan
+//! [`AgentEvent::Subagent`]: vespcode_proto::AgentEvent::Subagent
+//! [`AgentEvent::PromptSuggestion`]: vespcode_proto::AgentEvent::PromptSuggestion
+//! [`InputRequest::Approval`]: vespcode_proto::InputRequest::Approval
+//! [`InputRequest::Plan`]: vespcode_proto::InputRequest::Plan
 
 mod models;
 mod normalize;
@@ -50,7 +50,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use outcode_proto::{Catalog, ChatConfig, HarnessId, RunRequest, SlashCommand};
+use vespcode_proto::{Catalog, ChatConfig, HarnessId, RunRequest, SlashCommand};
 use serde_json::json;
 
 use crate::{BoxFuture, Harness, HarnessError, Run, cli};

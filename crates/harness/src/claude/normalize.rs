@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use outcode_proto::{
+use vespcode_proto::{
     AgentEvent, BackgroundTask, BackgroundTaskKind, CompactionStatus, DoneStatus, FinishedTask, TaskEnd,
     TodoItem, TodoStatus, ToolCall,
 };

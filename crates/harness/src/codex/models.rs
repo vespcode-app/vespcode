@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use outcode_proto::{Model, ReasoningLevel};
+use vespcode_proto::{Model, ReasoningLevel};
 use serde_json::{Value, json};
 
 use super::rpc;
@@ -158,7 +158,7 @@ fn str_field<'a>(value: &'a Value, key: &str) -> Option<&'a str> {
 
 #[cfg(test)]
 mod tests {
-    use outcode_proto::ChatConfig;
+    use vespcode_proto::ChatConfig;
 
     use super::*;
 

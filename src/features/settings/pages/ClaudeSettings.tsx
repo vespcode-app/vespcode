@@ -65,7 +65,7 @@ const IDLE_COMPACTION: Option<IdleCompaction>[] = [
 
 const IDLE_COMPACTION_HINT: Record<IdleCompaction, string> = {
     "on-return": "Over 200k tokens and idle past the prompt cache: the next prompt compacts first",
-    "before-cache-expires": "Over 200k tokens: compacted just before the prompt cache expires, while Outcode is open",
+    "before-cache-expires": "Over 200k tokens: compacted just before the prompt cache expires, while VespCode is open",
     off: "Coming back to a big idle chat re-reads all of it uncached"
 };
 
@@ -172,7 +172,7 @@ function AccessSection() {
     );
 }
 
-/** Applied to every `claude` Outcode starts; a running chat picks them up from its next session. */
+/** Applied to every `claude` VespCode starts; a running chat picks them up from its next session. */
 function AdvancedSection() {
     const launchArgs = useSetting("claude", "launchArgs");
     const env = useSetting("claude", "env");

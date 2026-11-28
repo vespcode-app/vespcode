@@ -2,7 +2,7 @@
 //! A `$name` in a prompt that names a skill also sends that skill as a
 //! `skill` input, as the Codex TUI does.
 
-use outcode_proto::{CommandKind, SlashCommand};
+use vespcode_proto::{CommandKind, SlashCommand};
 use serde_json::Value;
 
 #[derive(Debug, Clone, PartialEq)]

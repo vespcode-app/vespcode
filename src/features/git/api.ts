@@ -16,7 +16,7 @@ const fake = {
         { name: "main", age: 2 },
         { name: "feat/branch-picker", age: 0.2 },
         { name: "fix/sidebar-scroll", age: 30 },
-        { name: "outcode/dark-mode", age: 5 }
+        { name: "vespcode/dark-mode", age: 5 }
     ]
 };
 
@@ -28,7 +28,7 @@ function fakeRepo(cwd: string): GitRepo {
             current: b.name === fake.current,
             merged: b.name === fake.current || b.name === "main",
             committedAt: now - b.age * HOUR,
-            worktree: b.name.startsWith("outcode/") ? "~/.outcode/worktrees/x" : undefined
+            worktree: b.name.startsWith("vespcode/") ? "~/.vespcode/worktrees/x" : undefined
         }))
         .sort((a, b) => (b.committedAt ?? 0) - (a.committedAt ?? 0));
     return { root: cwd, branch: fake.current, commit: "5c93f90", changes: 0, branches };

@@ -58,7 +58,7 @@ export function notify(kind: NotificationKind, chatId: string | null, test = fal
     playSound(prefs[SOUND[kind]], prefs.volume);
     if (prefs.desktop) {
         const chat = useChatsStore.getState().chats.find((c) => c.id === chatId);
-        const title = chat ? chatTitle(chat) : "Outcode";
+        const title = chat ? chatTitle(chat) : "VespCode";
         const body = chat ? `${BODY[kind]} · ${projects.name(chat.cwd)}` : BODY[kind];
         void desktop(title, body);
     }

@@ -4,7 +4,7 @@
 
 use std::collections::HashSet;
 
-use outcode_proto::{AccessMode, InputRequest, ToolCall, UserInputOption, UserInputQuestion};
+use vespcode_proto::{AccessMode, InputRequest, ToolCall, UserInputOption, UserInputQuestion};
 use serde_json::Value;
 
 use super::normalize::decode_tool_use;
@@ -71,10 +71,10 @@ pub(super) fn ask(
                 AccessMode::AutoAcceptEdits => edit,
                 AccessMode::Supervised => false,
             };
-            // Outcode's own tools act through Outcode itself: never asked about.
-            let outcode = tool.strip_prefix("mcp__outcode__").is_some();
+            // VespCode's own tools act through VespCode itself: never asked about.
+            let vespcode = tool.strip_prefix("mcp__vespcode__").is_some();
             let key = key(tool, input);
-            if free || outcode || allowed.contains(&key) {
+            if free || vespcode || allowed.contains(&key) {
                 return None;
             }
             let call = decode_tool_use(tool, input);

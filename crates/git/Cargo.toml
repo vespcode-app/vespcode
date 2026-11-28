@@ -1,12 +1,12 @@
 [package]
-name = "outcode-git"
+name = "vespcode-git"
 version = "0.0.1"
 edition = "2024"
 license = "GPL-3.0-only"
 publish = false
 
 [dependencies]
-outcode-proto.workspace = true
+vespcode-proto.workspace = true
 ignore = "0.4"
 thiserror.workspace = true
 tokio.workspace = true

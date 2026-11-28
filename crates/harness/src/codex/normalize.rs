@@ -8,7 +8,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use outcode_proto::{AgentEvent, CompactionStatus, DoneStatus, TodoItem, TodoStatus, ToolCall};
+use vespcode_proto::{AgentEvent, CompactionStatus, DoneStatus, TodoItem, TodoStatus, ToolCall};
 use serde_json::Value;
 
 #[derive(Default)]

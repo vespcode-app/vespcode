@@ -59,7 +59,7 @@ export const useDocsStore = create<{ docs: Record<string, Doc> }>()(() => ({ doc
 /** Editor preferences, kept on this device. */
 export const useEditorPrefs = create<{ wrap: boolean }>()(
     persist((): { wrap: boolean } => ({ wrap: false }), {
-        name: "outcode.editor",
+        name: "vespcode.editor",
         version: 0,
         storage: createJSONStorage(() => localStorage)
     })

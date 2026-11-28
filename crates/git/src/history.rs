@@ -6,7 +6,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::time::Duration;
 
-use outcode_proto::{
+use vespcode_proto::{
     GitCommitDetail, GitHistoryCommit, GitHistoryComparison, GitHistoryPage, GitHistoryRef,
     GitHistoryRefKind,
 };

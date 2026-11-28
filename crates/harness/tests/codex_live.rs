@@ -1,13 +1,13 @@
 //! Against the installed `codex`, on the account's default model at low
 //! effort, so it spends a few tokens:
 //!
-//!     cargo test -p outcode-harness --test codex_live -- --ignored --test-threads 1
+//!     cargo test -p vespcode-harness --test codex_live -- --ignored --test-threads 1
 
 use std::time::Duration;
 
-use outcode_harness::codex::{Codex, Options};
-use outcode_harness::{Harness, Run};
-use outcode_proto::{
+use vespcode_harness::codex::{Codex, Options};
+use vespcode_harness::{Harness, Run};
+use vespcode_proto::{
     AccessMode, AgentEvent, ApprovalDecision, ChatConfig, DoneStatus, InputRequest, InputResponse, ReasoningLevel,
     RunRequest, ToolCall,
 };
@@ -31,7 +31,7 @@ fn request(prompt: &str, cwd: &std::path::Path) -> RunRequest {
 }
 
 fn scratch(name: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("outcode-codex-{name}"));
+    let dir = std::env::temp_dir().join(format!("vespcode-codex-{name}"));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir

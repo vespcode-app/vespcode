@@ -1,6 +1,6 @@
-//! outcode-store — Outcode's durable state, under one data directory:
+//! vespcode-store — VespCode's durable state, under one data directory:
 //!
-//! - `outcode.db` (SQLite): chats and messages. Each row keeps the proto type
+//! - `vespcode.db` (SQLite): chats and messages. Each row keeps the proto type
 //!   as JSON, plus the columns queries need.
 //! - `journals/{chatId}.jsonl`: every event of every run, as it arrived
 //!   (see [`journal`]).
@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use outcode_proto::{
+use vespcode_proto::{
     AgentEvent, Attachment, Chat, ChatConfig, DoneStatus, Message, MessagePart, MessageRole, MessageStatus, fold_event, stamp_event,
 };
 use rusqlite::{Connection, OptionalExtension, params};
@@ -78,11 +78,78 @@ pub struct Turn {
     dirty: bool,
 }
 
+const DB: &str = "vespcode.db";
+/// The database's file name from when VespCode was called Outcode.
+const LEGACY_DB: &str = "outcode.db";
+
+/// Finishes moving a data folder from `from` to `dir`, once its files are in
+/// `dir`: gives the database today's name, and points the attachment paths
+/// kept in messages and journals (absolute ones) at `dir`.
+pub fn relocate(dir: &Path, from: &Path) -> Result<()> {
+    if dir.join(LEGACY_DB).exists() {
+        for suffix in ["", "-wal", "-shm"] {
+            let (legacy, db) = (dir.join(format!("{LEGACY_DB}{suffix}")), dir.join(format!("{DB}{suffix}")));
+            // A database made here meanwhile gives way, whole.
+            match std::fs::remove_file(&db) {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
+                _ => {}
+            }
+            if legacy.exists() {
+                std::fs::rename(legacy, db)?;
+            }
+        }
+    }
+
+    // As a path is written inside JSON, its backslashes doubled; and inside a
+    // tool result, itself a string of JSON, doubled again.
+    let in_json = |text: &str| -> Result<String> {
+        let quoted = serde_json::to_string(text)?;
+        Ok(quoted[1..quoted.len() - 1].to_owned())
+    };
+    let attachments = |dir: &Path| dir.join("attachments").to_string_lossy().into_owned();
+    let (mut old, mut new) = (attachments(from), attachments(dir));
+    let mut swaps = Vec::new();
+    for _ in 0..2 {
+        (old, new) = (in_json(&old)?, in_json(&new)?);
+        swaps.push((old.clone(), new.clone()));
+    }
+    swaps.dedup();
+
+    if dir.join(DB).exists() {
+        let db = Connection::open(dir.join(DB))?;
+        for (old, new) in &swaps {
+            db.execute(
+                "UPDATE messages SET data = replace(data, ?1, ?2) WHERE instr(data, ?1) > 0",
+                params![old, new],
+            )?;
+        }
+    }
+    let journals = match std::fs::read_dir(dir.join("journals")) {
+        Ok(journals) => journals,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(e.into()),
+    };
+    for entry in journals {
+        let path = entry?.path();
+        if path.extension().is_none_or(|e| e != "jsonl") {
+            continue;
+        }
+        // A line torn by a crash needn't be UTF-8; the rest is kept as it is.
+        let bytes = std::fs::read(&path)?;
+        let text = String::from_utf8_lossy(&bytes);
+        if swaps.iter().any(|(old, _)| text.contains(old)) {
+            let moved = swaps.iter().fold(text.into_owned(), |text, (old, new)| text.replace(old, new));
+            std::fs::write(&path, moved)?;
+        }
+    }
+    Ok(())
+}
+
 impl Store {
     pub fn open(dir: impl AsRef<Path>) -> Result<Self> {
         let dir = dir.as_ref();
         std::fs::create_dir_all(dir)?;
-        let db = Connection::open(dir.join("outcode.db"))?;
+        let db = Connection::open(dir.join(DB))?;
         db.pragma_update(None, "journal_mode", "WAL")?;
         db.pragma_update(None, "foreign_keys", true)?;
         migrate(&db)?;
@@ -324,7 +391,7 @@ impl Store {
     // Recovery
 
     /// Run once at boot, before any run starts. Closes every turn that was
-    /// streaming when Outcode stopped: its message is rebuilt from the
+    /// streaming when VespCode stopped: its message is rebuilt from the
     /// journal, ended with an error, and the journal capped with a `Done`.
     /// Returns the ids of the messages it closed.
     pub fn recover(&self) -> Result<Vec<String>> {
@@ -356,7 +423,7 @@ impl Store {
             let now = now_ms();
             for event in [
                 AgentEvent::Error {
-                    message: "Outcode closed while this turn was running.".into(),
+                    message: "VespCode closed while this turn was running.".into(),
                 },
                 AgentEvent::Done {
                     status: DoneStatus::Interrupted,
@@ -484,7 +551,7 @@ pub fn now_ms() -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use outcode_proto::ToolCall;
+    use vespcode_proto::ToolCall;
 
     fn store() -> (tempfile::TempDir, Store) {
         let dir = tempfile::tempdir().unwrap();
@@ -576,7 +643,7 @@ mod tests {
             // Within the save interval: journaled, not yet saved.
             store.record(&mut turn, &text("reply")).unwrap();
             (chat.id, turn.assistant.id.clone())
-            // Dropped without a Done: Outcode "crashed".
+            // Dropped without a Done: VespCode "crashed".
         };
 
         let store = Store::open(dir.path()).unwrap();
@@ -590,5 +657,44 @@ mod tests {
         assert!(matches!(&message.parts[1], MessagePart::Error { .. }));
         // Idempotent: nothing left to recover.
         assert!(store.recover().unwrap().is_empty());
+    }
+
+    #[test]
+    fn relocate_renames_the_database_and_repoints_attachments() {
+        let (old, new) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let (chat_id, name) = {
+            let store = Store::open(old.path()).unwrap();
+            let chat = store.create_chat("/a", ChatConfig::default()).unwrap();
+            let attachment = store.save_attachment("shot.png", b"png").unwrap();
+            let shown = AgentEvent::ToolResult {
+                id: "t1".into(),
+                is_error: false,
+                output: Some(serde_json::json!({ "attachment": attachment }).to_string()),
+            };
+            let (mut turn, _) = store.start_turn(&chat.id, Some("look"), vec![attachment.clone()]).unwrap();
+            store.record(&mut turn, &shown).unwrap();
+            store.record(&mut turn, &AgentEvent::Done { status: DoneStatus::Completed }).unwrap();
+            (chat.id, Path::new(&attachment.path).strip_prefix(old.path()).unwrap().to_owned())
+        };
+        // The move: every file, the database under its old name.
+        for entry in std::fs::read_dir(old.path()).unwrap() {
+            let entry = entry.unwrap();
+            let name = entry.file_name().to_string_lossy().replace("vespcode.db", LEGACY_DB);
+            std::fs::rename(entry.path(), new.path().join(name)).unwrap();
+        }
+
+        relocate(new.path(), old.path()).unwrap();
+
+        let store = Store::open(new.path()).unwrap();
+        let messages = store.messages(&chat_id).unwrap();
+        let moved = new.path().join(name);
+        assert_eq!(Path::new(&messages[0].attachments[0].path), moved);
+        assert!(store.is_attachment(&moved));
+        // The tool result too, in the message and in the journal.
+        let old_name = old.path().file_name().unwrap().to_string_lossy().into_owned();
+        let journal = std::fs::read_to_string(new.path().join("journals").join(format!("{chat_id}.jsonl"))).unwrap();
+        assert!(!journal.contains(&old_name), "{journal}");
+        assert!(!serde_json::to_string(&messages).unwrap().contains(&old_name));
+        assert!(!new.path().join(LEGACY_DB).exists());
     }
 }

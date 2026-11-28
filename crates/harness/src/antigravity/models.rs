@@ -8,7 +8,7 @@
 use std::path::Path;
 use std::time::Duration;
 
-use outcode_proto::{Model, ReasoningLevel};
+use vespcode_proto::{Model, ReasoningLevel};
 
 use crate::cli;
 use crate::models::{Cache, Models};

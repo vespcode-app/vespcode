@@ -40,7 +40,7 @@ function UpdatesSection() {
     const prerelease = channel.value === "prerelease";
 
     return (
-        <SettingsSection title="Outcode">
+        <SettingsSection title="VespCode">
             <StatusRow />
             <SwitchRow
                 label="Check automatically"
@@ -78,7 +78,7 @@ function StatusRow() {
         if (isTauri) getVersion().then(setVersion, () => {});
     }, []);
 
-    const current = version ? `Outcode ${version}` : "Outcode";
+    const current = version ? `VespCode ${version}` : "VespCode";
     const working = isInstalling(state);
     const description = checking ? (
         "Checking…"
@@ -87,13 +87,13 @@ function StatusRow() {
     ) : state.phase === "failed" ? (
         <span className="text-danger">Update failed: {state.error}</span>
     ) : state.phase === "downloading" ? (
-        `Downloading Outcode ${state.update.version}…${
+        `Downloading VespCode ${state.update.version}…${
             state.progress === undefined ? "" : ` ${Math.round(state.progress * 100)}%`
         }`
     ) : state.phase === "installing" ? (
         "Restarting…"
     ) : state.phase === "available" ? (
-        `Outcode ${state.update.version} is available`
+        `VespCode ${state.update.version} is available`
     ) : checkedAt ? (
         `${current} is up to date · checked ${agoLabel(checkedAt, now)}`
     ) : (

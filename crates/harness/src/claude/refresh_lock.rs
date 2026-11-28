@@ -1,4 +1,4 @@
-//! Claude Code's OAuth refresh lock, waited out before Outcode stops a Claude
+//! Claude Code's OAuth refresh lock, waited out before VespCode stops a Claude
 //! process.
 //!
 //! A Claude.ai login's refresh token is single-use: each refresh rotates the
@@ -6,7 +6,7 @@
 //! token endpoint answers. A CLI killed in between leaves a spent refresh
 //! token (or a lock nobody holds), and the next CLI's turn fails with
 //! `authentication_failed`. The login has always expired after the PC was
-//! off for a few hours, so the first CLI Outcode starts is often the one
+//! off for a few hours, so the first CLI VespCode starts is often the one
 //! doing the refresh.
 //!
 //! The CLI serialises refreshes across processes with a proper-lockfile
@@ -95,7 +95,7 @@ mod tests {
 
     /// A fresh `claude` config folder under the temp dir.
     fn config(test: &str) -> PathBuf {
-        let root = std::env::temp_dir().join(format!("outcode-refresh-lock-{test}-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("vespcode-refresh-lock-{test}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let config = root.join("claude");
         std::fs::create_dir_all(&config).unwrap();

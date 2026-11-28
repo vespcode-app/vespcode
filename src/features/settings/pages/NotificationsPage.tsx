@@ -36,7 +36,7 @@ function AlertsSection() {
             />
             <SwitchRow
                 label="Only in the background"
-                description="Stay quiet while Outcode's window is focused"
+                description="Stay quiet while VespCode's window is focused"
                 keywords="background focus focused window quiet mute foreground"
                 setting={onlyInBackground}
             />

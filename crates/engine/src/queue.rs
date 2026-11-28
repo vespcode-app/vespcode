@@ -1,9 +1,9 @@
 //! Each chat's queue: prompts sent while a turn runs (or while a handoff's
-//! summary is written) wait here, in the chat's [`Session`](outcode_proto::Session),
+//! summary is written) wait here, in the chat's [`Session`](vespcode_proto::Session),
 //! and go one by one as turns end. After the user stops a turn the queue is
 //! held until a turn they start ends, or one is sent now.
 
-use outcode_proto::{MessagePart, QueuedPrompt};
+use vespcode_proto::{MessagePart, QueuedPrompt};
 
 use crate::{Engine, Result, State};
 

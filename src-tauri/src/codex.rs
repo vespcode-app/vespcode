@@ -1,8 +1,8 @@
 //! Codex as a provider (Settings › Providers): its status, signing in and
 //! out, installing and updating it, the newest release, and the plan's usage.
 
-use outcode_harness::codex::provider::{self, SignInControl};
-use outcode_proto::{ProviderStatus, SignInStarted, UsageWindow};
+use vespcode_harness::codex::provider::{self, SignInControl};
+use vespcode_proto::{ProviderStatus, SignInStarted, UsageWindow};
 use tauri::{AppHandle, State};
 use tauri_plugin_opener::OpenerExt;
 

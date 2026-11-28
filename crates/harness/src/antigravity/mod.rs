@@ -24,8 +24,8 @@
 //!   within a few seconds is reported interrupted anyway.
 //! - Models come from `agy models`, cached and refreshed in the background.
 //!
-//! [`InputRequest::Approval`]: outcode_proto::InputRequest::Approval
-//! [`InputRequest::Questions`]: outcode_proto::InputRequest::Questions
+//! [`InputRequest::Approval`]: vespcode_proto::InputRequest::Approval
+//! [`InputRequest::Questions`]: vespcode_proto::InputRequest::Questions
 
 mod acp;
 mod models;
@@ -36,7 +36,7 @@ mod session;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use outcode_proto::{Catalog, CommandKind, HarnessId, RunRequest, SlashCommand};
+use vespcode_proto::{Catalog, CommandKind, HarnessId, RunRequest, SlashCommand};
 use tokio::process::Command;
 
 use crate::{BoxFuture, Harness, HarnessError, Run, cli};
@@ -47,7 +47,7 @@ const NAME: &str = "agy";
 /// An `agy` command without a console window, with agy's own updater held
 /// off: once its last check is 15 minutes old, agy starts a detached
 /// `agy --bg-updater`, whose `agy --version` opens a console that flashes on
-/// screen. Outcode checks for releases and runs `agy update` itself, so the
+/// screen. VespCode checks for releases and runs `agy update` itself, so the
 /// check is marked done before each launch.
 fn command(exe: &Path) -> Command {
     if let Some(home) = cli::home_dir() {

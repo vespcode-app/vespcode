@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use outcode_proto::McpServer;
+use vespcode_proto::McpServer;
 use serde_json::Value;
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::net::TcpStream;
@@ -43,13 +43,13 @@ impl Bridge {
     ) -> Result<Value, String> {
         let (Some(port), Some(token_file)) = (self.port, &self.token_file) else {
             return Err(format!(
-                "This server only works when Outcode launches it ({PORT_ENV} / {TOKEN_FILE_ENV} unset)."
+                "This server only works when VespCode launches it ({PORT_ENV} / {TOKEN_FILE_ENV} unset)."
             ));
         };
         // Read every time: the file always holds the running app's token.
         let token = tokio::fs::read_to_string(token_file)
             .await
-            .map_err(|e| format!("Can't read Outcode's token ({}): {e}", token_file.display()))?;
+            .map_err(|e| format!("Can't read VespCode's token ({}): {e}", token_file.display()))?;
         let request = Request {
             token: token.trim().to_owned(),
             chat_id: self.chat_id.clone(),
@@ -58,7 +58,7 @@ impl Bridge {
             arguments,
         };
         let mut stream = TcpStream::connect(("127.0.0.1", port)).await.map_err(|e| {
-            format!("Outcode isn't reachable on port {port} ({e}). Is it still running?")
+            format!("VespCode isn't reachable on port {port} ({e}). Is it still running?")
         })?;
         write_json_line(&mut stream, &request)
             .await
@@ -69,9 +69,9 @@ impl Bridge {
             .await
             .map_err(|e| e.to_string())?;
         if reply.trim().is_empty() {
-            return Err("Outcode closed the connection without answering.".into());
+            return Err("VespCode closed the connection without answering.".into());
         }
-        match serde_json::from_str(&reply).map_err(|e| format!("bad reply from Outcode: {e}"))? {
+        match serde_json::from_str(&reply).map_err(|e| format!("bad reply from VespCode: {e}"))? {
             Reply::Ok(value) => Ok(value),
             Reply::Error(e) => Err(e),
         }

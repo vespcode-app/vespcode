@@ -12,7 +12,7 @@
 //! share one profile (`<data dir>/browser`), apart from the user's own
 //! browser, and go when the page reloads, as terminals do.
 //!
-//! Pages get no way to call back into Outcode. Everything read from one is
+//! Pages get no way to call back into VespCode. Everything read from one is
 //! asked for by evaluating script in it ([`Browsers::js`]), against the
 //! helpers `browser/inject.js` leaves in every page.
 
@@ -24,8 +24,8 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
-use outcode_engine::Engine;
-use outcode_proto::Attachment;
+use vespcode_engine::Engine;
+use vespcode_proto::Attachment;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tauri::webview::{NewWindowResponse, PageLoadEvent, WebviewBuilder};
@@ -156,7 +156,7 @@ fn blank() -> Url {
 }
 
 /// What a tab may load. Anything else (`mailto:`, an app's own scheme) is
-/// refused, as is Outcode's own page: there it would have Outcode's commands.
+/// refused, as is VespCode's own page: there it would have VespCode's commands.
 fn allowed(url: &Url) -> bool {
     matches!(url.scheme(), "http" | "https" | "about" | "data" | "blob" | "file") && url.host_str() != Some("tauri.localhost")
 }
@@ -182,7 +182,7 @@ pub fn parse_url(input: &str, search: bool) -> Result<Url, String> {
     if text.is_empty() {
         return Ok(blank());
     }
-    let refused = || format!("{text} isn't a web address Outcode's browser opens.");
+    let refused = || format!("{text} isn't a web address VespCode's browser opens.");
     let lower = text.to_ascii_lowercase();
     if text.contains("://") || lower.starts_with("about:") || lower.starts_with("data:") {
         return Url::parse(text).ok().filter(allowed).ok_or_else(refused);
@@ -259,7 +259,7 @@ impl Browsers {
     /// Opens a tab on `url` (blank without one) and tells the page, which
     /// gives it a panel tab. `by` is the chat whose agent asked, if one did.
     pub fn open(&self, app: &AppHandle, url: Option<Url>, by: Option<&str>) -> Result<TabInfo, String> {
-        let window = app.get_window(MAIN).ok_or("Outcode's window is gone.")?;
+        let window = app.get_window(MAIN).ok_or("VespCode's window is gone.")?;
         let url = url.unwrap_or_else(blank);
         let id = format!("b{}", NEXT_TAB.fetch_add(1, Ordering::Relaxed));
         // A blank tab has nothing to load, and reports no load finishing.
@@ -583,8 +583,8 @@ impl Browsers {
         let webview = self.webview(id).map_err(JsError::Failed)?;
         let job = format!("j{}", NEXT_JOB.fetch_add(1, Ordering::Relaxed));
         let start = format!(
-            "(() => {{ try {{ if (!window.__outcode) return 'missing'; \
-             return window.__outcode.start('{job}', async () => {{\n{body}\n}}); }} \
+            "(() => {{ try {{ if (!window.__vespcode) return 'missing'; \
+             return window.__vespcode.start('{job}', async () => {{\n{body}\n}}); }} \
              catch (e) {{ return 'error:' + e; }} }})()"
         );
         let mut started = Self::eval(&webview, start.clone()).await.map_err(JsError::Failed)?;
@@ -605,7 +605,7 @@ impl Browsers {
         loop {
             tokio::time::sleep(pause).await;
             pause = (pause * 2).min(Duration::from_millis(120));
-            let poll = format!("window.__outcode ? window.__outcode.poll('{job}') : 'null'");
+            let poll = format!("window.__vespcode ? window.__vespcode.poll('{job}') : 'null'");
             let state = match Self::eval(&webview, poll).await {
                 Ok(Value::String(json)) => serde_json::from_str::<Value>(&json).unwrap_or(Value::Null),
                 Ok(_) => Value::Null,
@@ -699,7 +699,7 @@ fn page_load(webview: &Webview, id: &str, event: PageLoadEvent, url: &Url) {
         // The title and icon the page settled on.
         let (app, id, webview) = (app.clone(), id.to_owned(), webview.clone());
         tauri::async_runtime::spawn(async move {
-            let js = "(() => { try { return JSON.stringify(window.__outcode.status()); } catch (e) { return 'null'; } })()";
+            let js = "(() => { try { return JSON.stringify(window.__vespcode.status()); } catch (e) { return 'null'; } })()";
             let Ok(Value::String(json)) = Browsers::eval(&webview, js.into()).await else {
                 return;
             };
@@ -844,7 +844,7 @@ pub struct Picked {
 /// Lets the user click an element in the tab; `None` when they back out.
 #[tauri::command]
 pub async fn browser_pick(app: AppHandle, browsers: State<'_, Browsers>, id: String) -> Result<Option<Picked>, String> {
-    let picked = match browsers.js(&id, "return await window.__outcode.pick();", Duration::from_secs(300)).await {
+    let picked = match browsers.js(&id, "return await window.__vespcode.pick();", Duration::from_secs(300)).await {
         Ok(picked) => picked,
         Err(JsError::Navigated) => return Ok(None),
         Err(e) => return Err(e.message()),
@@ -885,7 +885,7 @@ pub async fn browser_set_shortcuts(browsers: State<'_, Browsers>, shortcuts: Vec
 #[tauri::command]
 pub async fn browser_pick_cancel(browsers: State<'_, Browsers>, id: String) -> Result<(), String> {
     if let Ok(webview) = browsers.webview(&id) {
-        let _ = webview.eval("window.__outcode && window.__outcode.cancelPick()");
+        let _ = webview.eval("window.__vespcode && window.__vespcode.cancelPick()");
     }
     Ok(())
 }

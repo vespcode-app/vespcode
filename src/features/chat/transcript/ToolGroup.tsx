@@ -32,7 +32,7 @@ import {
     editedFiles,
     iconOf,
     isRunning,
-    OUTCODE_SERVER,
+    isOwnServer,
     lineLabel,
     pathOf,
     shortPath,
@@ -431,7 +431,7 @@ function CallBody({ part }: { part: ToolPart }): ReactNode {
     const read = viewOf(part);
     if (read) return <FileView read={read} className="mt-0.5 mb-2" />;
     // A browser tab's screenshot: the picture the agent got.
-    const screenshot = call.kind === "mcp" && call.server === OUTCODE_SERVER && call.tool === "browser_screenshot";
+    const screenshot = call.kind === "mcp" && isOwnServer(call.server) && call.tool === "browser_screenshot";
     if (screenshot && !part.isError && part.resolved) {
         return (
             <div className="mt-0.5 mb-2">

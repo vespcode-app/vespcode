@@ -4,12 +4,21 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Outcode</title>
+    <title>VespCode</title>
     <!-- The last theme shown (src/features/theme/themes.ts), before React
          loads, so a non-default theme doesn't flash the default first. -->
     <script>
+      // What the page kept under its old name, Outcode: there only right
+      // after its data was moved over (src-tauri/src/migration.rs).
       try {
-        const cached = JSON.parse(localStorage.getItem("outcode.theme"));
+        for (const key of Object.keys(localStorage)) {
+          if (!key.startsWith("outcode.")) continue;
+          localStorage.setItem("vespcode." + key.slice(8), localStorage.getItem(key));
+          localStorage.removeItem(key);
+        }
+      } catch {}
+      try {
+        const cached = JSON.parse(localStorage.getItem("vespcode.theme"));
         const root = document.documentElement;
         for (const [name, value] of Object.entries(cached.vars)) {
           root.style.setProperty(name, value);

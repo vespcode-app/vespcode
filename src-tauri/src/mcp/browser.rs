@@ -1,5 +1,5 @@
 //! Agents in the browser: the `browser_*` tools, which act on the browser
-//! tabs in Outcode's tabs panel (`crate::browser`). The tabs are shared: an
+//! tabs in VespCode's tabs panel (`crate::browser`). The tabs are shared: an
 //! agent's show up in the user's tab strip, and an agent can act on a tab
 //! the user opened.
 //!
@@ -12,8 +12,8 @@ use std::path::Path;
 use std::time::Duration;
 
 use base64::Engine as _;
-use outcode_mcp::{Ctx, IMAGES_KEY, Tools};
-use outcode_proto::AccessMode;
+use vespcode_mcp::{Ctx, IMAGES_KEY, Tools};
+use vespcode_proto::AccessMode;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager};
@@ -55,7 +55,7 @@ pub(super) fn tools(tools: Tools, app: &AppHandle) -> Tools {
         t,
         app,
         "browser_open",
-        "Open a new browser tab in Outcode's tabs panel, on a URL (blank without one), and wait for the page to load. \
+        "Open a new browser tab in VespCode's tabs panel, on a URL (blank without one), and wait for the page to load. \
          The tab is shared with the user: they see it and can use it too. It's a real browser with its own profile \
          (sign-ins persist), apart from the user's everyday browser. Bare hosts work: localhost:3000, example.com. \
          Returns the tab's id; your later browser calls use that tab by default.",
@@ -239,7 +239,7 @@ pub(super) fn tools(tools: Tools, app: &AppHandle) -> Tools {
 }
 
 fn browsers(app: &AppHandle) -> Result<tauri::State<'_, Browsers>, String> {
-    app.try_state::<Browsers>().ok_or_else(|| "Outcode is still starting.".into())
+    app.try_state::<Browsers>().ok_or_else(|| "VespCode is still starting.".into())
 }
 
 /// The tab a call acts on: the one it names, else the caller's default.
@@ -289,7 +289,7 @@ async fn report(app: &AppHandle, id: &str) -> Value {
         "loading": info.loading,
         "onScreen": browsers.is_shown(id),
     });
-    if let Ok(page) = browsers.js(id, "return window.__outcode.status();", Duration::from_secs(5)).await {
+    if let Ok(page) = browsers.js(id, "return window.__vespcode.status();", Duration::from_secs(5)).await {
         for key in ["url", "title", "viewport", "page", "scroll"] {
             if !page[key].is_null() {
                 out[key] = page[key].clone();
@@ -446,7 +446,7 @@ async fn snapshot(app: AppHandle, ctx: Ctx, raw: Value) -> Result<Value, String>
     let id = tab_of(&app, &ctx, tab_id)?;
     let browsers = browsers(&app)?;
     let _driving = browsers.drive(&app, &id, ctx.chat_id.as_deref());
-    let body = format!("return window.__outcode.snapshot({});", lit(&selector));
+    let body = format!("return window.__vespcode.snapshot({});", lit(&selector));
     let outline = browsers.js(&id, &body, Duration::from_secs(20)).await.map_err(JsError::message)?;
     let info = browsers.info(&id).ok_or("That tab closed.")?;
     Ok(json!(format!(
@@ -481,7 +481,7 @@ async fn screenshot(app: AppHandle, ctx: Ctx, raw: Value) -> Result<Value, Strin
     if zoom < 0.99 {
         shot.scale = Some((1.0 / zoom).min(4.0));
         if !full_page {
-            let page = browsers.js(&id, "return window.__outcode.status();", Duration::from_secs(5)).await.map_err(JsError::message)?;
+            let page = browsers.js(&id, "return window.__vespcode.status();", Duration::from_secs(5)).await.map_err(JsError::message)?;
             let number = |a: &str, b: &str| page[a][b].as_f64().unwrap_or(0.0);
             shot.clip = Some(Clip {
                 x: number("scroll", "x"),
@@ -568,7 +568,7 @@ async fn click(app: AppHandle, ctx: Ctx, raw: Value) -> Result<Value, String> {
     let ClickArgs { target, button, double, tab_id } = args(raw)?;
     let id = tab_of(&app, &ctx, tab_id)?;
     let options = json!({ "button": button, "double": double });
-    act(&app, &ctx, &id, &format!("return window.__outcode.click({}, {options});", lit(&target))).await
+    act(&app, &ctx, &id, &format!("return window.__vespcode.click({}, {options});", lit(&target))).await
 }
 
 #[derive(Deserialize)]
@@ -582,7 +582,7 @@ struct TargetArgs {
 async fn hover(app: AppHandle, ctx: Ctx, raw: Value) -> Result<Value, String> {
     let TargetArgs { target, tab_id } = args(raw)?;
     let id = tab_of(&app, &ctx, tab_id)?;
-    act(&app, &ctx, &id, &format!("return window.__outcode.hover({});", lit(&target))).await
+    act(&app, &ctx, &id, &format!("return window.__vespcode.hover({});", lit(&target))).await
 }
 
 #[derive(Deserialize)]
@@ -602,7 +602,7 @@ async fn type_text(app: AppHandle, ctx: Ctx, raw: Value) -> Result<Value, String
     let TypeArgs { target, text, append, submit, tab_id } = args(raw)?;
     let id = tab_of(&app, &ctx, tab_id)?;
     let options = json!({ "append": append, "submit": submit });
-    let body = format!("return window.__outcode.type({}, {}, {options});", lit(&target), lit(&text));
+    let body = format!("return window.__vespcode.type({}, {}, {options});", lit(&target), lit(&text));
     act(&app, &ctx, &id, &body).await
 }
 
@@ -620,7 +620,7 @@ async fn press_key(app: AppHandle, ctx: Ctx, raw: Value) -> Result<Value, String
     let KeyArgs { key, target, tab_id } = args(raw)?;
     let id = tab_of(&app, &ctx, tab_id)?;
     let target = target.filter(|t| !t.trim().is_empty());
-    act(&app, &ctx, &id, &format!("return window.__outcode.press({}, {});", lit(&key), lit(&target))).await
+    act(&app, &ctx, &id, &format!("return window.__vespcode.press({}, {});", lit(&key), lit(&target))).await
 }
 
 #[derive(Deserialize)]
@@ -653,7 +653,7 @@ async fn wait_for(app: AppHandle, ctx: Ctx, raw: Value) -> Result<Value, String>
     let started = std::time::Instant::now();
     loop {
         let left = limit.saturating_sub(started.elapsed());
-        let body = format!("return await window.__outcode.waitFor({what}, {});", left.as_millis());
+        let body = format!("return await window.__vespcode.waitFor({what}, {});", left.as_millis());
         match browsers.js(&id, &body, left + Duration::from_secs(5)).await {
             Ok(_) => {
                 let info = browsers.info(&id).ok_or("The tab closed.")?;
@@ -702,7 +702,7 @@ async fn logs(app: AppHandle, ctx: Ctx, raw: Value) -> Result<Value, String> {
     };
     let options = json!({ "levels": levels, "limit": limit.unwrap_or(100).clamp(1, 500), "clear": clear });
     let read = browsers(&app)?
-        .js(&id, &format!("return window.__outcode.logs({options});"), Duration::from_secs(10))
+        .js(&id, &format!("return window.__vespcode.logs({options});"), Duration::from_secs(10))
         .await
         .map_err(JsError::message)?;
     let entries = read["entries"].as_array().cloned().unwrap_or_default();
@@ -821,6 +821,6 @@ async fn upload(app: AppHandle, ctx: Ctx, raw: Value) -> Result<Value, String> {
             "data": base64::engine::general_purpose::STANDARD.encode(bytes),
         }));
     }
-    let body = format!("return window.__outcode.upload({}, {});", lit(&target), Value::Array(files));
+    let body = format!("return window.__vespcode.upload({}, {});", lit(&target), Value::Array(files));
     act(&app, &ctx, &id, &body).await
 }

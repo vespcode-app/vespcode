@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use outcode_proto::{Catalog, ChatConfig, Model, ModelOption, ModelOptionChoice, ReasoningLevel};
+use vespcode_proto::{Catalog, ChatConfig, Model, ModelOption, ModelOptionChoice, ReasoningLevel};
 
 /// How long a listing is used before it's asked again.
 const TTL: Duration = Duration::from_secs(10 * 60);

@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use outcode_proto::McpServer;
+use vespcode_proto::McpServer;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
@@ -83,7 +83,7 @@ impl Host {
             let listener = match TcpListener::from_std(listener) {
                 Ok(listener) => listener,
                 Err(e) => {
-                    eprintln!("outcode mcp host: {e}");
+                    eprintln!("vespcode mcp host: {e}");
                     return;
                 }
             };
@@ -102,7 +102,7 @@ impl Host {
     /// ([`McpServer::for_chat`]).
     pub fn server(&self, command: impl Into<String>, args: Vec<String>) -> McpServer {
         McpServer {
-            name: McpServer::OUTCODE.into(),
+            name: McpServer::VESPCODE.into(),
             command: command.into(),
             args,
             env: [
@@ -136,7 +136,7 @@ async fn answer(stream: TcpStream, tools: Arc<Tools>, token: Arc<str>) {
                     },
                 }
             }
-            Ok(_) => Reply::Error("Outcode refused the request: wrong token.".into()),
+            Ok(_) => Reply::Error("VespCode refused the request: wrong token.".into()),
             Err(e) => Reply::Error(format!("bad request: {e}")),
         },
         _ => return,

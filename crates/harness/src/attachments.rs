@@ -124,7 +124,7 @@ mod tests {
 
     #[tokio::test]
     async fn loads_only_readable_images() {
-        let dir = std::env::temp_dir().join(format!("outcode-attach-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("vespcode-attach-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let png = dir.join("a.png");
         let txt = dir.join("b.txt");

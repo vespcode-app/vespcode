@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use outcode_proto::{Catalog, ChatConfig, Model, ReasoningLevel};
+use vespcode_proto::{Catalog, ChatConfig, Model, ReasoningLevel};
 use serde_json::{Map, Value};
 
 use crate::models::fast_mode_option;

@@ -12,7 +12,7 @@ type PromptHistoryState = {
 
 /**
  * Prompts sent from any composer on this device, for ↑/↓ in an empty field
- * (shell-style). Persisted as `outcode.promptHistory`.
+ * (shell-style). Persisted as `vespcode.promptHistory`.
  */
 export const usePromptHistory = create<PromptHistoryState>()(
     persist(
@@ -27,7 +27,7 @@ export const usePromptHistory = create<PromptHistoryState>()(
             }
         }),
         {
-            name: "outcode.promptHistory",
+            name: "vespcode.promptHistory",
             storage: createJSONStorage(() => localStorage),
             partialize: (s) => ({ entries: s.entries }),
             merge: (saved, current) => {

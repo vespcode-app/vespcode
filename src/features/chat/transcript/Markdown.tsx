@@ -13,7 +13,7 @@ import { WebLink } from "./WebLink";
 const CONTROLS = { code: true, table: false } as const;
 
 /** The href a file link carries past `rehype-harden`, which blocks relative and `file:` ones. */
-const FILE_HREF = "#outcode-file:";
+const FILE_HREF = "#vespcode-file:";
 
 /** Moves file links' targets into a fragment harden lets through (`fileHref` reads it back). */
 function markFileLinks() {

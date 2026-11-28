@@ -32,7 +32,7 @@ export function WorktreesPage() {
     const [defaultDir, setDefaultDir] = useState("");
 
     useEffect(() => {
-        void backend<string>("worktrees_default_dir", {}, () => "~/.outcode/worktrees").then(setDefaultDir, () => {});
+        void backend<string>("worktrees_default_dir", {}, () => "~/.vespcode/worktrees").then(setDefaultDir, () => {});
     }, []);
 
     // Paths under the home folder are kept as `~…` (the backend expands them).

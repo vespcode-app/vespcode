@@ -1,4 +1,4 @@
-//! outcode-harness — drives coding-agent CLIs and normalizes their output
+//! vespcode-harness — drives coding-agent CLIs and normalizes their output
 //! into [`AgentEvent`]s.
 //!
 //! A harness starts a [`Run`]: a live session that streams events and takes
@@ -14,7 +14,7 @@
 use std::future::Future;
 use std::pin::Pin;
 
-use outcode_proto::{AccessMode, AgentEvent, Catalog, ChatConfig, HarnessId, InputResponse, RunRequest, SlashCommand};
+use vespcode_proto::{AccessMode, AgentEvent, Catalog, ChatConfig, HarnessId, InputResponse, RunRequest, SlashCommand};
 use tokio::sync::mpsc;
 
 pub mod antigravity;
@@ -161,7 +161,7 @@ pub const TEXT_INSTRUCTIONS: &str = "You write short labels and summaries for co
 /// or empty), in an empty scratch folder so no project instructions apply.
 /// `name` is the CLI's, for the error should the folder fail.
 pub(crate) fn text_request(name: &'static str, prompt: String, model: Option<&str>) -> Result<RunRequest, HarnessError> {
-    let scratch = std::env::temp_dir().join("outcode-text");
+    let scratch = std::env::temp_dir().join("vespcode-text");
     std::fs::create_dir_all(&scratch).map_err(|e| HarnessError::Spawn(name, e))?;
     Ok(RunRequest {
         cwd: scratch.to_string_lossy().into_owned(),

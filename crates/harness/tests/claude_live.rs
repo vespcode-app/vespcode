@@ -1,7 +1,7 @@
-//! Against the installed `claude`: `cargo test -p outcode-harness -- --ignored`.
+//! Against the installed `claude`: `cargo test -p vespcode-harness -- --ignored`.
 
-use outcode_harness::{Run, claude};
-use outcode_proto::{AgentEvent, DoneStatus, RunRequest, ToolCall};
+use vespcode_harness::{Run, claude};
+use vespcode_proto::{AgentEvent, DoneStatus, RunRequest, ToolCall};
 
 fn start(prompt: &str) -> Run {
     start_in("", prompt)
@@ -19,7 +19,7 @@ fn start_in(cwd: &str, prompt: &str) -> Run {
 #[tokio::test]
 #[ignore = "runs the real Claude CLI"]
 async fn tool_call_comes_back_normalized_with_its_result() {
-    let dir = std::env::temp_dir().join(format!("outcode-live-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("vespcode-live-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("note.txt"), "the secret is walrus\n").unwrap();
     let mut run = start_in(
@@ -177,9 +177,9 @@ async fn model_and_effort_are_honored() {
     let request = RunRequest {
         cwd: String::new(),
         prompt: "Reply with exactly the word pong and nothing else.".into(),
-        config: outcode_proto::ChatConfig {
+        config: vespcode_proto::ChatConfig {
             model: Some("claude-haiku-5-5".into()),
-            reasoning: Some(outcode_proto::ReasoningLevel::Low),
+            reasoning: Some(vespcode_proto::ReasoningLevel::Low),
             ..Default::default()
         },
         ..Default::default()
@@ -191,13 +191,13 @@ async fn model_and_effort_are_honored() {
 }
 
 /// A run on Haiku (quick and cheap) with `config`'s access and plan mode.
-fn start_haiku(cwd: &str, prompt: &str, access: outcode_proto::AccessMode, plan: bool) -> Run {
+fn start_haiku(cwd: &str, prompt: &str, access: vespcode_proto::AccessMode, plan: bool) -> Run {
     let request = RunRequest {
         cwd: cwd.into(),
         prompt: prompt.into(),
-        config: outcode_proto::ChatConfig {
+        config: vespcode_proto::ChatConfig {
             model: Some("claude-haiku-5-5".into()),
-            reasoning: Some(outcode_proto::ReasoningLevel::Low),
+            reasoning: Some(vespcode_proto::ReasoningLevel::Low),
             access,
             plan,
             ..Default::default()
@@ -208,7 +208,7 @@ fn start_haiku(cwd: &str, prompt: &str, access: outcode_proto::AccessMode, plan:
 }
 
 fn scratch(name: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("outcode-live-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("vespcode-live-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
@@ -216,11 +216,11 @@ fn scratch(name: &str) -> std::path::PathBuf {
 #[tokio::test]
 #[ignore = "runs the real Claude CLI"]
 async fn supervised_asks_before_a_command_and_runs_it_once_allowed() {
-    use outcode_proto::{AccessMode, ApprovalDecision, InputRequest, InputResponse};
+    use vespcode_proto::{AccessMode, ApprovalDecision, InputRequest, InputResponse};
     let dir = scratch("approve");
     let mut run = start_haiku(
         dir.to_str().unwrap(),
-        "Use the Bash tool to run exactly this command: mkdir approved-dir && echo outcode-approved-42. Then reply with its output.",
+        "Use the Bash tool to run exactly this command: mkdir approved-dir && echo vespcode-approved-42. Then reply with its output.",
         AccessMode::Supervised,
         false,
     );
@@ -230,7 +230,7 @@ async fn supervised_asks_before_a_command_and_runs_it_once_allowed() {
         match run.events.recv().await.expect("event") {
             AgentEvent::InputRequested { request_id, request } => {
                 assert!(
-                    matches!(&request, InputRequest::Approval { call: Some(ToolCall::Exec { command }), .. } if command.contains("outcode-approved-42")),
+                    matches!(&request, InputRequest::Approval { call: Some(ToolCall::Exec { command }), .. } if command.contains("vespcode-approved-42")),
                     "{request:?}"
                 );
                 asked = true;
@@ -246,14 +246,14 @@ async fn supervised_asks_before_a_command_and_runs_it_once_allowed() {
         }
     }
     assert!(asked, "never asked");
-    assert!(output.contains("outcode-approved-42"), "{output:?}");
+    assert!(output.contains("vespcode-approved-42"), "{output:?}");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[tokio::test]
 #[ignore = "runs the real Claude CLI"]
 async fn a_denied_write_never_happens() {
-    use outcode_proto::{AccessMode, ApprovalDecision, InputResponse};
+    use vespcode_proto::{AccessMode, ApprovalDecision, InputResponse};
     let dir = scratch("deny");
     let mut run = start_haiku(
         dir.to_str().unwrap(),
@@ -281,7 +281,7 @@ async fn a_denied_write_never_happens() {
 #[tokio::test]
 #[ignore = "runs the real Claude CLI"]
 async fn questions_reach_the_user_and_the_answer_reaches_claude() {
-    use outcode_proto::{AccessMode, InputRequest, InputResponse, UserInputAnswer};
+    use vespcode_proto::{AccessMode, InputRequest, InputResponse, UserInputAnswer};
     let mut run = start_haiku(
         "",
         "Use the AskUserQuestion tool to ask me which color I prefer, with the options Red and Blue. \
@@ -311,7 +311,7 @@ async fn questions_reach_the_user_and_the_answer_reaches_claude() {
 #[tokio::test]
 #[ignore = "runs the real Claude CLI"]
 async fn plan_mode_asks_to_approve_the_plan() {
-    use outcode_proto::{AccessMode, InputRequest, InputResponse};
+    use vespcode_proto::{AccessMode, InputRequest, InputResponse};
     let dir = scratch("plan");
     let mut run = start_haiku(
         dir.to_str().unwrap(),
@@ -329,7 +329,7 @@ async fn plan_mode_asks_to_approve_the_plan() {
             AgentEvent::InputRequested { request_id, .. } => {
                 run.handle.answer(
                     request_id,
-                    InputResponse::Approval { decision: outcode_proto::ApprovalDecision::Allow },
+                    InputResponse::Approval { decision: vespcode_proto::ApprovalDecision::Allow },
                 );
             }
             AgentEvent::Error { message } => panic!("error: {message}"),
@@ -345,7 +345,7 @@ async fn plan_mode_asks_to_approve_the_plan() {
 #[tokio::test]
 #[ignore = "runs the real Claude CLI"]
 async fn the_session_lists_its_commands_and_context_window() {
-    let mut run = start_haiku("", "Reply with just OK.", outcode_proto::AccessMode::FullAccess, false);
+    let mut run = start_haiku("", "Reply with just OK.", vespcode_proto::AccessMode::FullAccess, false);
     let mut commands = Vec::new();
     let mut window = None;
     loop {
@@ -376,7 +376,7 @@ async fn attached_files_are_read_without_asking() {
         ..Default::default()
     };
     request.config.model = Some("claude-haiku-5-5".into());
-    request.config.access = outcode_proto::AccessMode::Supervised;
+    request.config.access = vespcode_proto::AccessMode::Supervised;
     let mut run = claude::run(request, None).expect("claude starts");
     let mut text = String::new();
     loop {
@@ -433,7 +433,7 @@ async fn collect_turn(run: &mut Run) -> Vec<AgentEvent> {
         if let AgentEvent::InputRequested { request_id, .. } = &event {
             run.handle.answer(
                 request_id.clone(),
-                outcode_proto::InputResponse::Approval { decision: outcode_proto::ApprovalDecision::Allow },
+                vespcode_proto::InputResponse::Approval { decision: vespcode_proto::ApprovalDecision::Allow },
             );
         }
         if let AgentEvent::Error { message } = &event {
@@ -451,8 +451,8 @@ async fn collect_turn(run: &mut Run) -> Vec<AgentEvent> {
 #[tokio::test]
 #[ignore = "runs the real Claude CLI"]
 async fn compact_summarizes_the_conversation() {
-    use outcode_proto::CompactionStatus;
-    let mut run = start_haiku("", "Remember the word heron. Reply with just OK.", outcode_proto::AccessMode::FullAccess, false);
+    use vespcode_proto::CompactionStatus;
+    let mut run = start_haiku("", "Remember the word heron. Reply with just OK.", vespcode_proto::AccessMode::FullAccess, false);
     collect_turn(&mut run).await;
     run.handle.send("Also remember the word lynx. Reply with just OK.", Vec::new());
     collect_turn(&mut run).await;
@@ -487,7 +487,7 @@ async fn subagent_traffic_nests_under_its_spawn() {
         dir.to_str().unwrap(),
         "Use the Agent tool (subagent_type general-purpose) to list the files in the current folder. \
          Then reply with the file names.",
-        outcode_proto::AccessMode::FullAccess,
+        vespcode_proto::AccessMode::FullAccess,
         false,
     );
     let mut events = collect_turn(&mut run).await;
@@ -519,12 +519,12 @@ async fn subagent_traffic_nests_under_its_spawn() {
     // Folded, the spawn holds the subagent's thread and has finished.
     let mut parts = Vec::new();
     for event in &events {
-        outcode_proto::fold_event(&mut parts, event);
+        vespcode_proto::fold_event(&mut parts, event);
     }
     assert!(parts.iter().any(|p| matches!(
         p,
-        outcode_proto::MessagePart::Tool { thread, subagent: Some(s), .. }
-            if !thread.is_empty() && *s != outcode_proto::SubagentStatus::Running
+        vespcode_proto::MessagePart::Tool { thread, subagent: Some(s), .. }
+            if !thread.is_empty() && *s != vespcode_proto::SubagentStatus::Running
     )), "{parts:?}");
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -536,7 +536,7 @@ async fn background_tasks_outlive_the_turn_and_can_be_stopped() {
         "",
         "Use the Bash tool with run_in_background set to true to run: sleep 120. \
          Do not wait for it; reply with just: started.",
-        outcode_proto::AccessMode::FullAccess,
+        vespcode_proto::AccessMode::FullAccess,
         false,
     );
     let mut tasks = Vec::new();
@@ -546,7 +546,7 @@ async fn background_tasks_outlive_the_turn_and_can_be_stopped() {
         }
     }
     let task = tasks.first().expect("no background task listed after the turn").clone();
-    assert_eq!(task.kind, outcode_proto::BackgroundTaskKind::Shell);
+    assert_eq!(task.kind, vespcode_proto::BackgroundTaskKind::Shell);
     let output = task.output_file.as_deref().expect("no output file for the shell");
     assert!(std::path::Path::new(output).is_file(), "{output}");
     run.handle.stop_task(task.id.clone());
@@ -567,11 +567,11 @@ async fn background_tasks_outlive_the_turn_and_can_be_stopped() {
 #[tokio::test]
 #[ignore = "runs the real Claude CLI"]
 async fn configured_environment_reaches_the_agent() {
-    claude::configure("OUTCODE_LIVE_MARK=walrus-42", "", "");
+    claude::configure("VESPCODE_LIVE_MARK=walrus-42", "", "");
     let mut run = start_haiku(
         "",
-        "Use the Bash tool to run: echo $OUTCODE_LIVE_MARK . Reply with just its output.",
-        outcode_proto::AccessMode::FullAccess,
+        "Use the Bash tool to run: echo $VESPCODE_LIVE_MARK . Reply with just its output.",
+        vespcode_proto::AccessMode::FullAccess,
         false,
     );
     let text: String = collect_turn(&mut run)
@@ -589,13 +589,13 @@ async fn configured_environment_reaches_the_agent() {
 #[tokio::test]
 #[ignore = "runs the real Claude CLI"]
 async fn a_completed_turn_is_followed_by_a_prompt_suggestion() {
-    let dir = std::env::temp_dir().join(format!("outcode-live-suggest-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("vespcode-live-suggest-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let request = RunRequest {
         cwd: dir.display().to_string(),
         prompt: "I'm building a todo app in React. Give me a three-step plan in three short lines. Don't use tools."
             .into(),
-        config: outcode_proto::ChatConfig {
+        config: vespcode_proto::ChatConfig {
             model: Some("haiku".into()),
             ..Default::default()
         },

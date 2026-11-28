@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use outcode_proto::{
+use vespcode_proto::{
     AccessMode, AgentEvent, ApprovalDecision, DoneStatus, InputRequest, InputResponse, McpServer, RunRequest,
     ReasoningLevel, SlashCommand, UserInputOption, UserInputQuestion,
 };
@@ -96,7 +96,7 @@ fn mode_for(access: AccessMode, plan: bool, text: bool) -> &'static str {
     }
 }
 
-/// `session/new`'s and `session/resume`'s `mcpServers`: Outcode's own
+/// `session/new`'s and `session/resume`'s `mcpServers`: VespCode's own
 /// server, launched over stdio.
 fn mcp_servers(mcp: Option<&McpServer>) -> Value {
     let Some(mcp) = mcp else {
@@ -491,7 +491,7 @@ impl Session {
 
     async fn on_request(&mut self, id: Value, method: &str, params: &Value) -> Result<(), Gone> {
         if method != "session/request_permission" {
-            self.client.respond_error(&id, "Outcode doesn't handle this request.");
+            self.client.respond_error(&id, "VespCode doesn't handle this request.");
             return Ok(());
         }
         let tool = &params["toolCall"];
@@ -769,15 +769,15 @@ mod tests {
     #[test]
     fn mcp_server_rides_as_stdio() {
         let mcp = McpServer {
-            name: "outcode".into(),
-            command: "/opt/outcode".into(),
+            name: "vespcode".into(),
+            command: "/opt/vespcode".into(),
             args: vec!["mcp".into()],
-            env: [("OUTCODE_CHAT_ID".to_owned(), "c1".to_owned())].into(),
+            env: [("VESPCODE_CHAT_ID".to_owned(), "c1".to_owned())].into(),
         };
         assert_eq!(
             mcp_servers(Some(&mcp)),
-            json!([{ "name": "outcode", "command": "/opt/outcode", "args": ["mcp"],
-                     "env": [{ "name": "OUTCODE_CHAT_ID", "value": "c1" }] }])
+            json!([{ "name": "vespcode", "command": "/opt/vespcode", "args": ["mcp"],
+                     "env": [{ "name": "VESPCODE_CHAT_ID", "value": "c1" }] }])
         );
         assert_eq!(mcp_servers(None), json!([]));
     }

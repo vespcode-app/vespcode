@@ -66,7 +66,7 @@ pub async fn git_avatars(
 ) -> Result<HashMap<String, String>, String> {
     let authors: Vec<_> = authors
         .into_iter()
-        .take(outcode_git::HISTORY_MAX_LIMIT)
+        .take(vespcode_git::HISTORY_MAX_LIMIT)
         .filter(|a| a.sha.len() <= 64 && a.email.len() <= 512)
         .map(|a| {
             (
@@ -85,7 +85,7 @@ pub async fn git_avatars(
         return Ok(out);
     }
 
-    let Some((owner, repo)) = outcode_git::github_remote(Path::new(&cwd)).await else {
+    let Some((owner, repo)) = vespcode_git::github_remote(Path::new(&cwd)).await else {
         return Ok(out);
     };
     let repo_key = format!("{owner}/{repo}").to_ascii_lowercase();

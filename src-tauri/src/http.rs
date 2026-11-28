@@ -15,7 +15,7 @@ pub fn client() -> Option<&'static reqwest::Client> {
             reqwest::Client::builder()
                 .timeout(Duration::from_secs(15))
                 // GitHub's API refuses requests without one.
-                .user_agent("outcode-desktop")
+                .user_agent("vespcode-desktop")
                 .build()
                 .ok()
         })

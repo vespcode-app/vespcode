@@ -1,4 +1,4 @@
-//! outcode-mcp — Outcode's own MCP server, through which agents reach Outcode.
+//! vespcode-mcp — VespCode's own MCP server, through which agents reach VespCode.
 //!
 //! Two halves:
 //!
@@ -6,8 +6,8 @@
 //!   (the catalog and the code behind each tool, with the app's state at
 //!   hand). Every connection carries one request and the token only the app
 //!   and its own files know.
-//! - The bridge, `outcode mcp` (the app's own executable with an `mcp`
-//!   argument; `outcode-mcp` in tests): one per agent session, launched by the
+//! - The bridge, `vespcode mcp` (the app's own executable with an `mcp`
+//!   argument; `vespcode-mcp` in tests): one per agent session, launched by the
 //!   agent's CLI from the [`McpServer`] the engine stamps on each run. It
 //!   speaks MCP (JSON-RPC 2.0, one message per line) on stdin/stdout and
 //!   relays `tools/list` and `tools/call` to the host, tagged with the chat
@@ -32,7 +32,7 @@ use tokio::io::{AsyncWrite, AsyncWriteExt};
 
 use bridge::Bridge;
 pub use host::Host;
-pub use outcode_proto::McpServer;
+pub use vespcode_proto::McpServer;
 use protocol::serve;
 pub use tools::{Ctx, Tools};
 
@@ -42,11 +42,11 @@ pub use tools::{Ctx, Tools};
 pub const IMAGES_KEY: &str = "_images";
 
 /// The host's loopback port.
-pub const PORT_ENV: &str = "OUTCODE_MCP_PORT";
+pub const PORT_ENV: &str = "VESPCODE_MCP_PORT";
 /// The file holding the host's token. A path, not the token itself: Claude
 /// gets the server's env on its command line (`--mcp-config`), where other
 /// processes can read it.
-pub const TOKEN_FILE_ENV: &str = "OUTCODE_MCP_TOKEN_FILE";
+pub const TOKEN_FILE_ENV: &str = "VESPCODE_MCP_TOKEN_FILE";
 
 type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
@@ -62,7 +62,7 @@ where
     writer.write_all(&line).await
 }
 
-/// `outcode mcp`: serves MCP on stdin/stdout, relaying to the host named by the
+/// `vespcode mcp`: serves MCP on stdin/stdout, relaying to the host named by the
 /// environment, until stdin closes. Nothing else may write to stdout.
 pub fn run_from_env() -> std::io::Result<()> {
     let runtime = tokio::runtime::Builder::new_current_thread()

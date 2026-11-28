@@ -5,7 +5,7 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 
-use outcode_proto::{AgentEvent, CommandKind, SlashCommand, TodoItem, TodoStatus, ToolCall};
+use vespcode_proto::{AgentEvent, CommandKind, SlashCommand, TodoItem, TodoStatus, ToolCall};
 use serde_json::Value;
 
 /// How much of a tool's output is kept.

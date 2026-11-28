@@ -17,7 +17,7 @@ const INITIALIZE_TIMEOUT: Duration = Duration::from_secs(30);
 const DIALECT: Dialect = Dialect {
     name: "agy acp",
     versioned: true,
-    trace_env: "OUTCODE_AGY_TRACE",
+    trace_env: "VESPCODE_AGY_TRACE",
     tag: "agy",
 };
 
@@ -37,7 +37,7 @@ pub(super) async fn start(exe: &Path, cwd: Option<&Path>) -> Result<(Server, Val
             "fs": { "readTextFile": false, "writeTextFile": false },
             "terminal": false,
         },
-        "clientInfo": { "name": "outcode", "title": "Outcode", "version": env!("CARGO_PKG_VERSION") },
+        "clientInfo": { "name": "vespcode", "title": "VespCode", "version": env!("CARGO_PKG_VERSION") },
     });
     Server::start(cmd, NAME, &DIALECT, params, INITIALIZE_TIMEOUT).await
 }

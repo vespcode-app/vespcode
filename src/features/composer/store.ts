@@ -84,7 +84,7 @@ export const useComposerStore = create<ComposerState>()(
                 })
         }),
         {
-            name: "outcode.composer",
+            name: "vespcode.composer",
             storage: createJSONStorage(() => localStorage),
             // The worktree's base is for the chat at hand.
             partialize: (s) => ({

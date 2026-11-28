@@ -14,6 +14,7 @@ mod http;
 mod mcp;
 #[cfg(target_os = "macos")]
 mod menu;
+mod migration;
 mod search;
 mod settings;
 mod sign_in;
@@ -25,13 +26,16 @@ mod watch_list;
 
 use std::path::PathBuf;
 
-use outcode_engine::Engine;
+use vespcode_engine::Engine;
 use tauri::Manager;
 use tauri::webview::PageLoadEvent;
 use tauri_plugin_window_state::StateFlags;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let context = tauri::generate_context!();
+    // Before the window and the store exist: they hold what this moves.
+    let migration = migration::prepare(&context.config().identifier);
     let builder = tauri::Builder::default();
     #[cfg(target_os = "macos")]
     let builder = builder.menu(menu::build);
@@ -61,7 +65,7 @@ pub fn run() {
                 {
                     watches.clear(&engine, webview.label());
                 }
-                if let Some(terminals) = app.try_state::<outcode_terminal::Terminals>() {
+                if let Some(terminals) = app.try_state::<vespcode_terminal::Terminals>() {
                     terminals.kill_owned_by(webview.label());
                 }
                 if let Some(outputs) = app.try_state::<task_output::TaskOutputs>() {
@@ -75,7 +79,8 @@ pub fn run() {
                 }
             }
         })
-        .setup(|app| {
+        .setup(move |app| {
+            app.manage(migration);
             let data_dir = data_dir(app)?;
             let settings_file = settings::SettingsFile::open(&data_dir)?;
             claude::configure(&settings_file.get());
@@ -93,7 +98,7 @@ pub fn run() {
             app.manage(engine);
             app.manage(chat::Watches::default());
             app.manage(chat::DataDir(data_dir.clone()));
-            app.manage(outcode_terminal::Terminals::default());
+            app.manage(vespcode_terminal::Terminals::default());
             app.manage(task_output::TaskOutputs::default());
             app.manage(file_watch::FileWatches::default());
             Ok(())
@@ -211,13 +216,15 @@ pub fn run() {
             themes::themes_open_dir,
             updater::update_check,
             updater::update_install,
+            migration::migration_offer,
+            migration::migration_answer,
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building tauri application")
         .run(|app, event| {
             // Shells get the hangup a closing terminal window gives them.
             if let tauri::RunEvent::Exit = event {
-                app.state::<outcode_terminal::Terminals>().kill_all();
+                app.state::<vespcode_terminal::Terminals>().kill_all();
             }
             // ⚠ Exiting closes Claude's stdin, and a CLI mid login refresh
             // then logs the user out: close the runs and wait it out first.
@@ -228,7 +235,7 @@ pub fn run() {
                     engine.close_all();
                     let app = app.clone();
                     tauri::async_runtime::spawn(async move {
-                        outcode_harness::claude::settle_refresh().await;
+                        vespcode_harness::claude::settle_refresh().await;
                         app.exit(0);
                     });
                 }
@@ -246,14 +253,9 @@ async fn blocking<T: Send + 'static>(work: impl FnOnce() -> Result<T, String> + 
     tauri::async_runtime::spawn_blocking(work).await.map_err(err)?
 }
 
-/// `~/.outcode`, or `~/.outcode.dev` for the dev config (`com.outcode.dev`).
+/// `~/.vespcode`, or `~/.vespcode.dev` for the dev config (`com.vespcode.dev`).
 fn data_dir(app: &tauri::App) -> tauri::Result<PathBuf> {
-    let name = if app.config().identifier.ends_with(".dev") {
-        ".outcode.dev"
-    } else {
-        ".outcode"
-    };
-    let dir = app.path().home_dir()?.join(name);
+    let dir = app.path().home_dir()?.join(migration::data_dir_name(&app.config().identifier));
     std::fs::create_dir_all(&dir)?;
     Ok(dir)
 }

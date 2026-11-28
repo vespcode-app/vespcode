@@ -106,7 +106,7 @@ export const useChatsStore = create<ChatsState>()(
             }
         }),
         {
-            name: "outcode.chats",
+            name: "vespcode.chats",
             storage: createJSONStorage(() => localStorage),
             partialize: (s) => ({ activeChatId: s.activeChatId, newChatCwd: s.newChatCwd })
         }

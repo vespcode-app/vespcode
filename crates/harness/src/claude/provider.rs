@@ -11,7 +11,7 @@ use std::process::Stdio;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use outcode_proto::{ProviderAccount, ProviderStatus};
+use vespcode_proto::{ProviderAccount, ProviderStatus};
 use serde_json::Value;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
 use tokio::process::{ChildStdin, Command};
@@ -35,7 +35,7 @@ const WHO: &str = "Claude";
 /// A command of the CLI's own, its output captured.
 fn command(exe: &Path) -> Command {
     let mut cmd = cli::captured(overrides::command(exe));
-    // Set when Outcode itself runs inside Claude Code.
+    // Set when VespCode itself runs inside Claude Code.
     cmd.env_remove("CLAUDECODE");
     cmd
 }
@@ -148,7 +148,7 @@ pub async fn install() -> Result<(), HarnessError> {
     output_ok(installer, UPDATE_TIMEOUT, WHO).await?;
     if find(None).is_err() {
         return Err(failed(
-            "The installer finished, but `claude` wasn't found. Add ~/.local/bin to PATH and restart Outcode.",
+            "The installer finished, but `claude` wasn't found. Add ~/.local/bin to PATH and restart VespCode.",
         ));
     }
     Ok(())

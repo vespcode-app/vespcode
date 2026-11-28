@@ -127,12 +127,12 @@ impl MessagePart {
     }
 }
 
-/// A file sent with a prompt. Outcode keeps its own copy, so the message
+/// A file sent with a prompt. VespCode keeps its own copy, so the message
 /// still has it after the original moves.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct Attachment {
-    /// Absolute path of Outcode's copy.
+    /// Absolute path of VespCode's copy.
     pub path: String,
     /// The file's name as it was attached.
     pub name: String,

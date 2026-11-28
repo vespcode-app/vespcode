@@ -1,19 +1,19 @@
 [package]
-name = "outcode-engine"
+name = "vespcode-engine"
 version = "0.0.1"
 edition = "2024"
 license = "GPL-3.0-only"
 publish = false
 
 [dependencies]
-outcode-proto.workspace = true
-outcode-harness.workspace = true
-outcode-store.workspace = true
-outcode-git.workspace = true
+vespcode-proto.workspace = true
+vespcode-harness.workspace = true
+vespcode-store.workspace = true
+vespcode-git.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
-outcode-harness = { workspace = true, features = ["mock"] }
+vespcode-harness = { workspace = true, features = ["mock"] }

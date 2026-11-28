@@ -15,7 +15,7 @@ const useFavoritesStore = create<FavoritesState>()(
             toggle: (id) =>
                 set((s) => ({ ids: s.ids.includes(id) ? s.ids.filter((f) => f !== id) : [...s.ids, id] }))
         }),
-        { name: "outcode.favoriteModels", storage: createJSONStorage(() => localStorage) }
+        { name: "vespcode.favoriteModels", storage: createJSONStorage(() => localStorage) }
     )
 );
 

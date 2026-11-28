@@ -32,7 +32,7 @@ pub struct RunRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(skip)]
     pub auto_compact_window: Option<u32>,
-    /// Outcode's own MCP server, added beside the agent's configured ones.
+    /// VespCode's own MCP server, added beside the agent's configured ones.
     /// Stamped on by the engine per chat; never on text runs.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(skip)]
@@ -58,13 +58,13 @@ pub struct McpServer {
 }
 
 impl McpServer {
-    /// The name Outcode's own server goes by: Claude sees its tools as
-    /// `mcp__outcode__<tool>`.
-    pub const OUTCODE: &'static str = "outcode";
+    /// The name VespCode's own server goes by: Claude sees its tools as
+    /// `mcp__vespcode__<tool>`.
+    pub const VESPCODE: &'static str = "vespcode";
     /// The chat whose agent launched the server.
-    pub const CHAT_ID_ENV: &'static str = "OUTCODE_CHAT_ID";
+    pub const CHAT_ID_ENV: &'static str = "VESPCODE_CHAT_ID";
     /// How long an agent's CLI lets one of its tool calls run: past the
-    /// longest an Outcode tool waits on the user (`request_secret`, an hour),
+    /// longest an VespCode tool waits on the user (`request_secret`, an hour),
     /// where the CLIs' own defaults cut calls off after a minute or less.
     pub const TOOL_TIMEOUT_SECS: u64 = 65 * 60;
 

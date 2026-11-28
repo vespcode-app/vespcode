@@ -14,11 +14,11 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::time::Duration;
 
-use outcode_proto::{
+use vespcode_proto::{
     Chat, ChatConfig, ChatsUpdate, GitFileState, Handoff, HandoffFile, HandoffMode, HandoffStatus, HarnessId, Message,
     MessagePart, MessageRole, MessageStatus, TodoStatus, ToolCall,
 };
-use outcode_store::{new_id, now_ms};
+use vespcode_store::{new_id, now_ms};
 
 use crate::{Engine, EngineError, Result, State, TextUse};
 
@@ -384,7 +384,7 @@ fn handoff_context(handoff: &Handoff, agent: &str, excerpt: Option<&str>) -> Str
 /// checkout's other uncommitted changes; relative to the checkout's top.
 async fn changed_files(chat: &Chat, messages: &[Message]) -> Vec<HandoffFile> {
     let dir = chat.work_dir();
-    let (root, status) = match outcode_git::status(Path::new(dir)).await {
+    let (root, status) = match vespcode_git::status(Path::new(dir)).await {
         Ok(Some(found)) => found,
         Ok(None) => (dir.to_owned(), Vec::new()),
         Err(error) => {

@@ -4,7 +4,7 @@
 // `start`/`poll` run a job and hand its result back, since evaluating a
 // script from outside can't wait for a promise.
 (() => {
-    if (window.__outcode) return;
+    if (window.__vespcode) return;
 
     // ── Logs ────────────────────────────────────────────────────────────
     const MAX_LOGS = 500;
@@ -825,7 +825,7 @@
         });
     };
 
-    Object.defineProperty(window, "__outcode", {
+    Object.defineProperty(window, "__vespcode", {
         value: Object.freeze({ start, poll, snapshot, click, hover, type, press, upload, waitFor, status, logs: readLogs, pick, cancelPick }),
         enumerable: false
     });

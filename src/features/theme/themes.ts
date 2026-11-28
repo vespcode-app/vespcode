@@ -53,8 +53,8 @@ const COLOR_KEYS = [
 ] as const satisfies readonly (keyof Theme)[];
 
 export const BUILTIN_THEMES: Record<string, Theme> = {
-    "Outcode Slate": { bg: "#131315", surface: "#18181a", raised: "#1e1e21", hover: "#252528", border: "#2e2e32", text: "#ededee", muted: "#8e8e94", accent: "#e6eeee", accentFg: "#131315", success: "#8fd68b", danger: "#ff6b6b", warning: "#f5b85c" },
-    "Outcode Chalk": { bg: "#ffffff", surface: "#f5f5f6", raised: "#efeff1", hover: "#e8e8eb", border: "#e1e1e5", text: "#1b1b1f", muted: "#6b6b73", accent: "#1b1b1f", accentFg: "#ffffff", success: "#1a7f45", danger: "#d4343f", warning: "#b4610b", light: true },
+    "VespCode Slate": { bg: "#131315", surface: "#18181a", raised: "#1e1e21", hover: "#252528", border: "#2e2e32", text: "#ededee", muted: "#8e8e94", accent: "#e6eeee", accentFg: "#131315", success: "#8fd68b", danger: "#ff6b6b", warning: "#f5b85c" },
+    "VespCode Chalk": { bg: "#ffffff", surface: "#f5f5f6", raised: "#efeff1", hover: "#e8e8eb", border: "#e1e1e5", text: "#1b1b1f", muted: "#6b6b73", accent: "#1b1b1f", accentFg: "#ffffff", success: "#1a7f45", danger: "#d4343f", warning: "#b4610b", light: true },
     Midnight: { bg: "#0e1116", surface: "#13171d", raised: "#191e26", hover: "#20262f", border: "#29303b", text: "#e8ecf2", muted: "#8791a1", accent: "#6aa5ff", accentFg: "#07111f", success: "#6fd598", danger: "#ff6b78", warning: "#f3b75a", info: "#5ccbe6" },
     Evergreen: { bg: "#0f1312", surface: "#141918", raised: "#1a201e", hover: "#212826", border: "#2a3230", text: "#e7edea", muted: "#87938f", accent: "#4fd6a2", accentFg: "#04170f", success: "#a3d968", danger: "#ff6f6f", warning: "#f2bc5c", info: "#62b8f0" },
     Orchid: { bg: "#121117", surface: "#17161d", raised: "#1d1c25", hover: "#25232e", border: "#2f2d3a", text: "#eceaf4", muted: "#918ea3", accent: "#a98eff", accentFg: "#120a29", success: "#7fd8a0", danger: "#ff6f81", warning: "#f3b961", info: "#6fb7f5" },
@@ -86,7 +86,7 @@ const SHADOW_LIGHT = "rgb(24 24 27 / 0.4)";
 const kebab = (s: string) => s.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase());
 
 /** Read by the inline script in `index.html` to paint the last theme first. */
-const CACHE_KEY = "outcode.theme";
+const CACHE_KEY = "vespcode.theme";
 
 /** Sets the theme's variables on `<html>`; nothing else changes. */
 export function applyTheme(theme: Theme) {

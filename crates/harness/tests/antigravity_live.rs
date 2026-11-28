@@ -1,13 +1,13 @@
 //! Against the installed `agy`, on its cheapest model (Gemini Flash at low
 //! thinking) with one-word replies, so it spends little quota:
 //!
-//!     cargo test -p outcode-harness --test antigravity_live -- --ignored --test-threads 1
+//!     cargo test -p vespcode-harness --test antigravity_live -- --ignored --test-threads 1
 
 use std::time::Duration;
 
-use outcode_harness::antigravity::{Antigravity, Options};
-use outcode_harness::{Harness, Run};
-use outcode_proto::{
+use vespcode_harness::antigravity::{Antigravity, Options};
+use vespcode_harness::{Harness, Run};
+use vespcode_proto::{
     AccessMode, AgentEvent, ApprovalDecision, ChatConfig, DoneStatus, HarnessId, InputRequest, InputResponse,
     ReasoningLevel, RunRequest, ToolCall,
 };
@@ -36,7 +36,7 @@ fn request(prompt: &str, cwd: &std::path::Path, access: AccessMode) -> RunReques
 
 fn scratch(name: &str) -> std::path::PathBuf {
     // Not the system temp folder, where agy writes without asking.
-    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("outcode-agy-{name}"));
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("vespcode-agy-{name}"));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir

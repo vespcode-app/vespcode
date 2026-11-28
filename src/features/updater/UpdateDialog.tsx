@@ -13,12 +13,12 @@ export function UpdateDialog({ open, onClose }: { open: boolean; onClose: () => 
         <ConfirmDialog
             open={open}
             onClose={onClose}
-            title={version ? `Update to Outcode ${version}?` : "Update Outcode?"}
+            title={version ? `Update to VespCode ${version}?` : "Update VespCode?"}
             confirmLabel="Update"
             variant="default"
             onConfirm={async () => void install()}
         >
-            <p className="text-sm text-muted">Outcode will restart. Running agents are stopped.</p>
+            <p className="text-sm text-muted">VespCode will restart. Running agents are stopped.</p>
         </ConfirmDialog>
     );
 }

@@ -18,12 +18,12 @@ use crate::{BoxFuture, IMAGES_KEY, write_json_line};
 const PROTOCOL_VERSIONS: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const LATEST_PROTOCOL: &str = PROTOCOL_VERSIONS[0];
 
-const INSTRUCTIONS: &str = "Outcode is the desktop app running this session. \
-These tools act on Outcode itself (its chats, its window), not on the files you work on. \
+const INSTRUCTIONS: &str = "VespCode is the desktop app running this session. \
+These tools act on VespCode itself (its chats, its window), not on the files you work on. \
 To show the user an interactive chart, diagram, dashboard or mockup, check an HTML page \
 with preview_html, then show it in the chat with render_html. \
 To show an image file (a screenshot, a plot) use show_image; for a static diagram or sketch \
-you draw yourself, show_svg. The browser_* tools drive real browser tabs in Outcode's tabs panel, shared with the user: use them to open and check a page you're working on (a dev server, a built page), reading it with browser_snapshot and acting on the refs it gives.";
+you draw yourself, show_svg. The browser_* tools drive real browser tabs in VespCode's tabs panel, shared with the user: use them to open and check a page you're working on (a dev server, a built page), reading it with browser_snapshot and acting on the refs it gives.";
 
 const PARSE_ERROR: i64 = -32700;
 const INVALID_REQUEST: i64 = -32600;
@@ -31,7 +31,7 @@ const METHOD_NOT_FOUND: i64 = -32601;
 const INVALID_PARAMS: i64 = -32602;
 const INTERNAL_ERROR: i64 = -32603;
 
-/// Where tool requests go: the [`Bridge`] in `outcode mcp`, the [`Tools`]
+/// Where tool requests go: the [`Bridge`] in `vespcode mcp`, the [`Tools`]
 /// themselves in tests.
 ///
 /// [`Bridge`]: crate::bridge::Bridge
@@ -127,7 +127,7 @@ async fn handle_request(
                 json!({
                     "protocolVersion": version,
                     "capabilities": { "tools": { "listChanged": false } },
-                    "serverInfo": { "name": "outcode", "version": env!("CARGO_PKG_VERSION") },
+                    "serverInfo": { "name": "vespcode", "version": env!("CARGO_PKG_VERSION") },
                     "instructions": INSTRUCTIONS,
                 }),
             )
@@ -293,7 +293,7 @@ mod tests {
         // The notification gets no reply.
         assert_eq!(replies.len(), 8);
         assert_eq!(replies[0]["result"]["protocolVersion"], "2025-06-18");
-        assert_eq!(replies[0]["result"]["serverInfo"]["name"], "outcode");
+        assert_eq!(replies[0]["result"]["serverInfo"]["name"], "vespcode");
         let names: Vec<&str> = replies[1]["result"]["tools"]
             .as_array()
             .unwrap()

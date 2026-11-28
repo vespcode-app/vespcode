@@ -41,7 +41,7 @@ export function toBlocks(parts: MessagePart[], streaming: boolean, show: ToolCal
         if (part.kind === "text" && index < lastWork) return;
         // Asking the user and presenting a plan show as what was asked.
         if (part.kind === "tool" && part.call.kind === "unknown" && ASKING_TOOLS.has(part.call.name)) return;
-        // What Outcode's own tools show stands on its own, where it was called.
+        // What VespCode's own tools show stands on its own, where it was called.
         if (part.kind === "tool" && isShowing(part)) {
             open = undefined;
             blocks.push({ kind: "part", part, index });

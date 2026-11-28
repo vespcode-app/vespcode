@@ -1,14 +1,14 @@
-//! Outcode's own MCP server: the tools agents get as `outcode`
-//! (`mcp__outcode__*` in Claude). The app hosts them on a loopback port
-//! (`outcode_mcp::Host`); each agent's CLI launches this executable as
-//! `outcode mcp` to relay to it.
+//! VespCode's own MCP server: the tools agents get as `vespcode`
+//! (`mcp__vespcode__*` in Claude). The app hosts them on a loopback port
+//! (`vespcode_mcp::Host`); each agent's CLI launches this executable as
+//! `vespcode mcp` to relay to it.
 //!
 //! - `whoami`: the chat the agent runs in.
 //! - `show_image` / `show_svg`: an image shown where the call is; a copy is
 //!   kept as an attachment, which the transcript reads from the call's result.
 //! - `preview_html` / `render_html`: a static check of a page, then the page
 //!   shown in a sandboxed frame where the call is (its scripts run there, with
-//!   no access to Outcode).
+//!   no access to VespCode).
 //! - `request_secret`: a private card asking the user for a secret; the value
 //!   goes to a file only the user can read, and the agent gets its path.
 //! - `start_chat` and the rest ([`agents`]): other agents, each in a chat of
@@ -24,9 +24,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::Duration;
 
-use outcode_engine::Engine;
-use outcode_mcp::{Ctx, Host, Tools};
-use outcode_proto::{Attachment, Chat, SecretRequest};
+use vespcode_engine::Engine;
+use vespcode_mcp::{Ctx, Host, Tools};
+use vespcode_proto::{Attachment, Chat, SecretRequest};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -52,7 +52,7 @@ pub fn start(app: &AppHandle, data_dir: &Path, engine: &Engine) {
     };
     match Host::start(tools(app), data_dir, tauri::async_runtime::handle().inner()) {
         Ok(host) => engine.set_mcp(Some(host.server(exe, vec!["mcp".into()]))),
-        Err(e) => log::warn!("Outcode's MCP server didn't start: {e}"),
+        Err(e) => log::warn!("VespCode's MCP server didn't start: {e}"),
     }
 }
 
@@ -61,7 +61,7 @@ fn tools(app: &AppHandle) -> Tools {
     let tools = Tools::new()
         .tool(
             "whoami",
-            "The Outcode chat you're running in: its id, title, folder and model.",
+            "The VespCode chat you're running in: its id, title, folder and model.",
             json!({ "type": "object", "properties": {} }),
             move |ctx, _| {
                 let result = calling_chat(&a, &ctx).map(|chat| {
@@ -78,7 +78,7 @@ fn tools(app: &AppHandle) -> Tools {
         )
         .tool(
             "show_image",
-            "Show an image file (PNG, JPEG, GIF, WebP or SVG; 20 MB at most) inline in this Outcode chat, where you call it, above your reply: a screenshot, a rendered plot. Outcode keeps a copy. Call it once per image.",
+            "Show an image file (PNG, JPEG, GIF, WebP or SVG; 20 MB at most) inline in this VespCode chat, where you call it, above your reply: a screenshot, a rendered plot. VespCode keeps a copy. Call it once per image.",
             json!({
                 "type": "object",
                 "properties": {
@@ -92,7 +92,7 @@ fn tools(app: &AppHandle) -> Tools {
         )
         .tool(
             "show_svg",
-            "Show an SVG you write (a diagram, icon or sketch) inline in this Outcode chat, above your reply. It's drawn as an image: no scripts, no external resources; inline everything. Give the root <svg> a viewBox and a width. The chat is dark (#141414): use light strokes and text.",
+            "Show an SVG you write (a diagram, icon or sketch) inline in this VespCode chat, above your reply. It's drawn as an image: no scripts, no external resources; inline everything. Give the root <svg> a viewBox and a width. The chat is dark (#141414): use light strokes and text.",
             json!({
                 "type": "object",
                 "properties": {
@@ -112,13 +112,13 @@ fn tools(app: &AppHandle) -> Tools {
         )
         .tool(
             "render_html",
-            "Show a finished, self-contained HTML page (an interactive chart, diagram or mockup) inline in this Outcode chat, above your reply; its JavaScript runs sandboxed (no access to Outcode, cookies or storage). Inline <style> and <script>; https CDNs load. Leave html and body without a background: the chat is dark (#141414), so use light text. Never use viewport heights (vh); give the frame's height instead.",
+            "Show a finished, self-contained HTML page (an interactive chart, diagram or mockup) inline in this VespCode chat, above your reply; its JavaScript runs sandboxed (no access to VespCode, cookies or storage). Inline <style> and <script>; https CDNs load. Leave html and body without a background: the chat is dark (#141414), so use light text. Never use viewport heights (vh); give the frame's height instead.",
             html_schema(true),
             move |ctx, args| render_html(d.clone(), ctx, args),
         )
         .tool(
             "request_secret",
-            "Ask the user for a secret (an API key, token or password) in a private card in Outcode, and wait for them. The value never appears in the chat: you get the path of a private file holding it. Read it inside your commands (TOKEN=\"$(cat <file>)\" some-cli login) and never print or copy it. When you need a secret, call this instead of asking in chat.",
+            "Ask the user for a secret (an API key, token or password) in a private card in VespCode, and wait for them. The value never appears in the chat: you get the path of a private file holding it. Read it inside your commands (TOKEN=\"$(cat <file>)\" some-cli login) and never print or copy it. When you need a secret, call this instead of asking in chat.",
             json!({
                 "type": "object",
                 "properties": {
@@ -147,12 +147,12 @@ fn html_schema(render: bool) -> Value {
 }
 
 fn engine(app: &AppHandle) -> Result<Engine, String> {
-    Ok(app.try_state::<Engine>().ok_or("Outcode is still starting.")?.inner().clone())
+    Ok(app.try_state::<Engine>().ok_or("VespCode is still starting.")?.inner().clone())
 }
 
 /// The chat whose agent called.
 fn calling_chat(app: &AppHandle, ctx: &Ctx) -> Result<Chat, String> {
-    let id = ctx.chat_id.as_deref().ok_or("This session isn't an Outcode chat.")?;
+    let id = ctx.chat_id.as_deref().ok_or("This session isn't an VespCode chat.")?;
     engine(app)?
         .store()
         .chat(id)
@@ -192,7 +192,7 @@ async fn show_image(app: AppHandle, ctx: Ctx, raw: Value) -> Result<Value, Strin
     let bytes = tokio::fs::read(&file).await.map_err(err)?;
     let name = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "image".into());
     let is_svg = name.to_ascii_lowercase().ends_with(".svg");
-    if outcode_harness::attachments::image_type(&bytes).is_none() && !is_svg {
+    if vespcode_harness::attachments::image_type(&bytes).is_none() && !is_svg {
         return Err(format!("{} isn't a PNG, JPEG, GIF, WebP or SVG image.", file.display()));
     }
     shown(&app, &name, &bytes, caption)
@@ -318,7 +318,7 @@ async fn request_secret(app: AppHandle, ctx: Ctx, raw: Value) -> Result<Value, S
     let SecretArgs { label, reason, placeholder, timeout_sec } = args(raw)?;
     let chat = calling_chat(&app, &ctx)?;
     let engine = engine(&app)?;
-    let id = outcode_store::new_id();
+    let id = vespcode_store::new_id();
     let (tx, rx) = oneshot::channel();
     app.state::<SecretRequests>().0.lock().unwrap().insert(id.clone(), tx);
     engine.open_secret_request(
@@ -339,7 +339,7 @@ async fn request_secret(app: AppHandle, ctx: Ctx, raw: Value) -> Result<Value, S
         Ok(Ok(None)) | Ok(Err(_)) => return Err("The user declined to give it.".into()),
         Err(_) => return Err("The user didn't answer in time.".into()),
     };
-    let data_dir = app.try_state::<DataDir>().ok_or("Outcode is still starting.")?;
+    let data_dir = app.try_state::<DataDir>().ok_or("VespCode is still starting.")?;
     let dir = data_dir.0.join("secrets").join(&chat.id);
     std::fs::create_dir_all(&dir).map_err(err)?;
     let file = dir.join(&id);

@@ -20,7 +20,7 @@ const START_ATTEMPTS: u64 = 3;
 const DIALECT: Dialect = Dialect {
     name: "codex app-server",
     versioned: false,
-    trace_env: "OUTCODE_CODEX_TRACE",
+    trace_env: "VESPCODE_CODEX_TRACE",
     tag: "codex",
 };
 
@@ -54,7 +54,7 @@ async fn start_once(exe: &Path, cwd: Option<&Path>) -> Result<Server, HarnessErr
         cmd.current_dir(cwd);
     }
     let params = json!({
-        "clientInfo": { "name": "outcode", "title": "Outcode", "version": env!("CARGO_PKG_VERSION") },
+        "clientInfo": { "name": "vespcode", "title": "VespCode", "version": env!("CARGO_PKG_VERSION") },
         "capabilities": { "experimentalApi": true, "requestAttestation": false },
     });
     let (server, _) = Server::start(cmd, NAME, &DIALECT, params, INITIALIZE_TIMEOUT).await?;

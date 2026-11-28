@@ -9,7 +9,7 @@
 //! `git add` writes a blob for every file it hashes, so two rules keep this
 //! cheap and out of the user's repository:
 //!
-//! - **Outcode's objects stay in Outcode's folder.** Each snapshot writes
+//! - **VespCode's objects stay in VespCode's folder.** Each snapshot writes
 //!   into its own object directory (`GIT_OBJECT_DIRECTORY`) under the folder
 //!   the engine gives it, reading the checkout's objects as an alternate. The
 //!   checkout's database is never written to, and the directory is deleted
@@ -27,7 +27,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use outcode_proto::GitChanges;
+use vespcode_proto::GitChanges;
 use tokio::io::AsyncWriteExt as _;
 
 use super::{GitError, Output, command, diff_args, git, killable, spawn_error, toplevel};

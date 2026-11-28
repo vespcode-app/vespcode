@@ -5,8 +5,8 @@
 
 use std::path::PathBuf;
 
-use outcode_git::{GitError, TreeSnapshot};
-use outcode_proto::{Chat, GitChanges};
+use vespcode_git::{GitError, TreeSnapshot};
+use vespcode_proto::{Chat, GitChanges};
 use tokio::sync::watch;
 
 use crate::{Engine, EngineError, Result, State};
@@ -31,7 +31,7 @@ impl Engine {
         let dir = self.shared.hooks.turn_snapshots.clone();
         let chat_id = chat.id.clone();
         tokio::spawn(async move {
-            let base = match outcode_git::snapshot_tree(&cwd, &dir).await {
+            let base = match vespcode_git::snapshot_tree(&cwd, &dir).await {
                 Ok(snapshot) => TurnBase::Ready(snapshot),
                 Err(error) => {
                     eprintln!("[engine] snapshotting {chat_id}'s turn: {error}");
@@ -66,7 +66,7 @@ impl Engine {
         let Some(turn) = self.turn_base(chat_id).await? else {
             return Ok(None);
         };
-        Ok(Some(outcode_git::turn_changes(&turn).await?))
+        Ok(Some(vespcode_git::turn_changes(&turn).await?))
     }
 
     /// Undoes what [`Engine::turn_changes`] shows: every file, or only
@@ -80,6 +80,6 @@ impl Engine {
         let Some(turn) = self.turn_base(chat_id).await? else {
             return Err(EngineError::NoTurnSnapshot);
         };
-        Ok(outcode_git::revert_turn(&turn, paths.as_deref()).await?)
+        Ok(vespcode_git::revert_turn(&turn, paths.as_deref()).await?)
     }
 }

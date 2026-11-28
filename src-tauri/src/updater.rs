@@ -124,7 +124,7 @@ async fn newest_release_manifest() -> Result<Url, String> {
 }
 
 /// Downloads the update `update_check` found and installs it. On Windows the
-/// installer closes Outcode and opens it again; elsewhere Outcode restarts itself.
+/// installer closes VespCode and opens it again; elsewhere VespCode restarts itself.
 /// Only returns on failure.
 #[tauri::command]
 pub async fn update_install(

@@ -56,7 +56,7 @@ const READ_ONLY: Record<ReadOnlyReason, string> = {
     binary: "A binary file; it can't be shown as text.",
     unsupportedEncoding: "Not UTF-8 text; it can't be shown here.",
     mixedLineEndings: "Mixed line endings: read-only, so saving can't change them.",
-    symlink: "A link; Outcode doesn't follow links."
+    symlink: "A link; VespCode doesn't follow links."
 };
 
 /** Opens the file in its default app. */
@@ -215,7 +215,7 @@ function StatusLabel({ id, doc }: { id: string; doc: Doc }) {
             : status.kind === "conflict"
               ? ["Save conflict", "The file changed on disk since it was opened.", "text-warning"]
               : status.kind === "changed"
-                ? ["Changed on disk", "The file changed outside Outcode.", "text-warning"]
+                ? ["Changed on disk", "The file changed outside VespCode.", "text-warning"]
                 : ["Deleted on disk", "The file is gone from disk.", "text-danger"];
     return (
         <Tooltip>
@@ -297,7 +297,7 @@ function Banners({ id, doc }: { id: string; doc: Doc }) {
                 }
             >
                 {doc.status.kind === "changed"
-                    ? "This file changed outside Outcode."
+                    ? "This file changed outside VespCode."
                     : "This file changed on disk since it was opened, so it wasn't saved."}
             </Banner>
         );

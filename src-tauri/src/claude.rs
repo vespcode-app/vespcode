@@ -4,8 +4,8 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use outcode_harness::claude::provider::{self, SignInControl};
-use outcode_proto::{ProviderStatus, SignInStarted, UsageWindow};
+use vespcode_harness::claude::provider::{self, SignInControl};
+use vespcode_proto::{ProviderStatus, SignInStarted, UsageWindow};
 use serde_json::Value;
 use tauri::{AppHandle, Manager, State};
 
@@ -21,7 +21,7 @@ const FALLBACK_CLI_VERSION: &str = "2.1.0";
 /// Applies Settings › Claude › Advanced to every `claude` started from now on.
 pub fn configure(settings: &Settings) {
     let claude = &settings.claude;
-    outcode_harness::claude::configure(&claude.env, &claude.config_dir, &claude.launch_args);
+    vespcode_harness::claude::configure(&claude.env, &claude.config_dir, &claude.launch_args);
 }
 
 /// `claude.binaryPath`, when set.

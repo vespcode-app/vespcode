@@ -13,7 +13,7 @@ use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use outcode_proto::AgentEvent;
+use vespcode_proto::AgentEvent;
 use serde::{Deserialize, Serialize};
 
 use crate::{lock, StoreError};

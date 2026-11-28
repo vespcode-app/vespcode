@@ -68,7 +68,7 @@ export const useSidebarStore = create<SidebarState>()(
                 })
         }),
         {
-            name: "outcode.sidebar",
+            name: "vespcode.sidebar",
             storage: createJSONStorage(() => localStorage),
             partialize: (s) => ({ collapsed: s.collapsed, seen: s.seen, since: s.since })
         }

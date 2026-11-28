@@ -17,13 +17,13 @@ function detectPlatform(): Platform {
 
 /**
  * Dev builds can pose as another platform, to see its chrome: `?platform=macos`
- * in the URL, or `localStorage["outcode.platform"] = "macos"` then reload.
+ * in the URL, or `localStorage["vespcode.platform"] = "macos"` then reload.
  */
 function devOverride(): Platform | null {
     if (!import.meta.env.DEV || typeof window === "undefined") return null;
     let value: string | null = new URLSearchParams(window.location.search).get("platform");
     try {
-        value ??= window.localStorage.getItem("outcode.platform");
+        value ??= window.localStorage.getItem("vespcode.platform");
     } catch {
         // Storage blocked: no override.
     }

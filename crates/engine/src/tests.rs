@@ -1,13 +1,13 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use outcode_harness::mock::{Mock, Seen, Step, echo};
-use outcode_harness::{HarnessError, RunCommand};
-use outcode_proto::{
+use vespcode_harness::mock::{Mock, Seen, Step, echo};
+use vespcode_harness::{HarnessError, RunCommand};
+use vespcode_proto::{
     AgentEvent, ChatConfig, ChatsUpdate, DoneStatus, HandoffMode, HandoffStatus, HarnessId, InputResponse, MessagePart,
     MessageStatus, MessagesUpdate,
 };
-use outcode_store::Store;
+use vespcode_store::Store;
 
 use super::*;
 
@@ -157,7 +157,7 @@ fn held_engine() -> (tempfile::TempDir, Engine, Arc<Seen>) {
 
 fn approve() -> InputResponse {
     InputResponse::Approval {
-        decision: outcode_proto::ApprovalDecision::Allow,
+        decision: vespcode_proto::ApprovalDecision::Allow,
     }
 }
 
@@ -205,14 +205,14 @@ async fn send_now_stops_the_turn_and_jumps_the_queue() {
 
 /// The first turn calls tools `t1` and `t2` and waits; each answer finishes
 /// the next of them, and then it waits to be stopped. Later turns echo.
-fn tool_script(turn: &outcode_harness::mock::Turn) -> Vec<Step> {
+fn tool_script(turn: &vespcode_harness::mock::Turn) -> Vec<Step> {
     if turn.turn > 1 {
         return echo(turn);
     }
     let call = |id: &str| {
         Step::Emit(AgentEvent::ToolCall {
             id: id.into(),
-            call: outcode_proto::ToolCall::Exec { command: "ls".into() },
+            call: vespcode_proto::ToolCall::Exec { command: "ls".into() },
         })
     };
     let result = |id: &str| {
@@ -279,7 +279,7 @@ async fn approving_a_plan_leaves_plan_mode_and_modes_switch_in_place() {
     let chat = engine.create_chat("/a".into(), config.clone()).unwrap();
     engine.send(&chat.id, "plan it".into(), Vec::new()).unwrap();
     let supervised = ChatConfig {
-        access: outcode_proto::AccessMode::Supervised,
+        access: vespcode_proto::AccessMode::Supervised,
         ..config
     };
     engine.set_config(&chat.id, supervised).unwrap();
@@ -298,7 +298,7 @@ async fn approving_a_plan_leaves_plan_mode_and_modes_switch_in_place() {
     let chat = engine.store().chat(&chat.id).unwrap().unwrap();
     assert!(!chat.config.plan);
     assert!(seen.commands().contains(&RunCommand::SetModes {
-        access: outcode_proto::AccessMode::Supervised,
+        access: vespcode_proto::AccessMode::Supervised,
         plan: true
     }));
 }
@@ -453,9 +453,9 @@ async fn a_new_config_waits_for_background_work_and_a_prompt_is_refused_meanwhil
     let mock = Mock::new().script(|turn| {
         vec![
             Step::Emit(AgentEvent::BackgroundTasks {
-                tasks: vec![outcode_proto::BackgroundTask {
+                tasks: vec![vespcode_proto::BackgroundTask {
                     id: "b1".into(),
-                    kind: outcode_proto::BackgroundTaskKind::Shell,
+                    kind: vespcode_proto::BackgroundTaskKind::Shell,
                     description: "dev server".into(),
                     tool_call_id: None,
                     agent_type: None,
@@ -501,7 +501,7 @@ async fn a_background_subagent_reports_into_the_reply_that_spawned_it() {
                 inner(AgentEvent::Done { status: DoneStatus::Completed }),
             ];
         }
-        let call = outcode_proto::ToolCall::Subagent {
+        let call = vespcode_proto::ToolCall::Subagent {
             description: "scan".into(),
             model: None,
             prompt: None,
@@ -526,7 +526,7 @@ async fn a_background_subagent_reports_into_the_reply_that_spawned_it() {
     let messages = engine.store().messages(&chat.id).unwrap();
     assert!(matches!(
         &messages[1].parts[0],
-        MessagePart::Tool { subagent: Some(outcode_proto::SubagentStatus::Done), thread, .. } if thread.len() == 1
+        MessagePart::Tool { subagent: Some(vespcode_proto::SubagentStatus::Done), thread, .. } if thread.len() == 1
     ), "{:?}", messages[1].parts);
     assert!(matches!(&messages[3].parts[..], [MessagePart::Text { text, .. }] if text == "second"));
 }
@@ -888,7 +888,7 @@ async fn another_model_of_the_same_harness_is_handed_off_in_a_new_session() {
 fn ask_approval(id: &str) -> Step {
     Step::Ask {
         request_id: id.into(),
-        request: outcode_proto::InputRequest::Approval {
+        request: vespcode_proto::InputRequest::Approval {
             title: "Run command".into(),
             call: None,
             tool_call_id: None,
@@ -902,7 +902,7 @@ async fn a_child_runs_like_its_parent_and_reports_its_reply() {
     let (_dir, engine, _) = engine(Duration::from_secs(60));
     let config = ChatConfig {
         model: Some("m1".into()),
-        access: outcode_proto::AccessMode::Supervised,
+        access: vespcode_proto::AccessMode::Supervised,
         plan: true,
         ..ChatConfig::default()
     };
@@ -912,7 +912,7 @@ async fn a_child_runs_like_its_parent_and_reports_its_reply() {
     assert_eq!(child.parent_chat_id.as_deref(), Some(parent.id.as_str()));
     assert_eq!((child.cwd.as_str(), child.title.as_deref()), ("/a", Some("Tests")));
     assert_eq!(child.config.model.as_deref(), Some("m1"), "the parent's model on the same harness");
-    assert_eq!((child.config.access, child.config.plan), (outcode_proto::AccessMode::Supervised, true));
+    assert_eq!((child.config.access, child.config.plan), (vespcode_proto::AccessMode::Supervised, true));
 
     let status = engine.wait_child(&child, Duration::from_secs(5)).await.unwrap();
     assert_eq!(status.state, ChildState::Idle);
@@ -933,7 +933,7 @@ async fn a_child_runs_like_its_parent_and_reports_its_reply() {
 fn another_harness_takes_its_own_defaults() {
     let parent = ChatConfig {
         model: Some("opus".into()),
-        reasoning: Some(outcode_proto::ReasoningLevel::High),
+        reasoning: Some(vespcode_proto::ReasoningLevel::High),
         ..ChatConfig::default()
     };
     let agent = ChildAgent {

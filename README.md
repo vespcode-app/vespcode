@@ -1,8 +1,8 @@
-# Outcode
+# VespCode
 
 A desktop app for driving coding-agent CLIs from one place.
 
-Outcode doesn't talk to any provider API. It runs the agent CLIs you already have installed and signed in to, and shows what they do as a live transcript, so your existing subscriptions and logins keep working as they are.
+VespCode doesn't talk to any provider API. It runs the agent CLIs you already have installed and signed in to, and shows what they do as a live transcript, so your existing subscriptions and logins keep working as they are.
 
 ## Supported agents
 
@@ -22,7 +22,7 @@ Install and sign in to at least one of them before starting a chat.
 - **Git**: branches, commit history with a graph, and committing from the app.
 - **Files**: a file tree, an editor with tabs, and text search across the folder.
 - **Terminal**: your shell in terminal tabs.
-- **Browser**: web pages in tabs, shared with your agents. They can open, read, click, type and take screenshots through Outcode's MCP server.
+- **Browser**: web pages in tabs, shared with your agents. They can open, read, click, type and take screenshots through VespCode's MCP server.
 - **Yours to shape**: themes (built in, or your own as JSON files), fonts, and rebindable keyboard shortcuts.
 - **Updates**: built-in updater with stable and pre-release channels.
 
@@ -46,14 +46,14 @@ bun run dev:local
 
 | Command | What it does |
 | --- | --- |
-| `bun run dev:local` | Run the app with the dev config ("Outcode Dev", data in `~/.outcode.dev`) |
-| `bun run dev:prod` | Run the app with the prod config (data in `~/.outcode`) |
+| `bun run dev:local` | Run the app with the dev config ("VespCode Dev", data in `~/.vespcode.dev`) |
+| `bun run dev:prod` | Run the app with the prod config (data in `~/.vespcode`) |
 | `bun run dev` | Frontend only, no backend |
 | `bun run build` | Typecheck and build the frontend |
 | `bun run lint` | Lint with oxlint |
 | `cargo test` | Run the Rust tests |
 
-`cargo test -p outcode-proto` regenerates the TypeScript wire types in `src/proto/`; don't edit them by hand.
+`cargo test -p vespcode-proto` regenerates the TypeScript wire types in `src/proto/`; don't edit them by hand.
 
 ### Layout
 

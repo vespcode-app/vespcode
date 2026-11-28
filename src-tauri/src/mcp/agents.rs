@@ -1,12 +1,12 @@
-//! Agents running agents: tools that start other agents, each in an Outcode
-//! chat of its own (`outcode_engine`'s children), and hear back from them.
+//! Agents running agents: tools that start other agents, each in an VespCode
+//! chat of its own (`vespcode_engine`'s children), and hear back from them.
 //! A chat started this way doesn't get these tools: no chats of chats.
 
 use std::time::Duration;
 
-use outcode_engine::{ChildAgent, ChildStatus, MAX_WORKING_CHILDREN};
-use outcode_mcp::{Ctx, Tools};
-use outcode_proto::{HarnessId, ReasoningLevel};
+use vespcode_engine::{ChildAgent, ChildStatus, MAX_WORKING_CHILDREN};
+use vespcode_mcp::{Ctx, Tools};
+use vespcode_proto::{HarnessId, ReasoningLevel};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tauri::AppHandle;
@@ -33,7 +33,7 @@ pub(super) fn tools(tools: Tools, app: &AppHandle) -> Tools {
             "start_chat",
             format!(
                 "Start another coding agent (Claude Code, Codex or Antigravity, on the model you pick; list_agents names them) \
-                 in a new Outcode chat of its own, in your folder and worktree, with your access and plan mode. It returns at once \
+                 in a new VespCode chat of its own, in your folder and worktree, with your access and plan mode. It returns at once \
                  with the chat's id while the agent works in the background; call wait_chat for its reply. It hasn't seen this \
                  conversation: put everything it needs in the prompt. The user sees the chat under yours and can open, answer or \
                  stop it. Agents you start can't start chats of their own (their own subagents still work). At most \
@@ -144,7 +144,7 @@ async fn start_chat(app: AppHandle, ctx: Ctx, raw: Value) -> Result<Value, Strin
     let parent = calling_chat(&app, &ctx)?;
     let engine = engine(&app)?;
     if engine.harness(harness).is_none() {
-        return Err(format!("Outcode can't run {}.", harness.as_str()));
+        return Err(format!("VespCode can't run {}.", harness.as_str()));
     }
     let agent = ChildAgent { harness, model, reasoning };
     let chat = engine.start_child(&parent.id, agent, title, prompt).map_err(err)?;
@@ -167,7 +167,7 @@ struct ChatArgs {
 }
 
 /// The caller's child `chat_id`.
-fn child(app: &AppHandle, ctx: &Ctx, chat_id: &str) -> Result<outcode_proto::Chat, String> {
+fn child(app: &AppHandle, ctx: &Ctx, chat_id: &str) -> Result<vespcode_proto::Chat, String> {
     let parent = calling_chat(app, ctx)?;
     engine(app)?.child(&parent.id, chat_id.trim()).map_err(err)
 }

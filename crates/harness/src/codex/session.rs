@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use outcode_proto::{
+use vespcode_proto::{
     AccessMode, AgentEvent, ApprovalDecision, DoneStatus, InputRequest, InputResponse, McpServer, ReasoningLevel,
     RunRequest, ToolCall, UserInputOption, UserInputQuestion,
 };
@@ -196,7 +196,7 @@ fn mcp_overrides(mcp: &McpServer) -> Map<String, Value> {
     config.insert(key("command"), json!(mcp.command));
     config.insert(key("args"), json!(mcp.args));
     config.insert(key("env"), json!(mcp.env));
-    // Outcode's own tools: approved in every access mode, so Codex neither
+    // VespCode's own tools: approved in every access mode, so Codex neither
     // rejects a call under `never` nor asks about one under the others.
     config.insert(key("default_tools_approval_mode"), json!("approve"));
     // ⚠ Its calls may wait on the user; Codex cuts them off after 60s.
@@ -881,7 +881,7 @@ impl Session {
                 return Ok(());
             }
             _ => {
-                self.client.respond_error(&id, "Outcode doesn't handle this request.");
+                self.client.respond_error(&id, "VespCode doesn't handle this request.");
                 return Ok(());
             }
         };
@@ -997,7 +997,7 @@ fn user_questions(params: &Value) -> Vec<UserInputQuestion> {
 
 #[cfg(test)]
 mod tests {
-    use outcode_proto::ChatConfig;
+    use vespcode_proto::ChatConfig;
 
     use super::*;
 
@@ -1018,17 +1018,17 @@ mod tests {
     fn mcp_server_rides_as_dotted_overrides_but_not_on_text_runs() {
         let mut r = request(AccessMode::Supervised);
         r.mcp = Some(McpServer {
-            name: "outcode".into(),
-            command: "/opt/outcode".into(),
+            name: "vespcode".into(),
+            command: "/opt/vespcode".into(),
             args: vec!["mcp".into()],
-            env: [("OUTCODE_CHAT_ID".to_owned(), "c1".to_owned())].into(),
+            env: [("VESPCODE_CHAT_ID".to_owned(), "c1".to_owned())].into(),
         });
         let p = thread_params(&r, Some("/w"), false);
-        assert_eq!(p["config"]["mcp_servers.outcode.command"], "/opt/outcode");
-        assert_eq!(p["config"]["mcp_servers.outcode.args"], json!(["mcp"]));
-        assert_eq!(p["config"]["mcp_servers.outcode.env"], json!({"OUTCODE_CHAT_ID": "c1"}));
-        assert_eq!(p["config"]["mcp_servers.outcode.default_tools_approval_mode"], "approve");
-        assert_eq!(p["config"]["mcp_servers.outcode.tool_timeout_sec"], 3900);
+        assert_eq!(p["config"]["mcp_servers.vespcode.command"], "/opt/vespcode");
+        assert_eq!(p["config"]["mcp_servers.vespcode.args"], json!(["mcp"]));
+        assert_eq!(p["config"]["mcp_servers.vespcode.env"], json!({"VESPCODE_CHAT_ID": "c1"}));
+        assert_eq!(p["config"]["mcp_servers.vespcode.default_tools_approval_mode"], "approve");
+        assert_eq!(p["config"]["mcp_servers.vespcode.tool_timeout_sec"], 3900);
         assert!(thread_params(&r, None, true).get("config").is_none());
     }
 

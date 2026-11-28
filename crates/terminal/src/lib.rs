@@ -1,4 +1,4 @@
-//! outcode-terminal — the user's shell in a pseudo-terminal, for the tabs
+//! vespcode-terminal — the user's shell in a pseudo-terminal, for the tabs
 //! panel's terminal tabs.
 //!
 //! [`Terminals::spawn`] starts a [`Shell`] in a pty; its output goes to a

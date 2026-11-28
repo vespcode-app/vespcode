@@ -7,7 +7,7 @@
 use std::collections::HashSet;
 use std::path::{Component, Path};
 
-use outcode_proto::WorkspaceEntry;
+use vespcode_proto::WorkspaceEntry;
 use tauri::AppHandle;
 use tauri_plugin_opener::OpenerExt;
 

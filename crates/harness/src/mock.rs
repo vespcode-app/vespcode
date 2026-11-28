@@ -17,7 +17,7 @@
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use outcode_proto::{AgentEvent, Catalog, DoneStatus, HarnessId, InputRequest, InputResponse, RunRequest, SlashCommand};
+use vespcode_proto::{AgentEvent, Catalog, DoneStatus, HarnessId, InputRequest, InputResponse, RunRequest, SlashCommand};
 use tokio::sync::mpsc;
 
 use crate::{BoxFuture, Gone, Harness, HarnessError, Run, RunCommand, RunHandle};
@@ -326,7 +326,7 @@ impl Driver {
 mod tests {
     use std::time::Duration;
 
-    use outcode_proto::{ApprovalDecision, InputRequest};
+    use vespcode_proto::{ApprovalDecision, InputRequest};
 
     use super::*;
 

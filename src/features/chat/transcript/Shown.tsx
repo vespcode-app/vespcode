@@ -15,7 +15,7 @@ function result(part: ToolPart): Result | undefined {
 }
 
 /**
- * What Outcode's display tools showed, where the agent called them: an
+ * What VespCode's display tools showed, where the agent called them: an
  * image or SVG (drawn as an `<img>`, so an SVG's scripts never run), or an
  * HTML page in a sandboxed frame whose scripts run with no access to the app.
  */

@@ -13,7 +13,7 @@ use grep_regex::{RegexMatcher, RegexMatcherBuilder};
 use grep_searcher::sinks::UTF8;
 use grep_searcher::{BinaryDetection, Searcher, SearcherBuilder};
 use ignore::WalkState;
-use outcode_proto::{FileMatches, TextMatch, TextQuery, TextSearch};
+use vespcode_proto::{FileMatches, TextMatch, TextQuery, TextSearch};
 
 use crate::files::relative;
 

@@ -4,7 +4,7 @@
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-use outcode_terminal::{Shell, Sink, Terminals};
+use vespcode_terminal::{Shell, Sink, Terminals};
 
 enum Event {
     Data(Vec<u8>),
@@ -79,14 +79,14 @@ fn env_and_cwd_apply() {
     let (tx, rx) = mpsc::channel();
     let dir = std::env::temp_dir().canonicalize().unwrap();
     let shell = Shell {
-        env: vec![("OUTCODE_TEST".into(), "it-works".into())],
+        env: vec![("VESPCODE_TEST".into(), "it-works".into())],
         cwd: Some(dir.clone()),
-        term_program: Some(("Outcode".into(), "1.2.3".into())),
-        ..sh(&["-c", "echo \"$OUTCODE_TEST $TERM $TERM_PROGRAM\"; pwd -P"])
+        term_program: Some(("VespCode".into(), "1.2.3".into())),
+        ..sh(&["-c", "echo \"$VESPCODE_TEST $TERM $TERM_PROGRAM\"; pwd -P"])
     };
     terminals.spawn("test", &shell, 80, 24, Events(tx)).unwrap();
     let (out, _) = run_to_exit(&rx, Duration::from_secs(10));
-    assert!(out.contains("it-works xterm-256color Outcode"), "{out:?}");
+    assert!(out.contains("it-works xterm-256color VespCode"), "{out:?}");
     assert!(out.contains(&*dir.to_string_lossy()), "{out:?}");
 }
 

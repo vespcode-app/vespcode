@@ -9,7 +9,7 @@
 
 use std::collections::HashSet;
 
-use outcode_proto::{CommandKind, SlashCommand};
+use vespcode_proto::{CommandKind, SlashCommand};
 use serde_json::Value;
 
 /// One entry of the CLI's command list.

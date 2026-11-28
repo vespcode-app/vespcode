@@ -15,7 +15,7 @@ const done = new Set<string>();
  * Claude's "Idle chats: compact before the cache expires": a big Claude
  * chat left idle gets `/compact` sent a few minutes before its prompt cache
  * would expire, so coming back doesn't re-read it uncached. Only while
- * Outcode is open; a chat whose cache already expired is left to the notice
+ * VespCode is open; a chat whose cache already expired is left to the notice
  * over the composer (`IdleCompactNotice`). Mounted in `App`.
  */
 export function useIdleCompactionRuntime() {

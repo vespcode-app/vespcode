@@ -3,7 +3,7 @@
     "app": {
         "windows": [
             {
-                "title": "Outcode",
+                "title": "VespCode",
                 "width": 1200,
                 "height": 800,
                 "minWidth": 900,

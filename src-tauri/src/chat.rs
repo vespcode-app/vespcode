@@ -7,16 +7,16 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use outcode_engine::{Engine, Hooks, SendMode, TextModel, TextUse, WatchId, WorktreeOptions};
-use outcode_harness::Harness;
-use outcode_harness::antigravity::{Antigravity, Options as AntigravityOptions};
-use outcode_harness::codex::{Codex, Options as CodexOptions};
-use outcode_harness::claude::{Claude, Options as ClaudeOptions};
-use outcode_proto::{
+use vespcode_engine::{Engine, Hooks, SendMode, TextModel, TextUse, WatchId, WorktreeOptions};
+use vespcode_harness::Harness;
+use vespcode_harness::antigravity::{Antigravity, Options as AntigravityOptions};
+use vespcode_harness::codex::{Codex, Options as CodexOptions};
+use vespcode_harness::claude::{Claude, Options as ClaudeOptions};
+use vespcode_proto::{
     Attachment, Catalog, Chat, ChatConfig, ChatsUpdate, HandoffMode, HarnessId, InputResponse, MessagesUpdate, NewWorktree, SlashCommand,
     WorktreeStep,
 };
-use outcode_store::Store;
+use vespcode_store::Store;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State, Webview};
 
@@ -107,7 +107,7 @@ pub fn worktrees_default_dir(dir: State<'_, DataDir>) -> String {
     default_worktrees_dir(&dir.0).to_string_lossy().into_owned()
 }
 
-/// The app's data folder (`~/.outcode`, or `~/.outcode.dev`).
+/// The app's data folder (`~/.vespcode`, or `~/.vespcode.dev`).
 pub struct DataDir(pub PathBuf);
 
 /// Watch ids by the webview that opened them.

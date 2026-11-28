@@ -46,7 +46,7 @@ pub struct Chat {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(as = "Option<Vec<Handoff>>")]
     pub handoffs: Vec<Handoff>,
-    /// The chat whose agent started this one (Outcode's `start_chat` tool);
+    /// The chat whose agent started this one (VespCode's `start_chat` tool);
     /// it may have been deleted since. Such a chat can't start chats itself.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent_chat_id: Option<String>,
@@ -62,7 +62,7 @@ impl Chat {
     }
 }
 
-/// A git worktree Outcode made for one chat: a checkout of its own branch in
+/// A git worktree VespCode made for one chat: a checkout of its own branch in
 /// a folder of its own, so the agent's work doesn't touch the project's
 /// checkout. Removed with the chat; the branch is kept unless
 /// `worktrees.deleteBranch` is on.

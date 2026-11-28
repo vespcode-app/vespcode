@@ -58,7 +58,7 @@ const kept = (tab: PanelTab) => tab.kind !== "output" && !tab.diff?.chatId;
  */
 export const usePanelTabsStore = create<PanelTabsState>()(
     persist((): PanelTabsState => ({ tabs: [], activeId: null }), {
-        name: "outcode.panelTabs",
+        name: "vespcode.panelTabs",
         version: 0,
         storage: createJSONStorage(() => localStorage),
         partialize: (s): PanelTabsState => ({
