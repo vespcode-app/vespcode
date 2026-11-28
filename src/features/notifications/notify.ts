@@ -1,7 +1,7 @@
 import { isPermissionGranted, requestPermission, sendNotification } from "@tauri-apps/plugin-notification";
 import { chatTitle, useChatsStore } from "@/features/chats/store";
 import { settings } from "@/features/settings/store";
-import { baseName } from "@/lib/paths";
+import { projects } from "@/features/projects/store";
 import { isTauri } from "@/lib/platform";
 import { setBadge } from "./badge";
 import { playSound } from "./sounds";
@@ -59,7 +59,7 @@ export function notify(kind: NotificationKind, chatId: string | null, test = fal
     if (prefs.desktop) {
         const chat = useChatsStore.getState().chats.find((c) => c.id === chatId);
         const title = chat ? chatTitle(chat) : "Outcode";
-        const body = chat ? `${BODY[kind]} · ${baseName(chat.cwd)}` : BODY[kind];
+        const body = chat ? `${BODY[kind]} · ${projects.name(chat.cwd)}` : BODY[kind];
         void desktop(title, body);
     }
     if (prefs.badge && !focused && chatId && !test) {

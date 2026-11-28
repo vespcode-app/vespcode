@@ -1,14 +1,11 @@
 import { useState } from "react";
-import { CheckIcon, CopyIcon, FolderOpenIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
+import { CheckIcon, FolderOpenIcon, PlusIcon } from "@phosphor-icons/react";
 import { open as openFolderDialog } from "@tauri-apps/plugin-dialog";
-import { revealItemInDir } from "@tauri-apps/plugin-opener";
-import { ProjectIcon, projects, useProjects } from "@/features/projects";
-import { copyText } from "@/lib/clipboard";
+import { ProjectIcon, projects, useProjectNames, useProjects } from "@/features/projects";
 import { cn } from "@/lib/cn";
-import { baseName } from "@/lib/paths";
-import { isTauri, REVEAL_LABEL } from "@/lib/platform";
-import { Menu, RowMenu, Tooltip } from "@/ui";
-import { cardListClassName, cardRowDetailClassName, rowMetaClassName, sideMenuItemClassName } from "@/ui/chip";
+import { isTauri } from "@/lib/platform";
+import { Tooltip } from "@/ui";
+import { cardListClassName, cardRowDetailClassName, rowMetaClassName } from "@/ui/chip";
 import { CardSearch } from "./CardSearch";
 import { useRows } from "./useRows";
 
@@ -21,27 +18,27 @@ const parentOf = (path: string) => path.replace(/[/\\]+$/, "").replace(/[/\\][^/
 /** The first row while the search is a path that isn't listed. */
 const USE = "\u0000use";
 
-/** The projects under a search. */
+/** The projects under a search, by name or path. Their menu is in the sidebar. */
 export function ProjectCard({
     folder,
     onFolderChange,
-    menuFor,
-    onMenuChange,
     onClose
 }: {
     folder: string | null;
     onFolderChange: (path: string | null) => void;
-    menuFor: string | null;
-    onMenuChange: (key: string | null) => void;
     onClose: () => void;
 }) {
     const known = useProjects();
+    const nameOf = useProjectNames();
     const [query, setQuery] = useState("");
     const typed = query.trim();
     const q = typed.toLowerCase();
     const folders = folder && !known.includes(folder) ? [...known, folder] : known;
     const usable = isPath(typed) && !folders.includes(typed);
-    const keys = [...(usable ? [USE] : []), ...folders.filter((path) => path.toLowerCase().includes(q))];
+    const keys = [
+        ...(usable ? [USE] : []),
+        ...folders.filter((path) => `${path} ${nameOf(path)}`.toLowerCase().includes(q))
+    ];
     const rows = useRows(keys, folder, q.length > 0);
 
     const pick = (key: string) => {
@@ -112,43 +109,13 @@ export function ProjectCard({
                         <div key={path} {...rows.row(path, path === folder, () => pick(path))}>
                             <ProjectIcon path={path} selected={path === folder} />
                             <span className="flex min-w-0 flex-1 items-baseline gap-1.5">
-                                <span className="max-w-full shrink-0 truncate font-medium">{baseName(path)}</span>
+                                <span className="max-w-full shrink-0 truncate font-medium">{nameOf(path)}</span>
                                 {/* Where it lives, for the row under the pointer or the arrow keys. */}
                                 <span className={cardRowDetailClassName}>{parentOf(path)}</span>
                             </span>
-                            <span className={cn(rowMetaClassName, menuFor === path && "hidden")}>
+                            <span className={rowMetaClassName}>
                                 {path === folder && <CheckIcon className="size-3" weight="bold" />}
                             </span>
-                            <RowMenu
-                                label={`Options for ${baseName(path)}`}
-                                open={menuFor === path}
-                                onOpenChange={(next) => onMenuChange(next ? path : null)}
-                            >
-                                <Menu.Item
-                                    disabled={!isTauri}
-                                    onClick={() => void revealItemInDir(path).catch(() => {})}
-                                    className={sideMenuItemClassName}
-                                >
-                                    <FolderOpenIcon />
-                                    {REVEAL_LABEL}
-                                </Menu.Item>
-                                <Menu.Item onClick={() => void copyText(path)} className={sideMenuItemClassName}>
-                                    <CopyIcon />
-                                    Copy path
-                                </Menu.Item>
-                                <Menu.Separator />
-                                <Menu.Item
-                                    variant="destructive"
-                                    onClick={() => {
-                                        projects.remove(path);
-                                        if (path === folder) onFolderChange(null);
-                                    }}
-                                    className={sideMenuItemClassName}
-                                >
-                                    <TrashIcon />
-                                    Remove
-                                </Menu.Item>
-                            </RowMenu>
                         </div>
                     )
                 )}

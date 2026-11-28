@@ -2,9 +2,8 @@ import { useState, type ReactNode } from "react";
 import { Popover } from "@base-ui/react/popover";
 import { FolderIcon, GitBranchIcon, GitForkIcon } from "@phosphor-icons/react";
 import type { Workspace } from "@/features/composer/store";
-import { ProjectIcon } from "@/features/projects";
+import { ProjectIcon, useProjectNames } from "@/features/projects";
 import { cn } from "@/lib/cn";
-import { baseName } from "@/lib/paths";
 import type { Chat } from "@/proto";
 import { Tooltip } from "@/ui";
 import { chipClassName, chipTriggerClassName, popupClassName } from "@/ui/chip";
@@ -58,6 +57,7 @@ export function WorkspacePicker({
     onBaseChange: (base: string | null) => void;
 }) {
     const repo = useGitRepo(cwd);
+    const nameOf = useProjectNames();
     const [open, setOpen] = useState<Card | null>(null);
     const [menuFor, setMenuFor] = useState<string | null>(null);
     const [dialog, setDialog] = useState<BranchDialog | null>(null);
@@ -75,7 +75,7 @@ export function WorkspacePicker({
     const projectLabel = (
         <>
             {folder ? <ProjectIcon path={folder} className="size-3.5" /> : <FolderIcon className="size-3.5 shrink-0" />}
-            <span className="truncate">{folder ? baseName(folder) : "Choose a folder"}</span>
+            <span className="truncate">{folder ? nameOf(folder) : "Choose a folder"}</span>
         </>
     );
     const branchLabel = (
@@ -137,8 +137,6 @@ export function WorkspacePicker({
                     <ProjectCard
                         folder={folder}
                         onFolderChange={onFolderChange}
-                        menuFor={menuFor}
-                        onMenuChange={setMenuFor}
                         onClose={close}
                     />
                 </ChipCard>

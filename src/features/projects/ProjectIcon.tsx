@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/cn";
 import { chatsApi } from "@/features/chats/api";
-import { baseName } from "@/lib/paths";
+import { useProjectName } from "./store";
 
 /**
  * Each folder's icon (`folder_icon`: its favicon or app icon as a data URL,
@@ -51,8 +51,8 @@ function toneOf(seed: string): string {
 }
 
 /**
- * A project folder's icon: its own favicon when it has one, else its first
- * letter on a tile tinted by the folder's path. `selected` deepens the tint.
+ * A project folder's icon: its own favicon when it has one, else its name's
+ * first letter on a tile tinted by the folder's path. `selected` deepens the tint.
  */
 export function ProjectIcon({
     path,
@@ -68,6 +68,7 @@ export function ProjectIcon({
     if (state.path !== path) setState({ path, icon: settled.get(path) ?? null, broken: false });
     const { icon, broken } = state;
     const setBroken = () => setState((s) => ({ ...s, broken: true }));
+    const name = useProjectName(path);
 
     useEffect(() => {
         let live = true;
@@ -92,7 +93,7 @@ export function ProjectIcon({
     }
 
     const tone = toneOf(path);
-    const letter = (baseName(path).trim()[0] ?? "?").toUpperCase();
+    const letter = (name.trim()[0] ?? "?").toUpperCase();
     return (
         <span
             aria-hidden="true"

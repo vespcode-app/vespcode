@@ -10,8 +10,7 @@ import {
     resolveReasoning,
     useCatalog
 } from "@/features/models";
-import { ProjectIcon } from "@/features/projects";
-import { baseName } from "@/lib/paths";
+import { ProjectIcon, useProjectName } from "@/features/projects";
 import { agoLabel, useMinuteClock } from "@/lib/time";
 import type { Chat } from "@/proto";
 import { STATUS } from "./status";
@@ -40,6 +39,7 @@ export function ChatCard({
     const model = resolveModel(catalog, chat.config);
     const reasoning = resolveReasoning(model, chat.config);
     const fast = isFastMode(model, chat.config);
+    const project = useProjectName(chat.cwd);
     const parent = useChatsStore((s) =>
         chat.parentChatId ? s.chats.find((c) => c.id === chat.parentChatId) : undefined
     );
@@ -56,7 +56,7 @@ export function ChatCard({
 
             <div className="flex flex-col gap-1.5 border-t border-border pt-2.5">
                 <Meta icon={<ProjectIcon path={chat.cwd} className="size-3.5" />}>
-                    <span className="text-text/85">{baseName(chat.cwd)}</span>
+                    <span className="text-text/85">{project}</span>
                     <span className="text-muted/75"> · {chat.cwd}</span>
                 </Meta>
                 {chat.worktree && (

@@ -1,2 +1,2 @@
 export { ProjectIcon } from "./ProjectIcon";
-export { projects, useHiddenFolders, useProjects } from "./store";
+export { projects, useHiddenFolders, useProjectName, useProjectNames, useProjects } from "./store";

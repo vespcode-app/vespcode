@@ -1,13 +1,19 @@
-import { useMemo, useState, type ReactNode } from "react";
-import { ArchiveIcon, CaretRightIcon, NotePencilIcon, PlusIcon } from "@phosphor-icons/react";
+import { useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import {
+    ArchiveIcon,
+    CaretRightIcon,
+    DotsThreeIcon,
+    NotePencilIcon,
+    PlusIcon
+} from "@phosphor-icons/react";
 import { chats, useChatsStore } from "@/features/chats";
-import { ProjectIcon } from "@/features/projects";
+import { ProjectIcon, projects, useProjectName, useProjectNames } from "@/features/projects";
 import { cn } from "@/lib/cn";
-import { baseName } from "@/lib/paths";
 import type { Chat } from "@/proto";
-import { Tooltip } from "@/ui";
+import { ContextMenu, Menu, Tooltip } from "@/ui";
 import { CARD_DWELL, ChatRow } from "./ChatRow";
 import { DeleteChatDialog } from "./DeleteChatDialog";
+import { useProjectDrag } from "./drag";
 import {
     activeFilter,
     countStatuses,
@@ -18,6 +24,8 @@ import {
     type SidebarGroups,
     type Statuses
 } from "./groups";
+import { ProjectMenuItems, ProjectRenameField } from "./ProjectMenu";
+import { useKeepFocus } from "./rename";
 import { ROW_ACTION, rowClassName } from "./rows";
 import { STATUS, type LiveStatus } from "./status";
 import { StatusMark } from "./StatusMark";
@@ -31,7 +39,8 @@ type Row = (chat: Chat, index: number, list: Chat[]) => ReactNode;
 /**
  * Every project's chats, then Archived. A chat stays in its project whatever
  * it's doing; its row says what that is. A search or a status filter
- * (`StatusFilter`) narrows the list.
+ * (`StatusFilter`) narrows the list. Projects are dragged by their header
+ * into the order the user wants (not while the list is narrowed).
  */
 export function ChatList() {
     const groups = useSidebarGroups();
@@ -51,14 +60,20 @@ export function ChatList() {
 
     const query = useSidebarStore((s) => s.query);
     const filter = useSidebarStore((s) => activeFilter(s.filter, statuses.counts));
+    const nameOf = useProjectNames();
     const found = useMemo(
-        () => narrow(groups, query, filter, statuses.of),
-        [groups, query, filter, statuses.of]
+        () => narrow(groups, query, filter, statuses.of, nameOf),
+        [groups, query, filter, statuses.of, nameOf]
     );
     // Narrowed, the list shows unfolded, every match listed.
     const narrowed = found !== null;
     const shown = found ?? groups;
     const empty = !shown.projects.length && !shown.archived.length;
+
+    const paths = groups.projects.map((project) => project.path);
+    const list = useRef<HTMLDivElement>(null);
+    const [dragged, setDragged] = useState<string | null>(null);
+    const press = useProjectDrag(list, paths, projects.reorder, setDragged);
 
     if (!narrowed && loaded && empty) {
         return (
@@ -77,19 +92,17 @@ export function ChatList() {
                     {query.trim() ? `No chats match “${query.trim()}”.` : "No chats."}
                 </p>
             ) : (
-                <div className="flex flex-col gap-2.5">
+                <div ref={list} className="flex flex-col gap-2.5">
                     {shown.projects.map((project) => (
-                        <Group
+                        <ProjectGroup
                             key={project.path}
-                            foldKey={projectKey(project.path)}
-                            icon={<Icon path={project.path} />}
-                            name={baseName(project.path)}
+                            path={project.path}
                             list={project.chats}
                             statuses={statuses.of}
                             row={row}
-                            forceOpen={narrowed}
-                            action={<NewChat path={project.path} />}
-                            draftPath={project.path}
+                            narrowed={narrowed}
+                            dragged={dragged === project.path}
+                            onPress={narrowed ? undefined : (event) => press(event, project.path)}
                         />
                     ))}
                     {shown.archived.length > 0 && (
@@ -114,7 +127,7 @@ export function ChatList() {
 
 /**
  * What a search or a status filter leaves (null while neither is on): chats
- * with the filter's status whose title, folder or branch has every word of
+ * with the filter's status whose title, project or branch has every word of
  * the query; a project whose name has them keeps all its chats. Groups left
  * empty drop out; a status filter leaves Archived out.
  */
@@ -122,7 +135,8 @@ function narrow(
     groups: SidebarGroups,
     query: string,
     filter: LiveStatus | null,
-    statuses: Statuses["of"]
+    statuses: Statuses["of"],
+    nameOf: (path: string) => string
 ): SidebarGroups | null {
     const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
     if (!words.length && !filter) return null;
@@ -132,10 +146,10 @@ function narrow(
     };
     const hasStatus = (chat: Chat) => !filter || statuses.get(chat.id) === filter;
     const chatMatches = (chat: Chat) =>
-        matches(`${chat.title ?? ""} ${baseName(chat.cwd)} ${chat.worktree?.branch ?? ""}`);
+        matches(`${chat.title ?? ""} ${nameOf(chat.cwd)} ${chat.worktree?.branch ?? ""}`);
     return {
         projects: groups.projects.flatMap((project) => {
-            const named = words.length > 0 && matches(baseName(project.path));
+            const named = words.length > 0 && matches(nameOf(project.path));
             const list = project.chats.filter((chat) => hasStatus(chat) && (named || chatMatches(chat)));
             // A project found by name shows even with no chats; not under a filter.
             return list.length || (named && !filter) ? [{ ...project, chats: list }] : [];
@@ -150,13 +164,68 @@ function Icon({ path }: { path: string }) {
     return <ProjectIcon path={path} selected={picked} />;
 }
 
+/**
+ * A project's group: its chats under its icon and name (the user's, else the
+ * folder's). Its header's "⋯" and a right-click open its menu
+ * (`ProjectMenuItems`); Rename edits the name in place.
+ */
+function ProjectGroup({
+    path,
+    list,
+    statuses,
+    row,
+    narrowed,
+    dragged,
+    onPress
+}: {
+    path: string;
+    list: Chat[];
+    statuses: Statuses["of"];
+    row: Row;
+    narrowed: boolean;
+    dragged: boolean;
+    /** A press on the header, which may start a drag. */
+    onPress?: (event: PointerEvent<HTMLElement>) => void;
+}) {
+    const name = useProjectName(path);
+    const [renaming, setRenaming] = useState(false);
+    const { keep, finalFocus } = useKeepFocus();
+    return (
+        <Group
+            foldKey={projectKey(path)}
+            project={path}
+            icon={<Icon path={path} />}
+            name={name}
+            field={renaming && <ProjectRenameField path={path} onDone={() => setRenaming(false)} />}
+            list={list}
+            statuses={statuses}
+            row={row}
+            forceOpen={narrowed}
+            menu={
+                <ProjectMenuItems
+                    path={path}
+                    onRename={() => {
+                        keep();
+                        setRenaming(true);
+                    }}
+                />
+            }
+            finalFocus={finalFocus}
+            action={<NewChat path={path} name={name} />}
+            draftPath={path}
+            dimmed={dragged}
+            onPress={onPress}
+        />
+    );
+}
+
 /** A project header's "+": a new chat in its folder. */
-function NewChat({ path }: { path: string }) {
+function NewChat({ path, name }: { path: string; name: string }) {
     return (
         <button
             type="button"
             onClick={() => chats.startNew(path)}
-            aria-label={`New chat in ${baseName(path)}`}
+            aria-label={`New chat in ${name}`}
             className={cn(ROW_ACTION, "right-1.5 group-hover/head:opacity-100")}
         >
             <PlusIcon className="size-3.5" />
@@ -181,28 +250,47 @@ function Draft() {
  * Archived), with an optional hover `action` on the right. Lists the first
  * few; the open chat and chats that aren't idle always show. Folded, its
  * header says what's inside: what its chats are doing, else how many it has.
+ * With `menu`, the header's "⋯" (on hover, left of `action`) and a
+ * right-click open it.
  */
 function Group({
     foldKey,
+    project,
     icon,
     name,
+    field,
     list,
     statuses,
     row,
     quiet = false,
+    menu,
+    finalFocus,
     action,
     draftPath,
-    forceOpen = false
+    forceOpen = false,
+    dimmed = false,
+    onPress
 }: {
     foldKey: string;
+    /** The project's path, which the drag finds the group by. */
+    project?: string;
     icon: ReactNode;
     name: string;
+    /** The name being edited: shown in place of the header's button. */
+    field?: ReactNode;
     list: Chat[];
     statuses: Statuses["of"];
     row: Row;
     /** A muted name, for a group that isn't a project. */
     quiet?: boolean;
+    /** The header menu's items. */
+    menu?: ReactNode;
+    /** For the menus' content (`useKeepFocus`). */
+    finalFocus?: () => boolean;
     action?: ReactNode;
+    /** Stepped back, while it's being dragged. */
+    dimmed?: boolean;
+    onPress?: (event: PointerEvent<HTMLElement>) => void;
     /** The project's folder: its list leads with the chat being started there. */
     draftPath?: string;
     /** A narrowed list: unfolded, every chat listed. */
@@ -225,40 +313,85 @@ function Group({
     // Folded, the name shimmers for the working chats it hides.
     const working = collapsed && list.some((chat) => statuses.get(chat.id) === "working");
 
-    return (
-        <section>
-            <div className="group/head relative">
-                <button
-                    type="button"
-                    onClick={() => toggle(foldKey)}
-                    aria-expanded={!collapsed}
+    const headProps = { className: "group/head relative", onPointerDown: onPress };
+    const head = field ? (
+        <div className="flex h-7 items-center gap-2 rounded-md bg-raised pr-1.5 pl-2 ring-1 ring-border">
+            {icon}
+            {field}
+        </div>
+    ) : (
+        <>
+            <button
+                type="button"
+                onClick={() => toggle(foldKey)}
+                aria-expanded={!collapsed}
+                className={cn(
+                    "flex h-7 w-full items-center gap-2 rounded-md pr-1.5 pl-2 text-left text-xs font-medium outline-none",
+                    "transition-colors hover:bg-raised hover:text-text",
+                    "focus-visible:ring-1 focus-visible:ring-muted/50",
+                    "group-has-[[data-popup-open]]/head:bg-raised",
+                    quiet ? "text-muted" : "text-text"
+                )}
+            >
+                {icon}
+                <span className={cn("min-w-0 truncate", working && "shimmer text-muted")}>{name}</span>
+                <CaretRightIcon
+                    weight="bold"
                     className={cn(
-                        "flex h-7 w-full items-center gap-2 rounded-md pr-1.5 pl-2 text-left text-xs font-medium outline-none",
-                        "transition-colors hover:bg-raised hover:text-text",
-                        "focus-visible:ring-1 focus-visible:ring-muted/50",
-                        quiet ? "text-muted" : "text-text"
+                        "size-2.5 shrink-0 text-muted/60 transition-transform duration-150",
+                        !collapsed && "rotate-90"
                     )}
-                >
-                    {icon}
-                    <span className={cn("min-w-0 truncate", working && "shimmer text-muted")}>{name}</span>
-                    <CaretRightIcon
-                        weight="bold"
+                />
+                {collapsed && (
+                    <Summary
+                        list={list}
+                        statuses={statuses}
+                        // The actions show over it.
                         className={cn(
-                            "size-2.5 shrink-0 text-muted/60 transition-transform duration-150",
-                            !collapsed && "rotate-90"
+                            action && "group-hover/head:invisible group-has-[[data-popup-open]]/head:invisible"
                         )}
                     />
-                    {collapsed && (
-                        <Summary
-                            list={list}
-                            statuses={statuses}
-                            // The action shows over it.
-                            className={cn(action && "group-hover/head:invisible")}
-                        />
-                    )}
-                </button>
-                {action}
-            </div>
+                )}
+            </button>
+            {menu && (
+                <Menu>
+                    <Menu.Trigger
+                        aria-label={`Options for ${name}`}
+                        className={cn(
+                            ROW_ACTION,
+                            "right-7 group-hover/head:opacity-100",
+                            "data-[popup-open]:bg-border data-[popup-open]:text-text data-[popup-open]:opacity-100"
+                        )}
+                    >
+                        <DotsThreeIcon className="size-3.5" weight="bold" />
+                    </Menu.Trigger>
+                    <Menu.Content
+                        side="right"
+                        align="start"
+                        sideOffset={8}
+                        finalFocus={finalFocus}
+                        className="w-48 min-w-0"
+                    >
+                        {menu}
+                    </Menu.Content>
+                </Menu>
+            )}
+            {action}
+        </>
+    );
+
+    return (
+        <section data-project={project} className={cn("transition-opacity duration-100", dimmed && "opacity-50")}>
+            {menu ? (
+                <ContextMenu>
+                    <ContextMenu.Trigger {...headProps}>{head}</ContextMenu.Trigger>
+                    <ContextMenu.Content finalFocus={finalFocus} className="w-48 min-w-0">
+                        {menu}
+                    </ContextMenu.Content>
+                </ContextMenu>
+            ) : (
+                <div {...headProps}>{head}</div>
+            )}
 
             {!collapsed && (
                 <div className="flex flex-col gap-px">

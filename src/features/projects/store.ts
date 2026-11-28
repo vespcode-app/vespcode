@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { useChatsStore } from "@/features/chats/store";
+import { baseName } from "@/lib/paths";
 
 /** A folder the user works in. Chats run in one; a project can have none yet. */
 type Project = {
@@ -19,10 +20,18 @@ type ProjectsState = {
      * chat started in it since, brings it back (`useHiddenFolders`).
      */
     removed: Record<string, number>;
+    /** The names the user gave, by path; the rest go by their folder's name. */
+    names: Record<string, string>;
+    /** Paths in the order the user put them; the rest follow, oldest first. */
+    order: string[];
     /** Adds `path` at the end; a project already listed stays where it is. */
     add: (path: string) => void;
     /** Takes `path` off the list. Its chats stay. */
     remove: (path: string) => void;
+    /** Names the project; blank, or its folder's own name, goes back to that. */
+    rename: (path: string, name: string) => void;
+    /** Lists the projects in this order. */
+    reorder: (paths: string[]) => void;
 };
 
 /**
@@ -35,6 +44,8 @@ const useProjectsStore = create<ProjectsState>()(
         (set) => ({
             projects: [],
             removed: {},
+            names: {},
+            order: [],
             add: (path) =>
                 set((s) => {
                     const { [path]: _, ...removed } = s.removed;
@@ -49,12 +60,19 @@ const useProjectsStore = create<ProjectsState>()(
                 set((s) => ({
                     projects: s.projects.filter((p) => p.path !== path),
                     removed: { ...s.removed, [path]: Date.now() }
-                }))
+                })),
+            rename: (path, name) =>
+                set((s) => {
+                    const { [path]: _, ...names } = s.names;
+                    const next = name.trim();
+                    return { names: next && next !== baseName(path) ? { ...names, [path]: next } : names };
+                }),
+            reorder: (order) => set({ order })
         }),
         {
             name: "outcode.projects",
             storage: createJSONStorage(() => localStorage),
-            partialize: (s) => ({ projects: s.projects, removed: s.removed })
+            partialize: (s) => ({ projects: s.projects, removed: s.removed, names: s.names, order: s.order })
         }
     )
 );
@@ -78,12 +96,14 @@ export function useHiddenFolders(): Set<string> {
 
 /**
  * Every project path: the saved ones and every chat's folder, once each,
- * deleted ones left out. The order is fixed by when each was first seen
- * (picked, or its first chat created), so projects never move around; new
- * ones land at the bottom.
+ * deleted ones left out. The ones the user put in order come first, in that
+ * order; the rest follow by when each was first seen (picked, or its first
+ * chat created), so projects never move on their own and new ones land at
+ * the bottom.
  */
 export function useProjects(): string[] {
     const saved = useProjectsStore((s) => s.projects);
+    const order = useProjectsStore((s) => s.order);
     const hidden = useHiddenFolders();
     const chats = useChatsStore((s) => s.chats);
     return useMemo(() => {
@@ -94,12 +114,41 @@ export function useProjects(): string[] {
         for (const chat of chats) {
             if (!hidden.has(chat.cwd)) see(chat.cwd, chat.createdAt);
         }
-        return [...first].sort((a, b) => a[1] - b[1]).map(([path]) => path);
-    }, [saved, hidden, chats]);
+        const placed = new Map(order.map((path, index) => [path, index]));
+        return [...first]
+            .sort((a, b) => {
+                const [at, bt] = [placed.get(a[0]), placed.get(b[0])];
+                if (at != null && bt != null) return at - bt;
+                if (at != null || bt != null) return at != null ? -1 : 1;
+                return a[1] - b[1];
+            })
+            .map(([path]) => path);
+    }, [saved, order, hidden, chats]);
+}
+
+const nameOf = (names: Record<string, string>, path: string) => names[path] ?? baseName(path);
+
+/** What the project at `path` is called: the name the user gave it, else its folder's. */
+export function useProjectName(path: string): string {
+    return useProjectsStore((s) => nameOf(s.names, path));
+}
+
+/** `useProjectName` for any path, where a list names several. */
+export function useProjectNames(): (path: string) => string {
+    const names = useProjectsStore((s) => s.names);
+    return (path) => nameOf(names, path);
 }
 
 /** Same actions outside React. */
 export const projects = {
     add: (path: string) => useProjectsStore.getState().add(path),
-    remove: (path: string) => useProjectsStore.getState().remove(path)
+    /** Takes the project off the lists, and out of the new-chat view if it was picked there. */
+    remove: (path: string) => {
+        useProjectsStore.getState().remove(path);
+        const chats = useChatsStore.getState();
+        if (chats.newChatCwd === path) chats.setNewChatCwd(null);
+    },
+    name: (path: string) => nameOf(useProjectsStore.getState().names, path),
+    rename: (path: string, name: string) => useProjectsStore.getState().rename(path, name),
+    reorder: (paths: string[]) => useProjectsStore.getState().reorder(paths)
 };
