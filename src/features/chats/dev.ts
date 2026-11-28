@@ -6,6 +6,7 @@ import type {
     ChatsUpdate,
     Handoff,
     HandoffMode,
+    HarnessId,
     InputRequest,
     InputResponse,
     Message,
@@ -42,6 +43,14 @@ const urls = new Map<string, string>();
 
 const HOUR = 3_600_000;
 
+/** A seeded chat's config: `harness`'s default model, full access. */
+const seedConfig = (harness: HarnessId = "claude"): ChatConfig => ({
+    harness,
+    modelOptions: {},
+    access: "full-access",
+    plan: false
+});
+
 const DEV_COMMANDS: SlashCommand[] = [
     { name: "compact", description: "Free up context by summarizing the conversation", inputHint: "<instructions>", kind: "command" },
     { name: "context", description: "Show what fills the context window", kind: "command" },
@@ -60,7 +69,7 @@ function seed() {
             id,
             cwd,
             title,
-            config: { harness: "claude", modelOptions: {}, access: "full-access", plan: false },
+            config: seedConfig(),
             archived: false,
             createdAt: at,
             lastMessageAt: at,
@@ -69,9 +78,7 @@ function seed() {
         return id;
     };
     const DAY = 24 * HOUR;
-    const harness = (id: ChatConfig["harness"]): Partial<Chat> => ({
-        config: { harness: id, modelOptions: {}, access: "full-access", plan: false }
-    });
+    const harness = (id: HarnessId): Partial<Chat> => ({ config: seedConfig(id) });
     const outcode = "C:\\dev\\outcode";
     const website = "C:\\dev\\website";
     const api = "C:\\dev\\api-server";
@@ -127,6 +134,7 @@ function seed() {
         start(orchestrator, "Split the schema and hand the parts out.", []);
     }, 0);
 }
+
 /** Ticks a compaction takes; `?compact=running`'s never ends. */
 const COMPACTION_TICKS = devCompact === "running" ? Infinity : 45;
 
@@ -163,7 +171,7 @@ function seedCompaction(state: DevCompact, cwd: string) {
         id,
         cwd,
         title: `Compaction · ${state}`,
-        config: { harness: "claude", modelOptions: {}, access: "full-access", plan: false },
+        config: seedConfig(),
         archived: false,
         pinnedAt: now,
         createdAt: at - 3 * HOUR,
@@ -449,6 +457,29 @@ function start(chatId: string, prompt: string, attachments: Attachment[]) {
     play(chatId);
 }
 
+/**
+ * A handoff (or fork) from `source` to `to` without a summary: it's marked
+ * failed at once, so prompts go with the latest messages.
+ */
+function unsummarized(
+    source: Chat,
+    to: ChatConfig,
+    where: Pick<Handoff, "fromChatId" | "afterMessageId">
+): Handoff {
+    return {
+        id: crypto.randomUUID(),
+        ...where,
+        fromTitle: source.title,
+        fromHarness: source.config.harness ?? "claude",
+        fromModel: source.config.model,
+        toHarness: to.harness ?? "claude",
+        toModel: to.model,
+        status: "failed",
+        delivered: false,
+        createdAt: Date.now()
+    };
+}
+
 export const dev = {
     create(cwd: string, config: ChatConfig): Chat {
         const chat: Chat = { id: crypto.randomUUID(), cwd, config, archived: false, createdAt: Date.now() };
@@ -476,22 +507,12 @@ export const dev = {
         return save({ ...chat, worktree: { root, path: root, branch, base: worktree.base ?? "main" } });
     },
 
-    /** A handoff without a summary: it's marked failed at once, so prompts go with the latest messages. */
     handoff(chatId: string, config: ChatConfig, mode: HandoffMode): Chat {
         const source = chatOf(chatId);
-        const handoff: Handoff = {
-            id: crypto.randomUUID(),
+        const handoff = unsummarized(source, config, {
             fromChatId: mode === "newChat" ? source.id : undefined,
-            fromTitle: source.title,
-            fromHarness: source.config.harness ?? "claude",
-            fromModel: source.config.model,
-            toHarness: config.harness ?? "claude",
-            toModel: config.model,
-            afterMessageId: mode === "sameChat" ? messages.get(chatId)?.at(-1)?.id : undefined,
-            status: "failed",
-            delivered: false,
-            createdAt: Date.now()
-        };
+            afterMessageId: mode === "sameChat" ? messages.get(chatId)?.at(-1)?.id : undefined
+        });
         if (mode === "sameChat") {
             return save({ ...source, config, handoffs: [...(source.handoffs ?? []), handoff] });
         }
@@ -499,7 +520,6 @@ export const dev = {
         return save({ ...chat, title: source.title, worktree: source.worktree, handoffs: [handoff] });
     },
 
-    /** A fork without a summary, like `handoff`'s. */
     fork(chatId: string, messageId: string): Chat {
         const source = chatOf(chatId);
         const all = messages.get(chatId) ?? [];
@@ -508,19 +528,10 @@ export const dev = {
         const copies = all.slice(0, at + 1).map((m) => ({ ...m, id: crypto.randomUUID() }));
         const chat = this.create(source.cwd, source.config);
         messages.set(chat.id, copies);
-        const handoff: Handoff = {
-            id: crypto.randomUUID(),
+        const handoff = unsummarized(source, source.config, {
             fromChatId: source.id,
-            fromTitle: source.title,
-            fromHarness: source.config.harness ?? "claude",
-            fromModel: source.config.model,
-            toHarness: source.config.harness ?? "claude",
-            toModel: source.config.model,
-            afterMessageId: copies.at(-1)?.id,
-            status: "failed",
-            delivered: false,
-            createdAt: Date.now()
-        };
+            afterMessageId: copies.at(-1)?.id
+        });
         return save({
             ...chat,
             title: source.title,

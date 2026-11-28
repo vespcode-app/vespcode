@@ -6,7 +6,7 @@ import { matchesQuery, splitMatches, useSettingsQuery } from "./search";
 import type { SettingHandle } from "./store";
 
 /** The hairline between a card's rows, inset to the content. */
-export const ROW_DIVIDER =
+const ROW_DIVIDER =
     "not-first:before:absolute not-first:before:inset-x-4 not-first:before:top-0 not-first:before:h-px not-first:before:bg-border";
 
 /** Marks each query word inside `text`. */

@@ -1,7 +1,7 @@
 @import "tailwindcss";
 @import "@fontsource-variable/geist";
 
-/* Streamdown (src/features/chat/Markdown.tsx) styles itself with utility
+/* Streamdown (src/features/chat/transcript/Markdown.tsx) styles itself with utility
    classes compiled into its bundle; Tailwind skips node_modules unless told. */
 @source "../node_modules/streamdown/dist/*.js";
 
@@ -347,7 +347,7 @@
     --color-primary-foreground: var(--accent-fg);
 }
 
-/* Rendered markdown (src/features/chat/Markdown.tsx). Unlayered on purpose:
+/* Rendered markdown (src/features/chat/transcript/Markdown.tsx). Unlayered on purpose:
    Streamdown's defaults are utility classes, and only rules outside the
    layers outrank them. Its type scale is pulled down to the chat's 14px. */
 .markdown {
@@ -418,16 +418,6 @@
     border-left-width: 2px;
     border-color: var(--border);
     font-style: normal;
-}
-
-/* Reasoning: the same markdown a step quieter. */
-.markdown.markdown-muted {
-    color: var(--muted);
-}
-
-.markdown.markdown-muted [data-streamdown^="heading-"],
-.markdown.markdown-muted [data-streamdown="strong"] {
-    color: color-mix(in srgb, var(--text) 75%, var(--muted));
 }
 
 /* A thought inside a tool group, at the group's 12px. */

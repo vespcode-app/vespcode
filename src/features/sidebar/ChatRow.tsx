@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import {
     ArchiveIcon,
     ArrowCounterClockwiseIcon,
@@ -10,22 +10,21 @@ import {
     PushPinSlashIcon,
     TrashIcon
 } from "@phosphor-icons/react";
-import { activity, chats, useChatsStore, useWorking } from "@/features/chats";
+import { activity, chats, chatTitle, useChatsStore, useWorking } from "@/features/chats";
 import { handOff, handoffBlocked } from "@/features/chat/handoff";
 import { HarnessMark } from "@/features/models";
 import { cn } from "@/lib/cn";
 import { timeAgo, useMinuteClock } from "@/lib/time";
 import type { Chat } from "@/proto";
-import { ContextMenu, Menu, Tooltip, useInlineRename } from "@/ui";
+import { ContextMenu, Menu, Tooltip } from "@/ui";
 import { ChatCard } from "./ChatCard";
+import { useChatRename, useKeepFocus } from "./rename";
 import { ROW_ACTION, rowClassName, warn } from "./rows";
 import { STATUS, type ChatStatus } from "./status";
 import { useSidebarStore } from "./store";
 
-export const UNTITLED = "New chat";
-
 /** A chat forked from another's reply: that chat's messages are copied in (`Handoff`). */
-const isFork =(chat: Chat) => !!chat.handoffs?.[0]?.fromChatId && !!chat.handoffs[0].afterMessageId;
+const isFork = (chat: Chat) => !!chat.handoffs?.[0]?.fromChatId && !!chat.handoffs[0].afterMessageId;
 
 /** How long the pointer rests on a row before its card shows. */
 export const CARD_DWELL = 300;
@@ -54,21 +53,15 @@ export function ChatRow({
     const active = useChatsStore((s) => s.activeChatId === chat.id);
     const renaming = useSidebarStore((s) => s.renaming === chat.id);
     const setRenaming = useSidebarStore((s) => s.setRenaming);
-    // Rename puts the caret in the field; the closing menu mustn't take it back.
-    const keepFocus = useRef(false);
+    const { keep, finalFocus } = useKeepFocus();
     const [menuOpen, setMenuOpen] = useState(false);
     const [contextOpen, setContextOpen] = useState(false);
 
-    const title = chat.title?.trim() || UNTITLED;
+    const title = chatTitle(chat);
 
     const startRename = () => {
-        keepFocus.current = true;
+        keep();
         setRenaming(chat.id);
-    };
-    const finalFocus = () => {
-        const keep = keepFocus.current;
-        keepFocus.current = false;
-        return !keep;
     };
 
     const items = <ChatMenuItems chat={chat} onRename={startRename} onDelete={() => onDelete(chat)} />;
@@ -260,20 +253,7 @@ export function ChatMenuItems({
 
 /** The title in place, editable: Enter or leaving saves, Escape cancels. */
 function RenameField({ chat, nested, onDone }: { chat: Chat; nested: boolean; onDone: () => void }) {
-    const { finish, value, inputProps } = useInlineRename({
-        onEnter: () => end(true),
-        onEscape: () => end(false),
-        onBlur: () => end(true)
-    });
-
-    const end = (save: boolean) =>
-        finish(() => {
-            const next = value();
-            // Blank keeps the current title.
-            if (save && next && next !== chat.title) chats.rename(chat.id, next).catch(warn);
-            onDone();
-        });
-
+    const inputProps = useChatRename(chat, onDone);
     return (
         <div
             className={cn(
@@ -286,10 +266,6 @@ function RenameField({ chat, nested, onDone }: { chat: Chat; nested: boolean; on
             </span>
             <input
                 {...inputProps}
-                defaultValue={chat.title ?? ""}
-                placeholder={UNTITLED}
-                aria-label="Chat title"
-                spellCheck={false}
                 className="min-w-0 flex-1 bg-transparent text-xs text-text outline-none placeholder:text-muted/75"
             />
         </div>

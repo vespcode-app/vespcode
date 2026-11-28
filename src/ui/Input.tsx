@@ -1,6 +1,7 @@
 import { createContext, use, type ComponentProps, type MouseEvent } from "react";
 import { Input as InputPrimitive } from "@base-ui/react/input";
 import { cn } from "@/lib/cn";
+import { withBase } from "./classNames";
 
 // Heights match Button sizes (28-44) so inputs and buttons line up in a row.
 const sizes = {
@@ -38,7 +39,7 @@ export function Input({ size = "sm", className, ...props }: InputProps) {
     return (
         <InputPrimitive
             data-slot="input"
-            className={(state) =>
+            className={withBase(
                 cn(
                     "w-full min-w-0 rounded-md border border-border bg-transparent text-text outline-none transition-[border-color] duration-150 ease-out",
                     "placeholder:text-muted selection:bg-accent selection:text-accent-fg",
@@ -50,9 +51,9 @@ export function Input({ size = "sm", className, ...props }: InputProps) {
                     sizes[groupSize ?? size],
                     // The group draws the border, padding and disabled dimming.
                     grouped && "h-full flex-1 rounded-none border-0 px-0 data-disabled:opacity-100",
-                    typeof className === "function" ? className(state) : className,
-                )
-            }
+                ),
+                className,
+            )}
             {...props}
         />
     );

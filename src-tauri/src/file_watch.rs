@@ -6,8 +6,6 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
-use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
@@ -18,29 +16,15 @@ use notify::{RecommendedWatcher, RecursiveMode, Watcher};
 use tauri::ipc::Channel;
 use tauri::{State, Webview};
 
+use crate::err;
+use crate::watch_list::WatchList;
+
 /// How long after a change the page hears of it, with what else came meanwhile.
 const SETTLE: Duration = Duration::from_millis(150);
 
-struct Watch {
-    /// The webview that opened it.
-    owner: String,
-    /// Dropping it ends the watch, and with it the thread reading its events.
-    _watcher: RecommendedWatcher,
-}
-
-/// The folders being watched, by watch id.
-#[derive(Default)]
-pub struct FileWatches {
-    next: AtomicU32,
-    live: Mutex<HashMap<u32, Watch>>,
-}
-
-impl FileWatches {
-    /// Ends the watches `owner` opened.
-    pub fn stop_owned_by(&self, owner: &str) {
-        self.live.lock().unwrap().retain(|_, watch| watch.owner != owner);
-    }
-}
+/// The folders being watched, by watch id. Dropping a watcher ends its
+/// watch, and with it the thread reading its events.
+pub type FileWatches = WatchList<RecommendedWatcher>;
 
 /// What `.gitignore` and `.ignore` files hide under a folder, each read once
 /// and again after one of them changes. Close to what the listing's walk
@@ -169,26 +153,18 @@ pub async fn files_watch(
         return Err(format!("{} is not a folder", root.display()));
     }
     let (send, events) = std::sync::mpsc::channel();
-    let mut watcher = notify::recommended_watcher(send).map_err(|e| e.to_string())?;
-    watcher.watch(&root, RecursiveMode::Recursive).map_err(|e| e.to_string())?;
+    let mut watcher = notify::recommended_watcher(send).map_err(err)?;
+    watcher.watch(&root, RecursiveMode::Recursive).map_err(err)?;
     std::thread::Builder::new()
         .name("file-watch".into())
         .spawn(move || pump(root, events, on_change))
-        .map_err(|e| e.to_string())?;
-    let id = watches.next.fetch_add(1, Ordering::Relaxed);
-    watches.live.lock().unwrap().insert(
-        id,
-        Watch {
-            owner: webview.label().to_owned(),
-            _watcher: watcher,
-        },
-    );
-    Ok(id)
+        .map_err(err)?;
+    Ok(watches.add(webview.label(), watcher))
 }
 
 #[tauri::command]
 pub fn files_unwatch(watches: State<'_, FileWatches>, id: u32) {
-    watches.live.lock().unwrap().remove(&id);
+    watches.remove(id);
 }
 
 #[cfg(test)]

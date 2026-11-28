@@ -2,7 +2,6 @@
 //! out, installing and updating it, the newest release, and the plan's usage.
 
 use std::path::PathBuf;
-use std::sync::Mutex;
 use std::time::Duration;
 
 use outcode_harness::claude::provider::{self, SignInControl};
@@ -10,7 +9,9 @@ use outcode_proto::{ProviderStatus, SignInStarted, UsageWindow};
 use serde_json::Value;
 use tauri::{AppHandle, Manager, State};
 
+use crate::err;
 use crate::settings::{Settings, SettingsFile};
+use crate::sign_in::NONE_IN_PROGRESS;
 
 const USAGE_URL: &str = "https://api.anthropic.com/api/oauth/usage";
 const NPM_URL: &str = "https://registry.npmjs.org/@anthropic-ai/claude-code";
@@ -29,67 +30,43 @@ fn binary(app: &AppHandle) -> Option<PathBuf> {
     (!binary.is_empty()).then(|| PathBuf::from(binary))
 }
 
-fn err(error: impl std::fmt::Display) -> String {
-    error.to_string()
-}
-
 /// Whether Claude is installed, its version, and who is signed in.
 #[tauri::command]
 pub async fn claude_status(app: AppHandle) -> ProviderStatus {
     provider::status(binary(&app).as_deref()).await
 }
 
-/// The sign-in in progress, if any.
-#[derive(Default)]
-pub struct SignIns(Mutex<Option<SignInControl>>);
+pub type SignIns = crate::sign_in::SignIns<SignInControl>;
 
 /// Starts signing in: the CLI opens the browser; the URL is the fallback
 /// page, for when it didn't. [`claude_sign_in_wait`] waits for the end.
 #[tauri::command]
 pub async fn claude_sign_in_start(app: AppHandle, sign_ins: State<'_, SignIns>) -> Result<SignInStarted, String> {
-    if let Some(old) = sign_ins.0.lock().unwrap().take() {
+    if let Some(old) = sign_ins.take() {
         old.cancel();
     }
     let sign_in = provider::start_sign_in(binary(&app).as_deref()).await.map_err(err)?;
     let url = sign_in.url().to_owned();
-    *sign_ins.0.lock().unwrap() = Some(sign_in.control());
-    // Finishes on its own; the frontend hears it through `claude_sign_in_wait`.
-    let (tx, rx) = tokio::sync::oneshot::channel();
-    tauri::async_runtime::spawn(async move {
-        let _ = tx.send(sign_in.finish().await.map_err(err));
-    });
-    *app.state::<SignInResult>().0.lock().unwrap() = Some(rx);
+    sign_ins.begin(sign_in.control(), sign_in.finish());
     Ok(SignInStarted { url })
 }
 
-/// How the sign-in in progress ends.
-#[derive(Default)]
-pub struct SignInResult(Mutex<Option<tokio::sync::oneshot::Receiver<Result<(), String>>>>);
-
 /// Waits for the sign-in in progress to finish.
 #[tauri::command]
-pub async fn claude_sign_in_wait(result: State<'_, SignInResult>, sign_ins: State<'_, SignIns>) -> Result<(), String> {
-    let Some(rx) = result.0.lock().unwrap().take() else {
-        return Err("No sign-in is in progress.".into());
-    };
-    let outcome = rx.await.unwrap_or_else(|_| Err("Sign-in ended.".into()));
-    sign_ins.0.lock().unwrap().take();
-    outcome
+pub async fn claude_sign_in_wait(sign_ins: State<'_, SignIns>) -> Result<(), String> {
+    sign_ins.wait().await
 }
 
 /// Pastes the code the fallback page shows.
 #[tauri::command]
 pub async fn claude_sign_in_code(sign_ins: State<'_, SignIns>, code: String) -> Result<(), String> {
-    let control = sign_ins.0.lock().unwrap().clone();
-    let Some(control) = control else {
-        return Err("No sign-in is in progress.".into());
-    };
+    let control = sign_ins.current().ok_or(NONE_IN_PROGRESS)?;
     control.submit(&code).await.map_err(err)
 }
 
 #[tauri::command]
 pub fn claude_sign_in_cancel(sign_ins: State<'_, SignIns>) {
-    if let Some(control) = sign_ins.0.lock().unwrap().take() {
+    if let Some(control) = sign_ins.take() {
         control.cancel();
     }
 }
@@ -114,20 +91,7 @@ pub async fn claude_install() -> Result<(), String> {
 /// The newest release on npm (`latest` dist-tag).
 #[tauri::command]
 pub async fn claude_latest_version() -> Result<String, String> {
-    let client = crate::http::client().ok_or("No HTTP client.")?;
-    let body: Value = client
-        .get(NPM_URL)
-        .header(reqwest::header::ACCEPT, "application/vnd.npm.install-v1+json")
-        .send()
-        .await
-        .map_err(|e| format!("Couldn't reach npm: {}", e.without_url()))?
-        .json()
-        .await
-        .map_err(err)?;
-    body.pointer("/dist-tags/latest")
-        .and_then(Value::as_str)
-        .map(str::to_owned)
-        .ok_or_else(|| "npm didn't say which release is newest.".into())
+    crate::http::npm_latest(NPM_URL).await
 }
 
 /// How much of the plan's limits the CLI's login has used, as Claude's

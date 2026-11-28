@@ -12,10 +12,10 @@ import type { Attachment, Chat, Message, WorktreeStep } from "@/proto";
  * transcript finds it.
  */
 
-export type SetupStageId = "name" | "checkout" | "agent";
-export type SetupStatus = "pending" | "running" | "done" | "failed";
+type SetupStageId = "name" | "checkout" | "agent";
+type SetupStatus = "pending" | "running" | "done" | "failed";
 
-export type SetupStage = {
+type SetupStage = {
     id: SetupStageId;
     status: SetupStatus;
     startedAt?: number;

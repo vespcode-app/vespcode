@@ -9,7 +9,6 @@
 //! `account/login/completed`.
 
 use std::path::Path;
-use std::process::Stdio;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -19,64 +18,38 @@ use tokio::process::Command;
 use tokio::sync::Notify;
 
 use super::find;
-use super::rpc::{Incoming, Server, retire};
-use crate::{HarnessError, cli};
+use super::rpc::{self, Incoming, Server, retire};
+use crate::HarnessError;
+use crate::cli::{self, failed};
 
 const PROBE_TIMEOUT: Duration = Duration::from_secs(20);
 const UPDATE_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 /// How long a sign-in waits on the browser.
 const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(10 * 60);
-
-fn failed(message: impl Into<String>) -> HarnessError {
-    HarnessError::Probe(message.into())
-}
+/// Who took too long, in a timeout's error.
+const WHO: &str = "Codex";
 
 /// A command of the CLI's own, its output captured.
 fn command(exe: &Path) -> Command {
-    let mut cmd = cli::command(exe);
-    cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
-    cmd
-}
-
-/// Runs `cmd`; its stdout when it succeeds, else what it said went wrong.
-async fn run_ok(mut cmd: Command, timeout: Duration) -> Result<String, HarnessError> {
-    let child = cmd.kill_on_drop(true).spawn().map_err(|e| failed(e.to_string()))?;
-    let out = tokio::time::timeout(timeout, child.wait_with_output())
-        .await
-        .map_err(|_| failed("Codex took too long to answer."))?
-        .map_err(|e| failed(e.to_string()))?;
-    let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
-    if out.status.success() {
-        return Ok(stdout);
-    }
-    let stderr = String::from_utf8_lossy(&out.stderr);
-    let text = if stderr.trim().is_empty() { stdout.as_str() } else { &stderr };
-    let lines: Vec<&str> = text.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
-    Err(failed(lines[lines.len().saturating_sub(4)..].join("\n")))
+    cli::captured(cli::command(exe))
 }
 
 /// Asks the app-server each of `calls` in turn, on one server started for
 /// them: each one's answer.
 async fn ask(exe: &Path, calls: Vec<(&'static str, Value)>) -> Result<Vec<Result<Value, HarnessError>>, HarnessError> {
-    let server = tokio::time::timeout(PROBE_TIMEOUT, Server::start(exe, None))
+    let mut server = tokio::time::timeout(PROBE_TIMEOUT, rpc::start(exe, None))
         .await
         .map_err(|_| failed("codex app-server didn't start"))??;
-    let Server {
-        client,
-        incoming,
-        mut child,
-        ..
-    } = server;
-    drop(incoming);
+    // Nothing reads its notifications, which mustn't hold up the answers.
+    server.incoming.close();
     let mut answers = Vec::new();
     for (method, params) in calls {
-        answers.push(match tokio::time::timeout(PROBE_TIMEOUT, client.request(method, params)).await {
+        answers.push(match tokio::time::timeout(PROBE_TIMEOUT, server.client.request(method, params)).await {
             Ok(answer) => answer.map_err(failed),
             Err(_) => Err(failed(format!("codex didn't answer {method}"))),
         });
     }
-    drop(client);
-    tokio::spawn(async move { retire(&mut child).await });
+    server.shut_down();
     Ok(answers)
 }
 
@@ -93,11 +66,11 @@ pub async fn status(binary: Option<&Path>) -> ProviderStatus {
     let mut version = command(&exe);
     version.arg("--version");
     let account = ask(&exe, vec![("account/read", json!({}))]);
-    let (version, account) = tokio::join!(run_ok(version, PROBE_TIMEOUT), account);
+    let (version, account) = tokio::join!(cli::output_ok(version, PROBE_TIMEOUT, WHO), account);
 
     let mut errors = Vec::new();
     match version {
-        Ok(out) => status.version = parse_version(&out),
+        Ok(out) => status.version = cli::parse_version(&out.stdout),
         Err(e) => errors.push(format!("Version check failed: {e}")),
     }
     match account {
@@ -111,17 +84,6 @@ pub async fn status(binary: Option<&Path>) -> ProviderStatus {
         status.error = Some(errors.join(" "));
     }
     status
-}
-
-/// The first `x.y.z` in `text` (`codex-cli 0.167.1`).
-fn parse_version(text: &str) -> Option<String> {
-    text.split_whitespace()
-        .map(|word| word.trim_start_matches('v'))
-        .find(|word| {
-            let parts: Vec<&str> = word.split('.').collect();
-            parts.len() >= 3 && parts.iter().take(3).all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_digit()))
-        })
-        .map(str::to_owned)
 }
 
 /// An `account/read` answer.
@@ -230,23 +192,12 @@ fn rfc3339(secs: i64) -> String {
 
 /// Runs OpenAI's installer for this platform.
 pub async fn install() -> Result<(), HarnessError> {
-    let mut cmd = if cfg!(windows) {
-        let mut cmd = cli::command(Path::new("powershell"));
-        cmd.args([
-            "-NoProfile",
-            "-ExecutionPolicy",
-            "Bypass",
-            "-Command",
-            "irm https://chatgpt.com/codex/install.ps1 | iex",
-        ]);
-        cmd
-    } else {
-        let mut cmd = cli::command(Path::new("sh"));
-        cmd.args(["-c", "curl -fsSL https://chatgpt.com/codex/install.sh | sh"]);
-        cmd
-    };
-    cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
-    run_ok(cmd, UPDATE_TIMEOUT).await?;
+    let installer = cli::installer(
+        "irm https://chatgpt.com/codex/install.ps1 | iex",
+        "sh",
+        "curl -fsSL https://chatgpt.com/codex/install.sh | sh",
+    );
+    cli::output_ok(installer, UPDATE_TIMEOUT, WHO).await?;
     if find(None).is_err() {
         return Err(failed(
             "The installer finished, but `codex` wasn't found. Add it to PATH and restart Outcode.",
@@ -259,14 +210,14 @@ pub async fn install() -> Result<(), HarnessError> {
 pub async fn update(binary: Option<&Path>) -> Result<(), HarnessError> {
     let mut cmd = command(&find(binary)?);
     cmd.arg("update");
-    run_ok(cmd, UPDATE_TIMEOUT).await.map(drop)
+    cli::output_ok(cmd, UPDATE_TIMEOUT, WHO).await.map(drop)
 }
 
 /// `codex logout`.
 pub async fn sign_out(binary: Option<&Path>) -> Result<(), HarnessError> {
     let mut cmd = command(&find(binary)?);
     cmd.arg("logout");
-    run_ok(cmd, PROBE_TIMEOUT).await.map(drop)
+    cli::output_ok(cmd, PROBE_TIMEOUT, WHO).await.map(drop)
 }
 
 /// A ChatGPT sign-in waiting on the browser. Dropping it stops its server,
@@ -356,7 +307,7 @@ impl SignIn {
 /// [`SignIn::finish`].
 pub async fn start_sign_in(binary: Option<&Path>) -> Result<SignIn, HarnessError> {
     let exe = find(binary)?;
-    let server = tokio::time::timeout(PROBE_TIMEOUT, Server::start(&exe, None))
+    let server = tokio::time::timeout(PROBE_TIMEOUT, rpc::start(&exe, None))
         .await
         .map_err(|_| failed("codex app-server didn't start"))??;
     let started = tokio::time::timeout(
@@ -416,8 +367,7 @@ mod tests {
     }
 
     #[test]
-    fn versions_and_times_parse() {
-        assert_eq!(parse_version("codex-cli 0.167.1\n").as_deref(), Some("0.167.1"));
+    fn times_parse() {
         assert_eq!(rfc3339(0), "1970-01-01T00:00:00Z");
         assert_eq!(rfc3339(951_782_400), "2000-02-29T00:00:00Z");
     }

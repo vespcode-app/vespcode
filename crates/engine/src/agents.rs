@@ -71,10 +71,7 @@ impl Engine {
     /// while [`MAX_WORKING_CHILDREN`] of its children work. Must be called
     /// inside a tokio runtime.
     pub fn start_child(&self, parent_id: &str, agent: ChildAgent, title: Option<String>, prompt: String) -> Result<Chat> {
-        let parent = self
-            .store()
-            .chat(parent_id)?
-            .ok_or_else(|| EngineError::NotFound(parent_id.into()))?;
+        let parent = self.chat(parent_id)?;
         if parent.parent_chat_id.is_some() {
             return Err(EngineError::Nested);
         }
@@ -93,7 +90,7 @@ impl Engine {
         chat.worktree = parent.worktree.clone();
         chat.parent_chat_id = Some(parent.id.clone());
         self.store().save_chat(&chat)?;
-        self.state().watchers.chats(ChatsUpdate::Upsert { chat: chat.clone() });
+        self.state().watchers.chats(ChatsUpdate::Upsert { chat: Box::new(chat.clone()) });
         self.send(&chat.id, prompt, Vec::new())?;
         Ok(chat)
     }

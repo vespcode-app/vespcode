@@ -11,6 +11,8 @@ use serde_json::Value;
 use tauri::{AppHandle, Emitter, State};
 use tauri_plugin_opener::OpenerExt;
 
+use crate::err;
+
 const CHANGED: &str = "settings://changed";
 
 fn broadcast(app: &AppHandle, (settings, changed): (Settings, bool)) -> Settings {
@@ -28,29 +30,19 @@ pub fn settings_get(file: State<'_, SettingsFile>) -> Settings {
 
 /// Deep-merges a partial document; returns what was stored.
 #[tauri::command]
-pub fn settings_update(
-    app: AppHandle,
-    file: State<'_, SettingsFile>,
-    patch: Value,
-) -> Result<Settings, String> {
-    file.update(&patch)
-        .map(|r| broadcast(&app, r))
-        .map_err(|e| e.to_string())
+pub fn settings_update(app: AppHandle, file: State<'_, SettingsFile>, patch: Value) -> Result<Settings, String> {
+    file.update(&patch).map(|r| broadcast(&app, r)).map_err(err)
 }
 
 #[tauri::command]
 pub fn settings_reset(app: AppHandle, file: State<'_, SettingsFile>) -> Result<Settings, String> {
-    file.reset()
-        .map(|r| broadcast(&app, r))
-        .map_err(|e| e.to_string())
+    file.reset().map(|r| broadcast(&app, r)).map_err(err)
 }
 
 /// Re-reads the file, for hand edits. Called when the window regains focus.
 #[tauri::command]
 pub fn settings_reload(app: AppHandle, file: State<'_, SettingsFile>) -> Result<Settings, String> {
-    file.reload()
-        .map(|r| broadcast(&app, r))
-        .map_err(|e| e.to_string())
+    file.reload().map(|r| broadcast(&app, r)).map_err(err)
 }
 
 #[tauri::command]
@@ -61,7 +53,5 @@ pub fn settings_path(file: State<'_, SettingsFile>) -> String {
 /// Shows the settings file in the OS file manager.
 #[tauri::command]
 pub fn settings_reveal(app: AppHandle, file: State<'_, SettingsFile>) -> Result<(), String> {
-    app.opener()
-        .reveal_item_in_dir(file.path())
-        .map_err(|e| e.to_string())
+    app.opener().reveal_item_in_dir(file.path()).map_err(err)
 }

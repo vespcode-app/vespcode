@@ -20,9 +20,11 @@ export function SettingsModal() {
     const Page = page.Component;
 
     // Reopening lands on the page, not on last time's search.
-    useEffect(() => {
+    const [wasOpen, setWasOpen] = useState(isOpen);
+    if (isOpen !== wasOpen) {
+        setWasOpen(isOpen);
         if (!isOpen) setQuery("");
-    }, [isOpen]);
+    }
 
     useEffect(() => {
         scroller.current?.scrollTo({ top: 0 });

@@ -4,7 +4,7 @@ import { panelTabs, usePanelTabsStore } from "@/features/panel-tabs/store";
 import { useSettingsStore } from "@/features/settings/store";
 import { ACTIONS, useShortcut } from "@/keybindings";
 import { canonical, keydownOf } from "@/keybindings/shortcut";
-import { getPanelLayout, useLayoutStore } from "@/layout/store";
+import { showPanel } from "@/layout/store";
 import { browserApi, type BrowserTab } from "./api";
 import { openBrowser } from "./open";
 import { putTab as put, settled, sortSaved } from "./restore";
@@ -31,7 +31,7 @@ export function useBrowserRuntime() {
     // (Refresh reloads the page there).
     const keyboard = useSettingsStore((s) => s.settings.keyboard);
     useEffect(() => {
-        const shortcuts = ACTIONS.filter((a) => a.scope === "global" && !a.shellKeeps)
+        const shortcuts = ACTIONS.filter((a) => !a.shellKeeps)
             .map((a) => canonical(keyboard[a.id]))
             .filter((s): s is string => s !== null);
         void browserApi.setShortcuts(shortcuts).catch(() => {});
@@ -46,7 +46,7 @@ export function useBrowserRuntime() {
                 { kind: "browser", title: tabTitle(tab), detail: tab.url, browser: { url: tab.url } },
                 { id: tab.id, background: !front }
             );
-            if (front && !getPanelLayout().visible.tabs) useLayoutStore.getState().toggle("tabs");
+            if (front) showPanel("tabs");
         };
         // The backend's news waits, in order, until panel tab ids are settled:
         // a tab saved from before a restart takes its new browser tab's id

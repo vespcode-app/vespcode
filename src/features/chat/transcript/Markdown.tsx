@@ -67,11 +67,10 @@ const fileHref = (href: string | null) =>
  * opens in a browser tab instead, the rest in the system browser.
  */
 function openLinksExternally(event: MouseEvent) {
-    const anchor = (event.target as Element).closest("a[href]");
+    const anchor = (event.target as Element).closest<HTMLAnchorElement>("a[href]");
     if (!anchor) return;
     event.preventDefault();
-    const href = (anchor as HTMLAnchorElement).href;
-    openLink(href);
+    openLink(anchor.href);
 }
 
 /** Props without the hast `node` Streamdown passes, which the DOM mustn't get. */

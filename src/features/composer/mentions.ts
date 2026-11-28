@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import type { WorkspaceEntry } from "@/proto";
 import { rankEntries, useWorkspaceFiles } from "@/features/files";
 import { fileMention } from "./files";
+import { useHighlight } from "./useHighlight";
 
 /** Rows the menu shows at most. */
 const LIMIT = 50;
@@ -76,11 +77,7 @@ export function useMentionMenu({
         return rankEntries(query, entries, LIMIT);
     }, [entries, query]);
 
-    // Which match is highlighted, for the query it was picked at: a new query starts at the top.
-    const [highlight, setHighlight] = useState({ query, index: 0 });
-    const highlighted =
-        highlight.query === query ? Math.min(highlight.index, Math.max(matches.length - 1, 0)) : 0;
-    const setHighlighted = (index: number) => setHighlight({ query, index });
+    const [highlighted, setHighlighted] = useHighlight(query, matches.length);
     /** The draft the menu was closed at (Escape); it opens again once that changes. */
     const [dismissedAt, setDismissedAt] = useState<string>();
     const open = token !== null && dismissedAt !== draft;

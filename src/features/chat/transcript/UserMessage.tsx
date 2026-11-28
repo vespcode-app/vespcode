@@ -5,7 +5,7 @@ import { AttachmentChip, isImage, useImageViewer } from "@/features/chats";
 import { findTags, TagChip, tagPieces } from "@/features/composer";
 import { cn } from "@/lib/cn";
 import { useResizeObserver } from "@/lib/useResizeObserver";
-import { promptText } from "./text";
+import { messageText } from "./text";
 
 /** Height (px) past which a prompt is collapsed: five lines at `leading-6`. */
 const COLLAPSED_HEIGHT = 120;
@@ -54,7 +54,7 @@ function Collapsible({ children }: { children: ReactNode }) {
  * above it; a long prompt is collapsed to five lines until expanded.
  */
 export function UserMessage({ message }: { message: Message }) {
-    const text = promptText(message);
+    const text = messageText(message);
     const attachments = message.attachments ?? [];
     const viewer = useImageViewer(attachments);
     if (!text.trim() && attachments.length === 0) return null;

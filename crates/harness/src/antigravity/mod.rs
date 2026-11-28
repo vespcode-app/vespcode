@@ -36,7 +36,7 @@ mod session;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use outcode_proto::{Catalog, ChatConfig, CommandKind, HarnessId, RunRequest, SlashCommand};
+use outcode_proto::{Catalog, CommandKind, HarnessId, RunRequest, SlashCommand};
 use tokio::process::Command;
 
 use crate::{BoxFuture, Harness, HarnessError, Run, cli};
@@ -76,7 +76,7 @@ const BUILTINS: &[(&str, &str)] = &[
 /// starts.
 pub struct Antigravity {
     options: Box<dyn Fn() -> Options + Send + Sync>,
-    models: models::Cache,
+    models: crate::models::Cache,
     commands: CommandCache,
 }
 
@@ -91,7 +91,7 @@ impl Antigravity {
     pub fn new(options: impl Fn() -> Options + Send + Sync + 'static) -> Self {
         Self {
             options: Box::new(options),
-            models: models::Cache::default(),
+            models: Default::default(),
             commands: CommandCache::default(),
         }
     }
@@ -119,14 +119,9 @@ impl Harness for Antigravity {
     fn catalog(&self) -> Catalog {
         let exe = self.exe().ok();
         if let Some(exe) = &exe {
-            self.models.refresh(exe);
+            models::refresh(&self.models, exe);
         }
-        let models = self.models.models().unwrap_or_default();
-        Catalog {
-            installed: exe.is_some(),
-            default_model: models.default,
-            models: models.models,
-        }
+        self.models.listed().unwrap_or_default().catalog(exe.is_some())
     }
 
     fn run(&self, request: RunRequest) -> Result<Run, HarnessError> {
@@ -136,18 +131,8 @@ impl Harness for Antigravity {
     /// A session in an empty scratch folder with [`crate::TEXT_INSTRUCTIONS`]
     /// added to its system prompt; every tool call it asks for is refused.
     fn run_text(&self, prompt: String, model: Option<&str>) -> Result<Run, HarnessError> {
-        let scratch = std::env::temp_dir().join("outcode-text");
-        std::fs::create_dir_all(&scratch).map_err(|e| HarnessError::Spawn(NAME, e))?;
-        let request = RunRequest {
-            cwd: scratch.to_string_lossy().into_owned(),
-            prompt,
-            config: ChatConfig {
-                harness: HarnessId::Antigravity,
-                model: model.filter(|m| !m.is_empty()).map(Into::into),
-                ..ChatConfig::default()
-            },
-            ..RunRequest::default()
-        };
+        let mut request = crate::text_request(NAME, prompt, model)?;
+        request.config.harness = HarnessId::Antigravity;
         self.start(request, true)
     }
 
@@ -174,25 +159,20 @@ impl Harness for Antigravity {
 /// The `agy` binary: `binary` when given, else on PATH or where its
 /// installer puts it.
 pub fn find(binary: Option<&Path>) -> Result<PathBuf, HarnessError> {
-    if let Some(binary) = binary {
-        return if binary.is_file() {
-            Ok(binary.to_owned())
-        } else {
-            Err(HarnessError::BinaryMissing(binary.display().to_string()))
-        };
-    }
-    let mut paths = Vec::new();
-    if cfg!(windows) {
-        if let Some(local) = std::env::var_os("LOCALAPPDATA") {
-            paths.push(PathBuf::from(local).join(r"agy\bin\agy.exe"));
+    cli::find(NAME, binary, || {
+        let mut paths = Vec::new();
+        if cfg!(windows) {
+            if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+                paths.push(PathBuf::from(local).join(r"agy\bin\agy.exe"));
+            }
+        } else if let Some(home) = cli::home_dir() {
+            paths.push(home.join(".local/bin/agy"));
+            paths.push(home.join(".agy/bin/agy"));
+            paths.push("/opt/homebrew/bin/agy".into());
+            paths.push("/usr/local/bin/agy".into());
         }
-    } else if let Some(home) = cli::home_dir() {
-        paths.push(home.join(".local/bin/agy"));
-        paths.push(home.join(".agy/bin/agy"));
-        paths.push("/opt/homebrew/bin/agy".into());
-        paths.push("/usr/local/bin/agy".into());
-    }
-    cli::find(NAME, paths).ok_or(HarnessError::NotInstalled(NAME))
+        paths
+    })
 }
 
 #[cfg(test)]

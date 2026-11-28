@@ -8,7 +8,7 @@ import {
     stringifyShortcut
 } from "@/keybindings/shortcut";
 import { cn } from "@/lib/cn";
-import { useAutoReset } from "../hooks";
+import { useAutoReset } from "@/lib/useAutoReset";
 import { SettingRow, SettingsSection } from "../SettingsSection";
 import { useSetting, useSettingsStore } from "../store";
 

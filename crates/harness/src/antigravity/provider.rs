@@ -11,7 +11,7 @@
 //! ⚠ Before 1.1.11 print mode sent a slash command to the model as a prompt,
 //! so nothing is asked of a CLI older than [`MIN_VERSION`].
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::Arc;
 use std::time::Duration;
@@ -22,9 +22,9 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::{Child, ChildStdin, Command};
 use tokio::sync::{Mutex as AsyncMutex, Notify};
 
-use super::acp::{Server, retire};
-use super::find;
-use crate::{HarnessError, cli};
+use super::{acp, find};
+use crate::HarnessError;
+use crate::cli::{self, Output, failed};
 
 /// What ACP answers a signed-out CLI.
 pub(super) const SIGNED_OUT: &str = "Authentication required";
@@ -41,62 +41,23 @@ const UPDATE_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 /// How long the agent gets to print its sign-in link.
 const LINK_TIMEOUT: Duration = Duration::from_secs(20);
-
-fn failed(message: impl Into<String>) -> HarnessError {
-    HarnessError::Probe(message.into())
-}
+/// Who took too long, in a timeout's error.
+const WHO: &str = "Antigravity";
 
 /// A command of the CLI's own in the home folder, its output captured.
 fn command(exe: &Path) -> Command {
-    let mut cmd = super::command(exe);
-    cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    let mut cmd = cli::captured(super::command(exe));
     if let Some(home) = cli::home_dir() {
         cmd.current_dir(home);
     }
     cmd
 }
 
-/// How a command ended: its exit code and what it printed.
-struct Output {
-    code: Option<i32>,
-    stdout: String,
-    stderr: String,
-}
-
-impl Output {
-    fn ok(&self) -> bool {
-        self.code == Some(0)
-    }
-
-    /// The last few lines it printed, for an error.
-    fn complaint(&self) -> String {
-        let text = if self.stderr.trim().is_empty() { &self.stdout } else { &self.stderr };
-        let lines: Vec<&str> = text.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
-        lines[lines.len().saturating_sub(4)..].join("\n")
-    }
-}
-
-async fn run(mut cmd: Command, timeout: Duration) -> Result<Output, HarnessError> {
-    let child = cmd.kill_on_drop(true).spawn().map_err(|e| failed(e.to_string()))?;
-    let out = tokio::time::timeout(timeout, child.wait_with_output())
-        .await
-        .map_err(|_| failed("Antigravity took too long to answer."))?
-        .map_err(|e| failed(e.to_string()))?;
-    Ok(Output {
-        code: out.status.code(),
-        stdout: String::from_utf8_lossy(&out.stdout).into_owned(),
-        stderr: String::from_utf8_lossy(&out.stderr).into_owned(),
-    })
-}
-
 /// `agy --version`.
 async fn version(exe: &Path) -> Result<String, HarnessError> {
     let mut cmd = command(exe);
     cmd.arg("--version");
-    let out = run(cmd, PROBE_TIMEOUT).await?;
-    if !out.ok() {
-        return Err(failed(out.complaint()));
-    }
+    let out = cli::output_ok(cmd, PROBE_TIMEOUT, WHO).await?;
     parse_version(&out.stdout).ok_or_else(|| failed("agy didn't say its version."))
 }
 
@@ -128,7 +89,7 @@ fn too_old(version: &str) -> HarnessError {
 }
 
 /// The binary and its version, refused when too old to ask safely.
-async fn checked(binary: Option<&Path>) -> Result<std::path::PathBuf, HarnessError> {
+async fn checked(binary: Option<&Path>) -> Result<PathBuf, HarnessError> {
     let exe = find(binary)?;
     let version = version(&exe).await?;
     if !supported(&version) {
@@ -142,8 +103,8 @@ async fn checked(binary: Option<&Path>) -> Result<std::path::PathBuf, HarnessErr
 async fn slash(exe: &Path, name: &str) -> Result<Result<Value, Output>, HarnessError> {
     let mut cmd = command(exe);
     cmd.args(["-p", &format!("/{name}"), "--output-format", "json"]);
-    let out = run(cmd, PROBE_TIMEOUT).await?;
-    if !out.ok() {
+    let out = cli::output(cmd, PROBE_TIMEOUT, WHO).await?;
+    if !out.success() {
         return Ok(Err(out));
     }
     let parsed: Value = serde_json::from_str(out.stdout.trim()).map_err(|_| failed(out.complaint()))?;
@@ -157,20 +118,24 @@ async fn slash(exe: &Path, name: &str) -> Result<Result<Value, Output>, HarnessE
 /// Whether the CLI is signed in, asked over ACP (`session/list`), which
 /// neither starts a sign-in nor leaves a conversation behind.
 pub(super) async fn signed_in(exe: &Path) -> Result<bool, HarnessError> {
-    let server = tokio::time::timeout(PROBE_TIMEOUT, Server::start(exe, cli::home_dir().as_deref()))
-        .await
-        .map_err(|_| failed("agy acp didn't start"))??;
-    let Server { client, mut child, .. } = server;
-    let answer = tokio::time::timeout(PROBE_TIMEOUT, client.request("session/list", json!({})))
-        .await
-        .unwrap_or_else(|_| Err("agy didn't answer session/list".into()));
-    drop(client);
-    tokio::spawn(async move { retire(&mut child).await });
-    match answer {
+    match ask(exe, "session/list", "agy didn't answer session/list").await? {
         Ok(_) => Ok(true),
         Err(e) if e.contains(SIGNED_OUT) => Ok(false),
         Err(e) => Err(failed(e)),
     }
+}
+
+/// Asks `method` of an `agy acp` started in the home folder just for it;
+/// `unanswered` is the error when it doesn't answer in time.
+async fn ask(exe: &Path, method: &str, unanswered: &str) -> Result<Result<Value, String>, HarnessError> {
+    let (server, _) = tokio::time::timeout(PROBE_TIMEOUT, acp::start(exe, cli::home_dir().as_deref()))
+        .await
+        .map_err(|_| failed("agy acp didn't start"))??;
+    let answer = tokio::time::timeout(PROBE_TIMEOUT, server.client.request(method, json!({})))
+        .await
+        .unwrap_or_else(|_| Err(unanswered.to_owned()));
+    server.shut_down();
+    Ok(answer)
 }
 
 /// The installed CLI, its version and whether it's signed in.
@@ -273,8 +238,7 @@ fn group_label(name: &str) -> String {
 pub async fn update(binary: Option<&Path>) -> Result<(), HarnessError> {
     let mut cmd = command(&find(binary)?);
     cmd.arg("update");
-    let out = run(cmd, UPDATE_TIMEOUT).await?;
-    if out.ok() { Ok(()) } else { Err(failed(out.complaint())) }
+    cli::output_ok(cmd, UPDATE_TIMEOUT, WHO).await.map(drop)
 }
 
 /// The newest release's manifest for this platform (`{ "version", … }`).
@@ -296,16 +260,7 @@ pub fn manifest_url() -> Option<String> {
 /// Signs out over ACP (`logout`).
 pub async fn sign_out(binary: Option<&Path>) -> Result<(), HarnessError> {
     let exe = checked(binary).await?;
-    let server = tokio::time::timeout(PROBE_TIMEOUT, Server::start(&exe, cli::home_dir().as_deref()))
-        .await
-        .map_err(|_| failed("agy acp didn't start"))??;
-    let Server { client, mut child, .. } = server;
-    let answer = tokio::time::timeout(PROBE_TIMEOUT, client.request("logout", json!({})))
-        .await
-        .unwrap_or_else(|_| Err("Antigravity didn't sign out.".into()));
-    drop(client);
-    tokio::spawn(async move { retire(&mut child).await });
-    answer.map(drop).map_err(failed)
+    ask(&exe, "logout", "Antigravity didn't sign out.").await?.map(drop).map_err(failed)
 }
 
 /// A Google sign-in through `agy acp --login`, waiting for the code the

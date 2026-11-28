@@ -69,6 +69,7 @@ mod imp {
     use windows_core::{BOOL, HSTRING, PWSTR};
 
     use super::*;
+    use crate::err;
 
     /// The tallest full-page screenshot, in CSS pixels.
     const MAX_PAGE_HEIGHT: f64 = 12_000.0;
@@ -251,7 +252,7 @@ mod imp {
             .await
             .map_err(|_| "The page didn't answer in time.".to_owned())?
             .map_err(|_| "The tab closed.".to_owned())??;
-        serde_json::from_str(&json).map_err(|e| e.to_string())
+        serde_json::from_str(&json).map_err(err)
     }
 
     /// The tab's picture: PNG or JPEG bytes. It must be shown (or parked off
@@ -283,7 +284,7 @@ mod imp {
         }
         let shot = cdp(webview, "Page.captureScreenshot", params).await?;
         let data = shot["data"].as_str().ok_or("The page gave no picture.")?;
-        base64::engine::general_purpose::STANDARD.decode(data).map_err(|e| e.to_string())
+        base64::engine::general_purpose::STANDARD.decode(data).map_err(err)
     }
 }
 

@@ -4,7 +4,8 @@ import { cn } from "@/lib/cn";
 import { formatElapsed } from "@/lib/time";
 import { chats } from "@/features/chats/store";
 import { Button } from "@/ui";
-import { laneClassName, TranscriptScroller } from "./ChatView";
+import { LaneFooter } from "./Lane";
+import { TranscriptScroller } from "./TranscriptScroller";
 import { AssistantMessage } from "./transcript/AssistantMessage";
 import { SubagentAvatar } from "./transcript/Subagent";
 import { findSpawnIn, spawnResult, SUBAGENT_STATE, subagentName, useSubagent } from "./transcript/subagents";
@@ -14,8 +15,9 @@ import { UserMessage } from "./transcript/UserMessage";
 /**
  * A subagent's own thread in the main pane: the task it was given as the
  * prompt, then everything it did and said, live while it runs (a background
- * agent's past its turn). The bar under it takes the composer's place (a subagent can't be
- * written to): who it is, how it stands, and Open parent to step back up.
+ * agent's past its turn). The bar under it takes the composer's place (a
+ * subagent can't be written to): who it is, how it stands, and Open parent
+ * to step back up.
  */
 export function SubagentView({
     id,
@@ -31,11 +33,9 @@ export function SubagentView({
     return (
         <div className="flex min-h-0 w-full flex-1 flex-col">
             <ThreadTranscript key={id} spawn={spawn} message={message} />
-            <div className="shrink-0 px-6 pb-3">
-                <div className={laneClassName}>
-                    <SubagentBar spawn={spawn} streaming={message.status === "streaming"} />
-                </div>
-            </div>
+            <LaneFooter>
+                <SubagentBar spawn={spawn} streaming={message.status === "streaming"} />
+            </LaneFooter>
         </div>
     );
 }
@@ -81,7 +81,8 @@ function threadMessages(spawn: ToolPart, fallbackStart: number, running: boolean
     ];
 }
 
-/** Under the thread, in the composer's place: who the subagent is, how it stands, and the way back up. */function SubagentBar({ spawn, streaming }: { spawn: ToolPart; streaming: boolean }) {
+/** Under the thread, in the composer's place: who the subagent is, how it stands, and the way back up. */
+function SubagentBar({ spawn, streaming }: { spawn: ToolPart; streaming: boolean }) {
     const { state, elapsed } = useSubagent(spawn, streaming);
     const running = state === "running";
     return (

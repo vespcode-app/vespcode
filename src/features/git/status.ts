@@ -1,10 +1,10 @@
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { create } from "zustand";
 import { onWindowFocus } from "@/lib/windowFocus";
 import type { GitFileState } from "@/proto";
 import { watchFiles } from "@/features/files/watch";
 import { gitApi } from "./api";
-import { useFolderBusy } from "./store";
+import { useReadWhileBusy } from "./store";
 
 /**
  * Each folder's uncommitted files (`git status`), for the file tree's marks.
@@ -22,9 +22,6 @@ export type GitStatus = Readonly<Record<string, GitFileState>>;
 export type GitMark = "modified" | "added" | "conflict";
 
 const useStatusStore = create<{ statuses: Record<string, GitStatus | null> }>()(() => ({ statuses: {} }));
-
-/** While an agent works in the folder, its status is read again this often. */
-const BUSY_POLL_MS = 3_000;
 
 const reads = new Map<string, Promise<void>>();
 /** Folders whose running read may predate a change: read once more after it. */
@@ -69,7 +66,6 @@ export function refreshGitStatus(cwd: string): Promise<void> {
  */
 export function useGitStatus(cwd: string, active: boolean): GitStatus | null | undefined {
     const status = useStatusStore((s) => (cwd ? s.statuses[cwd] : undefined));
-    const busy = useFolderBusy(cwd);
 
     useEffect(() => {
         if (!cwd || !active) return;
@@ -82,16 +78,7 @@ export function useGitStatus(cwd: string, active: boolean): GitStatus | null | u
         };
     }, [cwd, active]);
 
-    const wasBusy = useRef(busy);
-    useEffect(() => {
-        const ended = wasBusy.current && !busy;
-        wasBusy.current = busy;
-        if (!cwd || !active) return;
-        if (ended) void refreshGitStatus(cwd);
-        if (!busy) return;
-        const timer = setInterval(() => void refreshGitStatus(cwd), BUSY_POLL_MS);
-        return () => clearInterval(timer);
-    }, [cwd, active, busy]);
+    useReadWhileBusy(cwd, () => void refreshGitStatus(cwd), !!cwd && active);
 
     return status;
 }

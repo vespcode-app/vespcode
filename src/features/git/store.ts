@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { create } from "zustand";
 import { useChatsStore, workDir } from "@/features/chats/store";
 import { errorMessage } from "@/lib/errors";
@@ -75,6 +75,29 @@ export function useGitRepo(cwd: string | null | undefined): GitRepo | null | und
 /** An agent is mid-turn in `cwd`, so the branch there shouldn't move under it. */
 export function useFolderBusy(cwd: string | null | undefined) {
     return useChatsStore((s) => !!cwd && s.chats.some((c) => workDir(c) === cwd && !!s.sessions[c.id]?.working));
+}
+
+/** While an agent works in a folder, what's read of it is read again this often. */
+const BUSY_POLL_MS = 3_000;
+
+/**
+ * Calls `read` every few seconds while an agent works in `cwd`, and once
+ * more as its turn ends; only while `enabled`. `read` may change every
+ * render; the latest one runs.
+ */
+export function useReadWhileBusy(cwd: string, read: () => void, enabled = true) {
+    const busy = useFolderBusy(cwd);
+    const onRead = useEffectEvent(read);
+    const wasBusy = useRef(busy);
+    useEffect(() => {
+        const ended = wasBusy.current && !busy;
+        wasBusy.current = busy;
+        if (!enabled) return;
+        if (ended) onRead();
+        if (!busy) return;
+        const timer = setInterval(() => onRead(), BUSY_POLL_MS);
+        return () => clearInterval(timer);
+    }, [cwd, enabled, busy]);
 }
 
 /**

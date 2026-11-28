@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { ArrowsSplitIcon, GitForkIcon, RobotIcon } from "@phosphor-icons/react";
-import { activity, useChatsStore } from "@/features/chats";
+import { activity, chatTitle, UNTITLED, useChatsStore } from "@/features/chats";
 import {
     harnessOf,
     HarnessMark,
@@ -75,14 +75,14 @@ export function ChatCard({
                 {chat.parentChatId && (
                     <Meta icon={<RobotIcon className="size-3.5 text-muted" />}>
                         <span className="text-muted/75">Started by </span>
-                        <span className="text-text/85">{parent ? parent.title?.trim() || "New chat" : "a deleted chat"}</span>
+                        <span className="text-text/85">{parent ? chatTitle(parent) : "a deleted chat"}</span>
                     </Meta>
                 )}
                 {fork && (
                     <Meta icon={<ArrowsSplitIcon className="size-3.5 text-muted" />}>
                         <span className="text-muted/75">Forked from </span>
                         <span className="text-text/85">
-                            {forkedFrom?.title?.trim() || fork.fromTitle?.trim() || (forkedFrom ? "New chat" : "a deleted chat")}
+                            {forkedFrom?.title?.trim() || fork.fromTitle?.trim() || (forkedFrom ? UNTITLED : "a deleted chat")}
                         </span>
                     </Meta>
                 )}

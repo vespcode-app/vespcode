@@ -351,7 +351,7 @@ async fn chats_rename_pin_archive_and_delete() {
     let (chats, sink) = collect();
     engine.watch_chats(sink).unwrap();
     engine.delete_chat(&chat.id).unwrap();
-    assert!(engine.chats().unwrap().is_empty());
+    assert!(engine.store().chats().unwrap().is_empty());
     assert!(!engine.any_live());
     assert_eq!(
         chats.lock().unwrap().last(),

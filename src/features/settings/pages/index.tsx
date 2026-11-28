@@ -20,7 +20,7 @@ import { NotificationsPage } from "./NotificationsPage";
 import { TerminalPage } from "./TerminalPage";
 import { WorktreesPage } from "./WorktreesPage";
 
-export type SettingsCategoryId = "interface" | "agents" | "app";
+type SettingsCategoryId = "interface" | "agents" | "app";
 
 export type SettingsPage = {
     id: SettingsPageId;

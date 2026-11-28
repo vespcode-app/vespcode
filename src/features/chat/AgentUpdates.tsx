@@ -1,20 +1,14 @@
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { CaretDownIcon, CaretUpIcon } from "@phosphor-icons/react";
 import type { HarnessId } from "@/proto";
-import { antigravity } from "@/features/antigravity/store";
-import { claude } from "@/features/claude/store";
-import { codex } from "@/features/codex/store";
-import { HarnessMark } from "@/features/models";
-import { availableUpdate, type Provider } from "@/features/providers/makeProvider";
+import { HARNESSES, HarnessMark } from "@/features/models";
+import { availableUpdate, type Provider, type ProviderState } from "@/features/providers/makeProvider";
+import { PROVIDERS } from "@/features/providers/registry";
 import { cn } from "@/lib/cn";
 import { onWindowFocus } from "@/lib/windowFocus";
 import { MorphHeight, Spinner } from "@/ui";
 
-const AGENTS: { harness: HarnessId; provider: Provider }[] = [
-    { harness: "claude", provider: claude },
-    { harness: "codex", provider: codex },
-    { harness: "antigravity", provider: antigravity }
-];
+const { claude, codex, antigravity } = PROVIDERS;
 
 /** Probes run the CLIs and the release check hits npm; at most this often. */
 const STALE_MS = 10 * 60_000;
@@ -31,21 +25,25 @@ export function AgentUpdates() {
     const claudeState = claude.useProvider();
     const codexState = codex.useProvider();
     const antigravityState = antigravity.useProvider();
-    const states = { claude: claudeState, codex: codexState, antigravity: antigravityState };
+    const states: Record<HarnessId, ProviderState> = {
+        claude: claudeState,
+        codex: codexState,
+        antigravity: antigravityState
+    };
     const [expanded, setOpen] = useState(false);
     const rootRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
-        const check = () => AGENTS.forEach(({ provider }) => void provider.refreshIfStale(STALE_MS));
+        const check = () => HARNESSES.forEach((harness) => void PROVIDERS[harness].refreshIfStale(STALE_MS));
         check();
         return onWindowFocus(check);
     }, []);
 
-    const updates: Update[] = AGENTS.flatMap(({ harness, provider }) => {
-        const state = states[harness as keyof typeof states];
+    const updates: Update[] = HARNESSES.flatMap((harness) => {
+        const state = states[harness];
         const latest = availableUpdate(state);
         const version = state.status?.version;
-        return latest && version ? [{ harness, provider, version, latest }] : [];
+        return latest && version ? [{ harness, provider: PROVIDERS[harness], version, latest }] : [];
     });
     const count = updates.length;
     const open = expanded && count > 0;

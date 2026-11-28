@@ -38,7 +38,7 @@ const reads = new Map<string, { again: boolean }>();
  * Reads the chat's turn changes again. One read at a time per chat (each
  * snapshots the checkout): one asked for meanwhile runs after it.
  */
-export function refreshTurn(chatId: string) {
+function refreshTurn(chatId: string) {
     const running = reads.get(chatId);
     if (running) {
         running.again = true;

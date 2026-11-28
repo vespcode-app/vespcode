@@ -1,6 +1,5 @@
 export {
     defaultConfig,
-    fitConfig,
     fitToCatalogs,
     HARNESS_LABELS,
     harnessOf,
@@ -13,6 +12,5 @@ export {
     useCatalog,
     useCatalogs
 } from "./catalog";
-export { ClaudeMark } from "./ClaudeMark";
 export { HarnessMark } from "./HarnessMark";
 export { ModelPicker, type PickerHandoff } from "./ModelPicker";

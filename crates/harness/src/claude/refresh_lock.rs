@@ -30,11 +30,9 @@ const SETTLE_MAX: Duration = Duration::from_secs(40);
 /// `CLAUDE_SECURESTORAGE_CONFIG_DIR`, else `CLAUDE_CONFIG_DIR`, else
 /// `~/.claude`.
 fn config_dir() -> Option<PathBuf> {
-    let var = super::overrides::env_var;
-    var("CLAUDE_SECURESTORAGE_CONFIG_DIR")
-        .or_else(|| var("CLAUDE_CONFIG_DIR"))
+    super::overrides::env_var("CLAUDE_SECURESTORAGE_CONFIG_DIR")
         .map(PathBuf::from)
-        .or_else(|| Some(crate::cli::home_dir()?.join(".claude")))
+        .or_else(super::overrides::config_dir)
 }
 
 /// The current lock, then the legacy one.

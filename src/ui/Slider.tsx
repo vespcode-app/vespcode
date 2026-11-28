@@ -1,5 +1,6 @@
 import { Slider as SliderPrimitive } from "@base-ui/react/slider";
 import { cn } from "@/lib/cn";
+import { withBase } from "./classNames";
 
 // `track` is the bar's thickness, `thumb` its diameter. The control pads the cross axis
 // so the hit area is taller than the bar; Base UI subtracts that padding when mapping
@@ -61,14 +62,14 @@ export function Slider<Value extends number | readonly number[]>({
             data-slot="slider"
             orientation={orientation}
             thumbAlignment={thumbAlignment}
-            className={(state) =>
+            className={withBase(
                 cn(
                     "flex min-w-0 flex-col gap-1.5",
                     vertical ? "h-40 w-fit items-center" : "w-full",
                     "data-disabled:cursor-not-allowed data-disabled:opacity-50",
-                    typeof className === "function" ? className(state) : className,
-                )
-            }
+                ),
+                className,
+            )}
             {...props}
         >
             {children}
@@ -126,12 +127,7 @@ function SliderLabel({ className, ...props }: SliderPrimitive.Label.Props) {
     return (
         <SliderPrimitive.Label
             data-slot="slider-label"
-            className={(state) =>
-                cn(
-                    "w-fit select-none text-sm font-medium text-text",
-                    typeof className === "function" ? className(state) : className,
-                )
-            }
+            className={withBase("w-fit select-none text-sm font-medium text-text", className)}
             {...props}
         />
     );
@@ -145,12 +141,7 @@ function SliderValue({ className, children, ...props }: SliderPrimitive.Value.Pr
     return (
         <SliderPrimitive.Value
             data-slot="slider-value"
-            className={(state) =>
-                cn(
-                    "text-sm tabular-nums text-muted",
-                    typeof className === "function" ? className(state) : className,
-                )
-            }
+            className={withBase("text-sm tabular-nums text-muted", className)}
             {...props}
         >
             {children ?? ((formatted) => formatted.join(" – "))}

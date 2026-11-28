@@ -1,12 +1,10 @@
 import { useEffect, useRef } from "react";
-import { ClockCounterClockwiseIcon, GitDiffIcon, GlobeIcon, TerminalWindowIcon } from "@phosphor-icons/react";
-import { BrowserView, openBrowser } from "@/features/browser";
-import { ChangesTab, openChangesTab, useCurrentFolder } from "@/features/changes";
+import { BrowserView } from "@/features/browser";
+import { ChangesTab } from "@/features/changes";
 import { FileTab, focusWhenShown } from "@/features/editor";
-import { CommitTab, HistoryTab, openHistoryTab } from "@/features/history";
-import { openTerminal, TaskOutputView, TerminalView } from "@/features/terminal";
-import { ShortcutKeys, useBinding } from "@/keybindings";
-import { Button } from "@/ui";
+import { CommitTab, HistoryTab } from "@/features/history";
+import { TaskOutputView, TerminalView } from "@/features/terminal";
+import { OpenTabChoices } from "./OpenTabChoices";
 import { usePanelTabsStore, type PanelTab } from "./store";
 
 /** The shown tab's content, or what can be opened when there's none. */
@@ -81,39 +79,11 @@ function useFocusHandover(tab: PanelTab | undefined) {
 }
 
 function Empty() {
-    const terminal = useBinding("newTerminal");
-    const browser = useBinding("newBrowserTab");
-    const changes = useBinding("showChanges");
-    const history = useBinding("showHistory");
-    const folder = useCurrentFolder();
     return (
         <div className="flex min-h-0 flex-1 items-center justify-center">
             {/* Grid sizes every button to the widest one, so labels and keys never overflow. */}
             <div className="grid gap-2">
-                <Button variant="outline" size="sm" onClick={() => openTerminal()} className="justify-start gap-2">
-                    <TerminalWindowIcon className="size-3.5" />
-                    New terminal
-                    <ShortcutKeys shortcut={terminal} variant="plain" className="ml-auto pl-4" />
-                </Button>
-                <Button variant="outline" size="sm" onClick={() => openBrowser()} className="justify-start gap-2">
-                    <GlobeIcon className="size-3.5" />
-                    New browser tab
-                    <ShortcutKeys shortcut={browser} variant="plain" className="ml-auto pl-4" />
-                </Button>
-                {folder && (
-                    <Button variant="outline" size="sm" onClick={() => openChangesTab(folder)} className="justify-start gap-2">
-                        <GitDiffIcon className="size-3.5" />
-                        Show changes
-                        <ShortcutKeys shortcut={changes} variant="plain" className="ml-auto pl-4" />
-                    </Button>
-                )}
-                {folder && (
-                    <Button variant="outline" size="sm" onClick={() => openHistoryTab(folder)} className="justify-start gap-2">
-                        <ClockCounterClockwiseIcon className="size-3.5" />
-                        Show history
-                        <ShortcutKeys shortcut={history} variant="plain" className="ml-auto pl-4" />
-                    </Button>
-                )}
+                <OpenTabChoices as="buttons" />
             </div>
         </div>
     );

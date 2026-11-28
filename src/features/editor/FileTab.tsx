@@ -11,12 +11,13 @@ import { ChatCwd } from "@/features/chat/transcript/context";
 import { Markdown } from "@/features/chat/transcript/Markdown";
 import { formatBytes } from "@/features/chats";
 import { files } from "@/features/files/store";
+import { closeTabOnShortcut } from "@/features/panel-tabs/keys";
 import { panelTabs } from "@/features/panel-tabs/store";
-import { isShortcutOf } from "@/keybindings";
-import { getPanelLayout, useLayoutStore } from "@/layout/store";
+import { showPanel } from "@/layout/store";
 import { cn } from "@/lib/cn";
 import { errorMessage } from "@/lib/errors";
 import { openFile } from "@/lib/files";
+import { splitPath } from "@/lib/paths";
 import type { ReadOnlyReason } from "@/proto";
 import { Button, DotMatrixSpinner, FileIcon, FolderTreeIcon, IconButton, Tooltip } from "@/ui";
 import { fileObjectUrl } from "./api";
@@ -65,7 +66,7 @@ const openElsewhere = (cwd: string, path: string) =>
 /** Shows the file in the file panel, bringing the panel up if it's away. */
 function revealInTree(cwd: string, path: string) {
     files.reveal(cwd, path);
-    if (!getPanelLayout().visible.files) useLayoutStore.getState().toggle("files");
+    showPanel("files");
 }
 
 /** A file in the tabs panel: a toolbar over its editor, or its preview. */
@@ -89,11 +90,7 @@ export function FileTab({ id, cwd, path }: { id: string; cwd: string; path: stri
             // focus in here; then the close-tab shortcut closes this tab (as a
             // terminal's does), not the chat's.
             tabIndex={-1}
-            onKeyDown={(event) => {
-                if (!isShortcutOf(event.nativeEvent, "closeTab")) return;
-                event.preventDefault();
-                panelTabs.close(id);
-            }}
+            onKeyDown={(event) => closeTabOnShortcut(event, id)}
             className="flex min-h-0 flex-1 flex-col outline-none"
         >
             <Toolbar id={id} cwd={cwd} path={path} doc={doc} image={!!image} />
@@ -143,9 +140,7 @@ function Toolbar({
     image: boolean;
 }) {
     const wrap = useEditorPrefs((s) => s.wrap);
-    const slash = path.lastIndexOf("/");
-    const folder = slash < 0 ? "" : path.slice(0, slash + 1);
-    const name = path.slice(slash + 1);
+    const { folder, name } = splitPath(path);
     const text = !image && doc?.file?.text != null;
     const readOnly = text ? doc?.file?.readOnly : null;
 

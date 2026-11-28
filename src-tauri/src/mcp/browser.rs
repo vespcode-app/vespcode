@@ -8,7 +8,7 @@
 //! refused those.
 
 use std::future::Future;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::Duration;
 
 use base64::Engine as _;
@@ -18,7 +18,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager};
 
-use super::{args, calling_chat};
+use super::{args, calling_chat, chat_path};
 use crate::browser::{Browsers, Clip, Go, JsError, SCREENSHOTS, Shot, Viewport, parse_url};
 
 /// How long a navigation may take before its tool returns anyway.
@@ -493,7 +493,7 @@ async fn screenshot(app: AppHandle, ctx: Ctx, raw: Value) -> Result<Value, Strin
     }
     let picture = browsers.screenshot(&id, shot).await?;
     let (name, mime) = if full_page { ("screenshot.jpg", "image/jpeg") } else { ("screenshot.png", "image/png") };
-    let attachment = super::engine(&app)?.store().save_attachment(name, &picture).map_err(|e| e.to_string())?;
+    let attachment = super::save_attachment(&app, name, &picture)?;
     let info = browsers.info(&id).ok_or("That tab closed.")?;
     let mut out = json!({
         "tabId": id,
@@ -808,10 +808,7 @@ async fn upload(app: AppHandle, ctx: Ctx, raw: Value) -> Result<Value, String> {
     let mut files = Vec::new();
     let mut total = 0;
     for path in &paths {
-        let mut file = PathBuf::from(path.trim());
-        if file.is_relative() {
-            file = Path::new(chat.work_dir()).join(file);
-        }
+        let file = chat_path(&chat, path);
         let meta = tokio::fs::metadata(&file).await.map_err(|e| format!("{}: {e}", file.display()))?;
         total += meta.len();
         if !meta.is_file() || total > MAX_UPLOAD {

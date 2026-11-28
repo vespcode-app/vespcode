@@ -2,13 +2,8 @@ import type { ComponentProps } from "react";
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { XIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/cn";
+import { popupArrowClassName, withBase } from "./classNames";
 import { Button } from "./Button";
-
-type ClassName<State> = string | ((state: State) => string | undefined) | undefined;
-
-function withBase<State>(base: string, className: ClassName<State>) {
-    return (state: State) => cn(base, typeof className === "function" ? className(state) : className);
-}
 
 /**
  * Floating panel anchored to a trigger, opened on click (Base UI's `Popover`). Compose with
@@ -88,25 +83,8 @@ function PopoverContent({
     );
 }
 
-/**
- * A bordered square rotated 45° and centred on the popup's edge, clipped to the half
- * that sticks out, so its border joins the popup's border seamlessly.
- */
 function PopoverArrow() {
-    return (
-        <PopoverPrimitive.Arrow
-            className={cn(
-                "size-2.5 rotate-45 border border-border bg-surface",
-                "data-[side=top]:-bottom-1.25 data-[side=top]:[clip-path:polygon(100%_0,100%_100%,0_100%)]",
-                "data-[side=bottom]:-top-1.25 data-[side=bottom]:[clip-path:polygon(0_0,100%_0,0_100%)]",
-                "data-[side=left]:-right-1.25 data-[side=left]:[clip-path:polygon(0_0,100%_0,100%_100%)]",
-                "data-[side=right]:-left-1.25 data-[side=right]:[clip-path:polygon(0_0,100%_100%,0_100%)]",
-                // Logical sides (assumes LTR)
-                "data-[side=inline-start]:-right-1.25 data-[side=inline-start]:[clip-path:polygon(0_0,100%_0,100%_100%)]",
-                "data-[side=inline-end]:-left-1.25 data-[side=inline-end]:[clip-path:polygon(0_0,100%_100%,0_100%)]",
-            )}
-        />
-    );
+    return <PopoverPrimitive.Arrow className={cn(popupArrowClassName, "bg-surface")} />;
 }
 
 /** Holds `Popover.Title` and `Popover.Description`. */

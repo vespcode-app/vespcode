@@ -30,17 +30,16 @@ use std::pin::Pin;
 use serde::Serialize;
 use tokio::io::{AsyncWrite, AsyncWriteExt};
 
-pub use outcode_proto::McpServer;
+use bridge::Bridge;
 pub use host::Host;
+pub use outcode_proto::McpServer;
+use protocol::serve;
 pub use tools::{Ctx, Tools};
 
 /// A key a tool's result may carry: an array of `{ data, mimeType }` (base64)
 /// pictures, sent to the agent as image content beside the rest of the
 /// result as text.
 pub const IMAGES_KEY: &str = "_images";
-
-use bridge::Bridge;
-use protocol::serve;
 
 /// The host's loopback port.
 pub const PORT_ENV: &str = "OUTCODE_MCP_PORT";

@@ -32,6 +32,8 @@ use tauri::webview::{NewWindowResponse, PageLoadEvent, WebviewBuilder};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State, Url, Webview, WebviewUrl};
 use tokio::sync::{oneshot, watch};
 
+use crate::err;
+
 pub use native::{Clip, SCREENSHOTS, Shot};
 
 const INJECT: &str = include_str!("browser/inject.js");
@@ -149,6 +151,10 @@ fn label(id: &str) -> String {
     format!("browser-{id}")
 }
 
+fn blank() -> Url {
+    Url::parse("about:blank").expect("a valid URL")
+}
+
 /// What a tab may load. Anything else (`mailto:`, an app's own scheme) is
 /// refused, as is Outcode's own page: there it would have Outcode's commands.
 fn allowed(url: &Url) -> bool {
@@ -174,7 +180,7 @@ fn is_local_host(host: &str) -> bool {
 pub fn parse_url(input: &str, search: bool) -> Result<Url, String> {
     let text = input.trim();
     if text.is_empty() {
-        return Ok(Url::parse("about:blank").unwrap());
+        return Ok(blank());
     }
     let refused = || format!("{text} isn't a web address Outcode's browser opens.");
     let lower = text.to_ascii_lowercase();
@@ -254,7 +260,7 @@ impl Browsers {
     /// gives it a panel tab. `by` is the chat whose agent asked, if one did.
     pub fn open(&self, app: &AppHandle, url: Option<Url>, by: Option<&str>) -> Result<TabInfo, String> {
         let window = app.get_window(MAIN).ok_or("Outcode's window is gone.")?;
-        let url = url.unwrap_or_else(|| Url::parse("about:blank").unwrap());
+        let url = url.unwrap_or_else(blank);
         let id = format!("b{}", NEXT_TAB.fetch_add(1, Ordering::Relaxed));
         // A blank tab has nothing to load, and reports no load finishing.
         let loading = url.as_str() != "about:blank";
@@ -453,7 +459,7 @@ impl Browsers {
             tab.info.url = url.to_string();
             tab.info.loading = true;
         });
-        webview.navigate(url).map_err(|e| e.to_string())
+        webview.navigate(url).map_err(err)
     }
 
     pub fn go(&self, id: &str, go: Go) -> Result<(), String> {
@@ -461,7 +467,7 @@ impl Browsers {
         match go {
             Go::Back => native::back(&webview),
             Go::Forward => native::forward(&webview),
-            Go::Reload => webview.reload().map_err(|e| e.to_string())?,
+            Go::Reload => webview.reload().map_err(err)?,
             Go::Stop => native::stop(&webview),
         }
         Ok(())
@@ -563,7 +569,7 @@ impl Browsers {
                     let _ = tx.send(out);
                 }
             })
-            .map_err(|e| e.to_string())?;
+            .map_err(err)?;
         let out = tokio::time::timeout(EVAL_WAIT, rx)
             .await
             .map_err(|_| "The page isn't responding.".to_owned())?
@@ -711,7 +717,7 @@ fn page_load(webview: &Webview, id: &str, event: PageLoadEvent, url: &Url) {
 }
 
 fn save(app: &AppHandle, name: &str, bytes: &[u8]) -> Result<Attachment, String> {
-    app.state::<Engine>().store().save_attachment(name, bytes).map_err(|e| e.to_string())
+    app.state::<Engine>().store().save_attachment(name, bytes).map_err(err)
 }
 
 // ── The page's commands ─────────────────────────────────────────────────
@@ -755,6 +761,7 @@ pub async fn browser_go(browsers: State<'_, Browsers>, id: String, go: Go) -> Re
 /// pixels, when that isn't the spot's own width (a fixed page size, scaled
 /// to fit).
 #[tauri::command]
+#[allow(clippy::too_many_arguments, reason = "the page names each argument")]
 pub async fn browser_place(
     app: AppHandle,
     browsers: State<'_, Browsers>,

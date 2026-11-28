@@ -2,7 +2,7 @@ import { useState, type KeyboardEvent, type MouseEvent } from "react";
 import type { Message } from "@/proto";
 import { cn } from "@/lib/cn";
 import type { MinimapItem } from "./minimapItems";
-import { promptText } from "./text";
+import { messageText } from "./text";
 
 /** A tick per prompt, this far apart while the rail fits. */
 const SPACING = 8;
@@ -29,7 +29,7 @@ function plain(markdown: string): string {
 }
 
 function promptPreview(message: Message): string {
-    const text = oneLine(promptText(message));
+    const text = oneLine(messageText(message));
     if (text) return text;
     const files = message.attachments?.map((a) => a.name) ?? [];
     return files.length ? files.join(", ") : "Prompt";
@@ -37,7 +37,7 @@ function promptPreview(message: Message): string {
 
 function replyPreview(message: Message | undefined): string {
     if (!message) return "";
-    return plain(message.parts.flatMap((p) => (p.kind === "text" ? [p.text] : [])).join("\n\n"));
+    return plain(messageText(message));
 }
 
 const topPercent = (index: number, count: number) => (count <= 1 ? 50 : (index / (count - 1)) * 100);

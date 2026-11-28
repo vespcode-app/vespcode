@@ -5,6 +5,7 @@ import { chats, useChatsStore } from "@/features/chats/store";
 import { useComposerStore } from "@/features/composer/store";
 import { git } from "@/features/git/store";
 import { settings } from "@/features/settings";
+import { errorMessage } from "@/lib/errors";
 import { toast } from "@/ui";
 import { newChatConfig } from "./config";
 import { foldEvent, stampEvent } from "./fold";
@@ -79,7 +80,7 @@ export function attach(chatId: string | null): Promise<void> {
 }
 
 const warn = (title: string) => (error: unknown) =>
-    toast.error({ title, description: error instanceof Error ? error.message : String(error) });
+    toast.error({ title, description: errorMessage(error) });
 
 /** Whether a new chat in `cwd` gets a worktree: picked, and `cwd` is a checkout with a commit. */
 function wantsWorktree(cwd: string) {
@@ -104,7 +105,7 @@ async function createChat(cwd: string, prompt: string, attachments: Attachment[]
         useComposerStore.getState().setNewChatBase(null);
         return chat;
     } catch (error) {
-        setups.failed(error instanceof Error ? error.message : String(error));
+        setups.failed(errorMessage(error));
         throw error;
     } finally {
         // The branch it took is in use now.

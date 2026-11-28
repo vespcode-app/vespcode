@@ -2,9 +2,9 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Virtualizer } from "@pierre/diffs/react";
 import { ClockCounterClockwiseIcon, GitCommitIcon, WarningIcon } from "@phosphor-icons/react";
 import { Centered, FileSection, LineCounts, Notice } from "@/features/changes/DiffFiles";
-import { parsePatch, useCollapsedFiles, type Changed } from "@/features/changes/patchFiles";
+import { lineTotals, parsePatch, useCollapsedFiles, type Changed } from "@/features/changes/patchFiles";
+import { closeTabOnShortcut } from "@/features/panel-tabs/keys";
 import { panelTabs } from "@/features/panel-tabs/store";
-import { isShortcutOf } from "@/keybindings";
 import { cn } from "@/lib/cn";
 import { errorMessage } from "@/lib/errors";
 import { agoLabel, useMinuteClock } from "@/lib/time";
@@ -98,11 +98,7 @@ export function CommitTab({ id, cwd, sha }: { id: string; cwd: string; sha: stri
         <div
             // Focusable, so the close-tab shortcut closes this tab, not the chat's.
             tabIndex={-1}
-            onKeyDown={(event) => {
-                if (!isShortcutOf(event.nativeEvent, "closeTab")) return;
-                event.preventDefault();
-                panelTabs.close(id);
-            }}
+            onKeyDown={(event) => closeTabOnShortcut(event, id)}
             className="flex min-h-0 flex-1 flex-col outline-none"
         >
             <Toolbar
@@ -130,8 +126,7 @@ function Toolbar({
     allCollapsed: boolean;
     onToggleAll: () => void;
 }) {
-    const additions = files.reduce((sum, f) => sum + f.additions, 0);
-    const deletions = files.reduce((sum, f) => sum + f.deletions, 0);
+    const { additions, deletions } = lineTotals(files);
 
     return (
         <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border pr-1.5 pl-3">

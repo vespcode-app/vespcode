@@ -1,18 +1,14 @@
 import { XIcon } from "@phosphor-icons/react";
 import { create } from "zustand";
-import type { ChatConfig, HarnessId, Model, UsageWindow } from "@/proto";
-import { antigravity } from "@/features/antigravity/store";
-import { claude } from "@/features/claude/store";
+import type { ChatConfig, Model, UsageWindow } from "@/proto";
 import { resetsIn, tightestWindow, TONE_TEXT, usageTone } from "@/features/claude/usage";
-import { codex } from "@/features/codex/store";
 import { harnessOf, resolveModel, useCatalog } from "@/features/models";
 import type { Provider } from "@/features/providers/makeProvider";
+import { PROVIDERS } from "@/features/providers/registry";
 import { settings } from "@/features/settings";
 import { cn } from "@/lib/cn";
 import { useMinuteClock } from "@/lib/time";
 import { IconButton, Ring } from "@/ui";
-
-const PROVIDERS: Record<HarnessId, Provider> = { claude, codex, antigravity };
 
 /** How much of a window is used before the composer says so. */
 const WARN_AT = 0.8;

@@ -1,10 +1,9 @@
 import { CaretRightIcon, TerminalWindowIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/cn";
 import { formatElapsed } from "@/lib/time";
-import { chats } from "@/features/chats/store";
+import { chats, useActiveChat } from "@/features/chats/store";
 import { HARNESS_LABELS, harnessOf, HarnessMark, useCatalog } from "@/features/models";
 import { ActiveHarnessMark } from "@/features/models/ActiveHarnessMark";
-import { useActiveChat } from "@/features/chats/store";
 import { CARD_DWELL } from "@/features/sidebar/ChatRow";
 import { Tooltip } from "@/ui";
 import {

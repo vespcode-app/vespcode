@@ -15,7 +15,7 @@ export const PANELS: readonly Panel[] = ["chats", "tabs", "files"];
 
 export type Side = "left" | "right";
 
-export const DEFAULT_LAYOUT: readonly LayoutColumn[] = DEFAULT_SETTINGS.appearance.layout;
+const DEFAULT_LAYOUT: readonly LayoutColumn[] = DEFAULT_SETTINGS.appearance.layout;
 
 export type Placement = {
     /** Every column, left to right. */
@@ -60,7 +60,7 @@ export function normalizeLayout(columns: readonly LayoutColumn[]): LayoutColumn[
 
 const isPanel = (column: LayoutColumn): column is Panel => column !== "dock" && column !== "main";
 
-export function placementOf(layout: readonly LayoutColumn[]): Placement {
+function placementOf(layout: readonly LayoutColumn[]): Placement {
     const columns = normalizeLayout(layout);
     const main = columns.indexOf("main");
     return {

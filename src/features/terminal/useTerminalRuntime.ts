@@ -1,10 +1,9 @@
 import { useEffect } from "react";
 import { usePanelTabsStore } from "@/features/panel-tabs/store";
 import { useSettingsStore } from "@/features/settings/store";
-import { findTheme, useThemesStore } from "@/features/theme/store";
 import { useShortcut } from "@/keybindings";
 import { openTerminal } from "./open";
-import { terminalOptions } from "./options";
+import { useTerminalOptions } from "./options";
 import { configureTerminals, disposeSession, sessionIds } from "./sessions";
 
 /**
@@ -13,19 +12,16 @@ import { configureTerminals, disposeSession, sessionIds } from "./sessions";
  * tab closes. Mount once, at the root.
  */
 export function useTerminalRuntime() {
-    const terminal = useSettingsStore((s) => s.settings.terminal);
-    const codeFont = useSettingsStore((s) => s.settings.appearance.codeFontFamily);
-    const themeName = useSettingsStore((s) => s.settings.appearance.theme);
-    const userThemes = useThemesStore((s) => s.user);
+    const options = useTerminalOptions();
+    const gpu = useSettingsStore((s) => s.settings.terminal.gpuAcceleration);
 
     useShortcut("newTerminal", () => {
         openTerminal();
     });
 
     useEffect(() => {
-        const theme = findTheme(themeName, userThemes);
-        configureTerminals(terminalOptions(terminal, codeFont, theme), terminal.gpuAcceleration);
-    }, [terminal, codeFont, themeName, userThemes]);
+        configureTerminals(options, gpu);
+    }, [options, gpu]);
 
     useEffect(
         () =>

@@ -10,7 +10,7 @@ import { SubagentStack } from "./Subagent";
 import { ToolGroup } from "./ToolGroup";
 import { toBlocks, type Block } from "./blocks";
 
-export function ErrorChip({ message }: { message: string }) {
+function ErrorChip({ message }: { message: string }) {
     return (
         <span className="inline-flex min-h-7 max-w-full items-center gap-1.5 self-start rounded-[9px] border border-danger/25 bg-danger/10 px-2.5 py-1 text-xs text-danger">
             <WarningCircleIcon className="size-3.5 shrink-0" weight="fill" />

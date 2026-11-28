@@ -32,7 +32,7 @@ function ControlButton({ label, className, ...props }: ComponentProps<"button"> 
 }
 
 /** Three 24px buttons, their gaps and padding: what a modal's drag strip leaves clear (mirrored in `ui/Modal`). */
-export const WINDOW_CONTROLS_WIDTH = 88;
+const WINDOW_CONTROLS_WIDTH = 88;
 
 /**
  * Minimise / maximise / close, drawn in HTML because the window is frameless.

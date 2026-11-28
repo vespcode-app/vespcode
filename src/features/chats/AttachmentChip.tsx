@@ -2,7 +2,7 @@ import { XIcon } from "@phosphor-icons/react";
 import type { Attachment } from "@/proto";
 import { cn } from "@/lib/cn";
 import { FileIcon, Tooltip } from "@/ui";
-import { formatBytes, useAttachmentUrl } from "./attachments";
+import { formatBytes, isImage, useAttachmentUrl } from "./attachments";
 
 /**
  * A file sent (or about to be sent) with a prompt: an image as a thumbnail,
@@ -21,7 +21,7 @@ export function AttachmentChip({
     className?: string;
 }) {
     const url = useAttachmentUrl(attachment);
-    const image = attachment.mimeType.startsWith("image/");
+    const image = isImage(attachment);
     return (
         <Tooltip>
             <Tooltip.Trigger

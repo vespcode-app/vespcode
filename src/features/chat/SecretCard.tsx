@@ -2,6 +2,7 @@ import { useState } from "react";
 import { EyeIcon, EyeSlashIcon } from "@phosphor-icons/react";
 import type { SecretRequest } from "@/proto";
 import { chatsApi } from "@/features/chats/api";
+import { errorMessage } from "@/lib/errors";
 import { Button, Input, toast } from "@/ui";
 import { cardClassName } from "./cards";
 
@@ -19,7 +20,7 @@ export function SecretCard({ request }: { request: SecretRequest }) {
         try {
             await chatsApi.answerSecret(request.id, secret);
         } catch (error) {
-            toast.error({ title: "Couldn't answer", description: error instanceof Error ? error.message : String(error) });
+            toast.error({ title: "Couldn't answer", description: errorMessage(error) });
             setBusy(false);
         }
     };

@@ -13,9 +13,9 @@ import {
     GlobeIcon,
     XIcon
 } from "@phosphor-icons/react";
-import { panelTabs } from "@/features/panel-tabs/store";
-import { isShortcutOf } from "@/keybindings";
+import { closeTabOnShortcut } from "@/features/panel-tabs/keys";
 import { usePanelShown } from "@/layout/store";
+import { copyText } from "@/lib/clipboard";
 import { cn } from "@/lib/cn";
 import { IconButton, iconButtonClassName, Menu, Tooltip } from "@/ui";
 import { attachScreenshot, navigate, pickElement } from "./actions";
@@ -73,11 +73,7 @@ export function BrowserView({ id }: { id: string }) {
             // Focusable, so the close-tab shortcut closes this tab, not the chat's.
             tabIndex={-1}
             data-browser-view={id}
-            onKeyDown={(event) => {
-                if (!isShortcutOf(event.nativeEvent, "closeTab")) return;
-                event.preventDefault();
-                panelTabs.close(id);
-            }}
+            onKeyDown={(event) => closeTabOnShortcut(event, id)}
             className="flex min-h-0 flex-1 flex-col outline-none"
         >
             {tab && <Toolbar tab={tab} />}
@@ -300,7 +296,7 @@ function MoreMenu({ tab }: { tab: BrowserTab }) {
                     <ArrowSquareOutIcon className="size-3.5 text-muted" />
                     Open in your browser
                 </Menu.Item>
-                <Menu.Item disabled={isBlank(tab.url)} onClick={() => void navigator.clipboard.writeText(tab.url)}>
+                <Menu.Item disabled={isBlank(tab.url)} onClick={() => void copyText(tab.url)}>
                     <CopyIcon className="size-3.5 text-muted" />
                     Copy address
                 </Menu.Item>

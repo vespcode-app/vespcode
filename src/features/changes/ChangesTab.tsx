@@ -2,12 +2,11 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Virtualizer } from "@pierre/diffs/react";
 import { ArrowClockwiseIcon, ArrowUUpLeftIcon, GitDiffIcon, WarningIcon } from "@phosphor-icons/react";
 import { useWorking } from "@/features/chats/store";
-import { panelTabs } from "@/features/panel-tabs/store";
-import { isShortcutOf } from "@/keybindings";
+import { closeTabOnShortcut } from "@/features/panel-tabs/keys";
 import { cn } from "@/lib/cn";
 import { CollapseAllIcon, DotMatrixSpinner, IconButton, Tooltip } from "@/ui";
 import { Centered, FileSection, LineCounts, Notice } from "./DiffFiles";
-import { parsePatch, useCollapsedFiles, type Changed } from "./patchFiles";
+import { lineTotals, parsePatch, useCollapsedFiles, type Changed } from "./patchFiles";
 import { RevertTurnDialog } from "./RevertTurnDialog";
 import { useTurnChanges, type RevertRequest } from "./turn";
 import { useChanges, type ChangesState } from "./useChanges";
@@ -109,11 +108,7 @@ function ChangesView({
         <div
             // Focusable, so the close-tab shortcut closes this tab, not the chat's.
             tabIndex={-1}
-            onKeyDown={(event) => {
-                if (!isShortcutOf(event.nativeEvent, "closeTab")) return;
-                event.preventDefault();
-                panelTabs.close(id);
-            }}
+            onKeyDown={(event) => closeTabOnShortcut(event, id)}
             className="flex min-h-0 flex-1 flex-col outline-none"
         >
             <Toolbar
@@ -152,8 +147,7 @@ function Toolbar({
     /** Undoes every file; a turn's tab without it has its undo off. */
     onRevert?: () => void;
 }) {
-    const additions = files.reduce((sum, f) => sum + f.additions, 0);
-    const deletions = files.reduce((sum, f) => sum + f.deletions, 0);
+    const { additions, deletions } = lineTotals(files);
     const count = `${files.length} ${files.length === 1 ? "file" : "files"} changed`;
 
     return (

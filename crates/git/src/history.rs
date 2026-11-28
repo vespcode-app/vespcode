@@ -13,7 +13,8 @@ use outcode_proto::{
 use tokio::io::AsyncReadExt as _;
 
 use super::{
-    EMPTY_TREE, GitError, PATCH_ARGS, command, current_branch, git, spawn_error, toplevel,
+    EMPTY_TREE, GitError, Output, command, current_branch, diff_args, git, killable, spawn_error,
+    toplevel,
 };
 
 pub const HISTORY_DEFAULT_LIMIT: usize = 100;
@@ -407,9 +408,7 @@ pub async fn commit_detail(cwd: &Path, sha: &str) -> Result<Option<GitCommitDeta
         .parent_shas
         .first()
         .map_or(EMPTY_TREE, String::as_str);
-    let mut args = vec!["-c", "core.quotePath=false", "diff"];
-    args.extend(PATCH_ARGS);
-    args.extend([against, commit.sha.as_str(), "--"]);
+    let args = diff_args(&[against, commit.sha.as_str(), "--"]);
     let (patch, truncated) = read_capped(root, &args).await?;
     Ok(Some(GitCommitDetail {
         root: root_text,
@@ -425,9 +424,7 @@ pub async fn commit_detail(cwd: &Path, sha: &str) -> Result<Option<GitCommitDeta
 /// Git's stdout up to `MAX_PATCH_BYTES`; past it, git is stopped and the
 /// patch cut back to the last whole file.
 async fn read_capped(root: &Path, args: &[&str]) -> Result<(String, bool), GitError> {
-    let mut cmd = tokio::process::Command::from(command(root, args));
-    cmd.kill_on_drop(true);
-    let mut child = cmd.spawn().map_err(spawn_error)?;
+    let mut child = killable(command(root, args)).spawn().map_err(spawn_error)?;
     let mut buf = Vec::new();
     if let Some(stdout) = child.stdout.take() {
         stdout
@@ -446,7 +443,7 @@ async fn read_capped(root: &Path, args: &[&str]) -> Result<(String, bool), GitEr
         buf.truncate(cut);
         return Ok((String::from_utf8_lossy(&buf).into_owned(), true));
     }
-    let out = super::Output::from(child.wait_with_output().await.map_err(spawn_error)?);
+    let out = Output::from(child.wait_with_output().await.map_err(spawn_error)?);
     if !out.ok() {
         return Err(out.error());
     }
@@ -455,11 +452,7 @@ async fn read_capped(root: &Path, args: &[&str]) -> Result<(String, bool), GitEr
 
 /// `(owner, repo)` of the GitHub repository `origin` points at, if it does.
 pub async fn github_remote(cwd: &Path) -> Option<(String, String)> {
-    let out = git(cwd, &["remote", "get-url", "origin"]).await.ok()?;
-    if !out.ok() {
-        return None;
-    }
-    parse_github_remote(out.stdout.trim())
+    parse_github_remote(&answer(cwd, &["remote", "get-url", "origin"]).await?)
 }
 
 /// `https://github.com/o/r(.git)`, `git@github.com:o/r(.git)`,

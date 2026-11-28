@@ -5,7 +5,7 @@
 
 use std::time::Duration;
 
-use crate::titles::collect_text;
+use crate::text_runs::about_request;
 use crate::{Engine, TextUse};
 
 /// The kinds a branch can be, as in Conventional Commits.
@@ -33,24 +33,9 @@ impl Engine {
     }
 
     async fn generate_branch(&self, prompt: &str) -> Option<(String, String)> {
-        let body = format!(
-            "{BRANCH_TASK}\n\nSession request (JSON string):\n{}",
-            serde_json::to_string(prompt).unwrap_or_default()
-        );
-        let run = match self.run_text(TextUse::Branch, body)? {
-            Ok(run) => run,
-            Err(error) => {
-                eprintln!("[engine] branch name run: {error}");
-                return None;
-            }
-        };
-        match collect_text(run, BRANCH_TIMEOUT).await {
-            Ok(text) => parse_branch(&text),
-            Err(error) => {
-                eprintln!("[engine] branch name: {error}");
-                None
-            }
-        }
+        let body = about_request(BRANCH_TASK, prompt);
+        let text = self.text(TextUse::Branch, body, BRANCH_TIMEOUT, "branch name").await?;
+        parse_branch(&text)
     }
 }
 

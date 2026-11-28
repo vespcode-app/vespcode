@@ -11,7 +11,7 @@
  * - `running`: a compaction that never ends (Stop ends it).
  * - `failed`: `/compact` fails.
  */
-export const DEV_COMPACT_STATES = ["stale", "soon", "auto", "full", "running", "failed"] as const;
+const DEV_COMPACT_STATES = ["stale", "soon", "auto", "full", "running", "failed"] as const;
 
 export type DevCompact = (typeof DEV_COMPACT_STATES)[number];
 

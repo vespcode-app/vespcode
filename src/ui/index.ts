@@ -1,6 +1,7 @@
 export * from "./Autocomplete";
 export * from "./Button";
 export * from "./Checkbox";
+export { iconButtonClassName } from "./classNames";
 export * from "./Collapsible";
 export * from "./ConfirmDialog";
 export * from "./ContextMenu";
@@ -22,6 +23,8 @@ export * from "./Portal";
 export * from "./Radio";
 export * from "./Ring";
 export * from "./RowMenu";
+export * from "./SearchField";
+export * from "./SearchToggles";
 export * from "./SegmentedControl";
 export * from "./Select";
 export * from "./Separator";

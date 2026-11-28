@@ -1,9 +1,8 @@
-import { chats, useChatsStore, useWorking } from "@/features/chats";
+import { chats, UNTITLED, useChatsStore, useWorking } from "@/features/chats";
 import { useGitRepo } from "@/features/git";
 import { useSettingsStore } from "@/features/settings";
 import type { Chat } from "@/proto";
 import { ConfirmDialog, useLastNonNull } from "@/ui";
-import { UNTITLED } from "./ChatRow";
 
 /**
  * Asks before deleting `chat`, since it can't be undone. Closed while null.

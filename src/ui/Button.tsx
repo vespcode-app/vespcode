@@ -1,5 +1,6 @@
 import { Button as ButtonPrimitive } from "@base-ui/react/button";
 import { cn } from "@/lib/cn";
+import { withBase } from "./classNames";
 import { Spinner } from "./Spinner";
 
 const variants = {
@@ -70,7 +71,7 @@ export function Button({
             disabled={disabled || loading}
             focusableWhenDisabled={focusableWhenDisabled ?? loading}
             aria-busy={loading || undefined}
-            className={(state) =>
+            className={withBase(
                 cn(
                     "inline-flex shrink-0 cursor-pointer select-none items-center justify-center whitespace-nowrap rounded-md font-medium transition-[color,background-color,border-color,scale] duration-150 ease-out",
                     variant !== "link" && "motion-safe:active:scale-97",
@@ -79,9 +80,9 @@ export function Button({
                     "[&_svg]:pointer-events-none [&_svg]:shrink-0",
                     variants[variant],
                     sizes[size],
-                    typeof className === "function" ? className(state) : className,
-                )
-            }
+                ),
+                className,
+            )}
             {...props}
         >
             {loading && isIcon ? spinner : (

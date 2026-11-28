@@ -1,5 +1,5 @@
 import { ContextMenu as ContextMenuPrimitive } from "@base-ui/react/context-menu";
-import { cn } from "@/lib/cn";
+import { withBase } from "./classNames";
 import { Menu } from "./Menu";
 import { MenuKindContext } from "./menu-kind";
 
@@ -19,9 +19,7 @@ export function ContextMenu(props: ContextMenuPrimitive.Root.Props) {
 function ContextMenuTrigger({ className, ...props }: ContextMenuPrimitive.Trigger.Props) {
     return (
         <ContextMenuPrimitive.Trigger
-            className={(state) =>
-                cn("select-none", typeof className === "function" ? className(state) : className)
-            }
+            className={withBase("select-none", className)}
             {...props}
         />
     );

@@ -19,6 +19,32 @@ pub enum ReasoningLevel {
     Max,
 }
 
+impl ReasoningLevel {
+    /// Its name, as the CLIs (and the wire) spell it: `low` … `max`.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ReasoningLevel::Low => "low",
+            ReasoningLevel::Medium => "medium",
+            ReasoningLevel::High => "high",
+            ReasoningLevel::XHigh => "xhigh",
+            ReasoningLevel::Max => "max",
+        }
+    }
+
+    /// The level [`ReasoningLevel::as_str`] names; `None` for anything else
+    /// (`none`, `minimal`, …).
+    pub fn parse(name: &str) -> Option<Self> {
+        Some(match name {
+            "low" => ReasoningLevel::Low,
+            "medium" => ReasoningLevel::Medium,
+            "high" => ReasoningLevel::High,
+            "xhigh" => ReasoningLevel::XHigh,
+            "max" => ReasoningLevel::Max,
+            _ => return None,
+        })
+    }
+}
+
 /// A model a harness can run.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -117,6 +143,9 @@ pub struct ChatConfig {
 }
 
 impl ChatConfig {
+    /// The option for fast mode, on models that offer it.
+    pub const FAST_MODE: &str = "fastMode";
+
     /// The same config but for access and plan mode, which a live run
     /// takes without restarting.
     pub fn same_launch(&self, other: &ChatConfig) -> bool {
@@ -125,14 +154,24 @@ impl ChatConfig {
             && self.reasoning == other.reasoning
             && self.model_options == other.model_options
     }
-}
-
-impl ChatConfig {
-    /// The option for Claude's fast mode, on models that offer it.
-    pub const FAST_MODE: &str = "fastMode";
 
     /// Whether fast mode is picked.
     pub fn fast_mode(&self) -> bool {
         self.model_options.get(Self::FAST_MODE).map(String::as_str) == Some("on")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reasoning_levels_are_named_as_on_the_wire() {
+        use ReasoningLevel::*;
+        for level in [Low, Medium, High, XHigh, Max] {
+            assert_eq!(serde_json::to_value(level).unwrap(), level.as_str());
+            assert_eq!(ReasoningLevel::parse(level.as_str()), Some(level));
+        }
+        assert_eq!(ReasoningLevel::parse("minimal"), None);
     }
 }

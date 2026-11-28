@@ -2,13 +2,8 @@ import { useContext, type ComponentProps, type ReactNode } from "react";
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { CaretRightIcon, CheckIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/cn";
+import { withBase } from "./classNames";
 import { MenuKindContext } from "./menu-kind";
-
-type ClassName<State> = string | ((state: State) => string | undefined) | undefined;
-
-function withBase<State>(base: string, className: ClassName<State>) {
-    return (state: State) => cn(base, typeof className === "function" ? className(state) : className);
-}
 
 const itemBase = cn(
     "relative flex cursor-pointer items-center gap-2 rounded-sm px-2.5 py-1.5 text-xs text-text outline-none select-none",

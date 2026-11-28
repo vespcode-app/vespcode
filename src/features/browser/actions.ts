@@ -1,11 +1,10 @@
 import { useChatsStore } from "@/features/chats";
 import { addDraftAttachments, composer } from "@/features/composer/store";
 import { elementMention } from "@/features/composer/tags";
+import { errorMessage } from "@/lib/errors";
 import { toast } from "@/ui";
 import { browserApi } from "./api";
 import { useBrowserStore } from "./store";
-
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** The chat whose prompt takes what's sent from a tab: the open one, or the new-chat view (null). */
 const targetChat = () => useChatsStore.getState().activeChatId;
@@ -17,7 +16,7 @@ export async function attachScreenshot(id: string) {
         addDraftAttachments(targetChat(), [attachment]);
         composer.focus();
     } catch (error) {
-        toast.error({ title: "Couldn't take a screenshot", description: message(error) });
+        toast.error({ title: "Couldn't take a screenshot", description: errorMessage(error) });
     }
 }
 
@@ -48,7 +47,7 @@ export async function pickElement(id: string) {
         composer.setDraft(chatId, `${draft}${gap}${mention} `);
         composer.focus();
     } catch (error) {
-        toast.error({ title: "Couldn't pick an element", description: message(error) });
+        toast.error({ title: "Couldn't pick an element", description: errorMessage(error) });
     } finally {
         if (useBrowserStore.getState().picking === id) useBrowserStore.setState({ picking: null });
     }
@@ -57,6 +56,6 @@ export async function pickElement(id: string) {
 /** Loads what was typed in tab `id`: a URL, a host, or a search. */
 export function navigate(id: string, text: string) {
     browserApi.navigate(id, text).catch((error) => {
-        toast.error({ title: "Couldn't open that", description: message(error) });
+        toast.error({ title: "Couldn't open that", description: errorMessage(error) });
     });
 }

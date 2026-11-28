@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { chatsApi, type Unwatch } from "@/features/chats/api";
+import { chatsApi, startWatch } from "@/features/chats/api";
 import { useChatsStore } from "@/features/chats/store";
 import { useSettingsStore } from "@/features/settings/store";
 import type { ChatsUpdate, Session } from "@/proto";
@@ -52,15 +52,7 @@ export function useNotificationsRuntime() {
             }
         };
 
-        let cancelled = false;
-        let unwatch: Unwatch | undefined;
-        void chatsApi
-            .watchChats(onUpdate)
-            .then((stop) => {
-                if (cancelled) stop();
-                else unwatch = stop;
-            })
-            .catch((error: unknown) => console.warn("[notifications]", error));
+        const unwatch = startWatch(chatsApi.watchChats(onUpdate), "[notifications]");
 
         const offFocus = onWindowFocus(clearBadge);
         const offSettings = useSettingsStore.subscribe((s, before) => {
@@ -75,8 +67,7 @@ export function useNotificationsRuntime() {
         window.addEventListener("keydown", prime, true);
 
         return () => {
-            cancelled = true;
-            unwatch?.();
+            unwatch();
             offFocus();
             offSettings();
             window.removeEventListener("pointerdown", prime, true);

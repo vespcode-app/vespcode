@@ -689,7 +689,6 @@
     const status = () => ({
         url: location.href,
         title: document.title,
-        readyState: document.readyState,
         favicon: favicon(),
         viewport: { width: window.innerWidth, height: window.innerHeight },
         page: { width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight },
@@ -827,7 +826,7 @@
     };
 
     Object.defineProperty(window, "__outcode", {
-        value: Object.freeze({ start, poll, find, snapshot, click, hover, type, press, upload, waitFor, status, favicon, logs: readLogs, pick, cancelPick }),
+        value: Object.freeze({ start, poll, snapshot, click, hover, type, press, upload, waitFor, status, logs: readLogs, pick, cancelPick }),
         enumerable: false
     });
 })();

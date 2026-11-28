@@ -2,6 +2,7 @@ import { Checkbox as CheckboxPrimitive } from "@base-ui/react/checkbox";
 import { CheckboxGroup as CheckboxGroupPrimitive } from "@base-ui/react/checkbox-group";
 import { CheckIcon, MinusIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/cn";
+import { withBase } from "./classNames";
 
 const sizes = {
     xs: { root: "size-3 rounded-[3px]", icon: "size-2.5" },
@@ -26,7 +27,7 @@ export function Checkbox({ size = "md", className, ...props }: CheckboxProps) {
     return (
         <CheckboxPrimitive.Root
             data-slot="checkbox"
-            className={(state) =>
+            className={withBase(
                 cn(
                     "inline-flex shrink-0 cursor-pointer items-center justify-center border border-border bg-transparent text-accent-fg",
                     "transition-[background-color,border-color] duration-150 ease-out",
@@ -37,9 +38,9 @@ export function Checkbox({ size = "md", className, ...props }: CheckboxProps) {
                     "data-readonly:cursor-default data-readonly:hover:border-border data-readonly:data-checked:hover:border-accent",
                     "data-disabled:cursor-not-allowed data-disabled:opacity-50 data-disabled:hover:border-border data-disabled:data-checked:hover:border-accent",
                     sizes[size].root,
-                    typeof className === "function" ? className(state) : className,
-                )
-            }
+                ),
+                className,
+            )}
             {...props}
         >
             <CheckboxPrimitive.Indicator
@@ -61,9 +62,7 @@ function CheckboxGroup({ className, ...props }: CheckboxGroupPrimitive.Props) {
     return (
         <CheckboxGroupPrimitive
             data-slot="checkbox-group"
-            className={(state) =>
-                cn("flex flex-col gap-2", typeof className === "function" ? className(state) : className)
-            }
+            className={withBase("flex flex-col gap-2", className)}
             {...props}
         />
     );

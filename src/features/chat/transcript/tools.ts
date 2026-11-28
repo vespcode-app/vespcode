@@ -24,7 +24,7 @@ import { OutcodeIcon } from "./OutcodeIcon";
 export type { ToolPart };
 
 /** Outcode's own MCP server (`McpServer::OUTCODE`): its tools get the app's mark. */
-const OUTCODE_SERVER = "outcode";
+export const OUTCODE_SERVER = "outcode";
 type ReasoningPart = Extract<MessagePart, { kind: "reasoning" }>;
 
 /**

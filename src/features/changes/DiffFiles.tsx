@@ -6,6 +6,7 @@ import { useDiffOptions } from "@/features/chat/transcript/useDiffOptions";
 import { openFileTab } from "@/features/editor/open";
 import { useSettingsStore } from "@/features/settings/store";
 import { cn } from "@/lib/cn";
+import { splitPath } from "@/lib/paths";
 import { FileIcon, IconButton, Tooltip } from "@/ui";
 import type { Changed } from "./patchFiles";
 
@@ -47,9 +48,7 @@ export function FileSection({
     const style = useSettingsStore((s) => s.settings.diffs.style);
     const options = useDiffOptions(true, { style, background: "bg" });
     const { diff } = file;
-    const slash = diff.name.lastIndexOf("/");
-    const folder = slash < 0 ? "" : diff.name.slice(0, slash + 1);
-    const name = diff.name.slice(slash + 1);
+    const { folder, name } = splitPath(diff.name);
     const status = STATUS[diff.type];
     const empty = diff.hunks.length === 0;
 

@@ -1,5 +1,5 @@
 import { panelTabs, usePanelTabsStore } from "@/features/panel-tabs/store";
-import { getPanelLayout, useLayoutStore } from "@/layout/store";
+import { showPanel } from "@/layout/store";
 import { baseName } from "@/lib/paths";
 import { focusWhenShown, openDoc, revealLine, type LinePosition } from "./documents";
 
@@ -20,7 +20,7 @@ export function openFileTab(cwd: string, path: string, at?: LinePosition): strin
         id = panelTabs.open({ kind: "file", title: baseName(path), detail: path, file: { cwd, path } });
         void openDoc(id, cwd, path);
     }
-    if (!getPanelLayout().visible.tabs) useLayoutStore.getState().toggle("tabs");
+    showPanel("tabs");
     if (at) revealLine(id, at);
     focusWhenShown(id);
     return id;

@@ -29,9 +29,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use outcode_proto::GitChanges;
 use tokio::io::AsyncWriteExt as _;
-use tokio::process::Command;
 
-use super::{GitError, Output, PATCH_ARGS, command, git, spawn_error, toplevel};
+use super::{GitError, Output, command, diff_args, git, killable, spawn_error, toplevel};
 
 /// Largest untracked file a snapshot carries; leaves room for ordinary
 /// binary assets (screenshots, fonts).
@@ -229,10 +228,7 @@ pub async fn snapshot_tree(cwd: &Path, dir: &Path) -> Result<Option<TreeSnapshot
 pub async fn turn_changes(turn: &TreeSnapshot) -> Result<GitChanges, GitError> {
     let root = Path::new(&turn.root);
     let current = turn.now().await?;
-    let mut args = vec!["-c", "core.quotePath=false", "diff"];
-    args.extend(PATCH_ARGS);
-    args.extend([turn.tree.as_str(), current.tree.as_str(), "--"]);
-    let mut cmd = command(root, &args);
+    let mut cmd = command(root, &diff_args(&[&turn.tree, &current.tree, "--"]));
     current.store.apply_to(&mut cmd);
     let patch = String::from_utf8_lossy(&stdout_of(cmd).await?).into_owned();
     Ok(GitChanges {
@@ -434,9 +430,7 @@ async fn snapshot_git(
     if stdin.is_some() {
         std_cmd.stdin(Stdio::piped());
     }
-    let mut cmd = Command::from(std_cmd);
-    cmd.kill_on_drop(true);
-    let mut child = cmd.spawn().map_err(spawn_error)?;
+    let mut child = killable(std_cmd).spawn().map_err(spawn_error)?;
     if let (Some(input), Some(mut pipe)) = (stdin, child.stdin.take()) {
         // A short pathspec list would drop exclusions: a failed write fails.
         pipe.write_all(&input).await.map_err(io_error)?;
@@ -448,9 +442,7 @@ async fn snapshot_git(
 
 /// Runs `cmd` for its raw stdout (paths may not be UTF-8), or the error git printed.
 async fn stdout_of(cmd: std::process::Command) -> Result<Vec<u8>, GitError> {
-    let mut cmd = Command::from(cmd);
-    cmd.kill_on_drop(true);
-    let out = cmd.output().await.map_err(spawn_error)?;
+    let out = killable(cmd).output().await.map_err(spawn_error)?;
     if out.status.success() {
         Ok(out.stdout)
     } else {

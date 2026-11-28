@@ -191,11 +191,7 @@ fn search(root: &Path, query: &TextQuery, stale: impl Fn() -> bool + Sync) -> Re
 #[tauri::command]
 pub async fn search_text(cwd: String, query: TextQuery, id: u64) -> Result<TextSearch, String> {
     LATEST.store(id, Ordering::Relaxed);
-    tauri::async_runtime::spawn_blocking(move || {
-        search(Path::new(&cwd), &query, || LATEST.load(Ordering::Relaxed) != id)
-    })
-    .await
-    .map_err(|e| e.to_string())?
+    crate::blocking(move || search(Path::new(&cwd), &query, || LATEST.load(Ordering::Relaxed) != id)).await
 }
 
 #[cfg(test)]

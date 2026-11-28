@@ -1,20 +1,27 @@
 import { open } from "@tauri-apps/plugin-dialog";
 import { isMac, isTauri, platform } from "@/lib/platform";
-import { NumberField, SegmentedControl, Select } from "@/ui";
+import { NumberField } from "@/ui";
 import { CommitInput, CommitTextarea } from "../CommitFields";
+import { OptionSegments, OptionSelect, type Option } from "../OptionControls";
 import { SettingRow, SettingsSection, SwitchRow } from "../SettingsSection";
 import { useSetting } from "../store";
 import type { TerminalCloseOnExit, TerminalCursor, TerminalStartIn } from "../types";
 
-const START_IN: { value: TerminalStartIn; label: string }[] = [
+const START_IN: Option<TerminalStartIn>[] = [
     { value: "workspace", label: "Chat folder" },
     { value: "home", label: "Home folder" }
 ];
 
-const CLOSE_ON_EXIT: { value: TerminalCloseOnExit; label: string }[] = [
+const CLOSE_ON_EXIT: Option<TerminalCloseOnExit>[] = [
     { value: "clean", label: "After a clean exit" },
     { value: "always", label: "Always" },
     { value: "never", label: "Never" }
+];
+
+const CURSORS: Option<TerminalCursor>[] = [
+    { value: "bar", label: "Bar" },
+    { value: "block", label: "Block" },
+    { value: "underline", label: "Underline" }
 ];
 
 /** What an empty shell setting runs, as the placeholder says it. */
@@ -99,24 +106,7 @@ function ShellSection() {
                 description="The open chat's folder (its worktree, if any) or your home folder"
                 keywords="terminal start directory folder cwd working home workspace worktree"
                 setting={startIn}
-                control={
-                    <Select
-                        items={START_IN}
-                        value={startIn.value}
-                        onValueChange={(next: TerminalStartIn | null) => next && startIn.set(next)}
-                    >
-                        <Select.Trigger aria-label="Start in">
-                            <Select.Value />
-                        </Select.Trigger>
-                        <Select.Content>
-                            {START_IN.map((option) => (
-                                <Select.Item key={option.value} value={option.value}>
-                                    {option.label}
-                                </Select.Item>
-                            ))}
-                        </Select.Content>
-                    </Select>
-                }
+                control={<OptionSelect options={START_IN} value={startIn.value} onChange={startIn.set} label="Start in" />}
             />
             <SettingRow
                 label="Close the tab"
@@ -124,22 +114,12 @@ function ShellSection() {
                 keywords="terminal close exit tab quit shell ended code"
                 setting={closeOnExit}
                 control={
-                    <Select
-                        items={CLOSE_ON_EXIT}
+                    <OptionSelect
+                        options={CLOSE_ON_EXIT}
                         value={closeOnExit.value}
-                        onValueChange={(next: TerminalCloseOnExit | null) => next && closeOnExit.set(next)}
-                    >
-                        <Select.Trigger aria-label="Close the tab">
-                            <Select.Value />
-                        </Select.Trigger>
-                        <Select.Content>
-                            {CLOSE_ON_EXIT.map((option) => (
-                                <Select.Item key={option.value} value={option.value}>
-                                    {option.label}
-                                </Select.Item>
-                            ))}
-                        </Select.Content>
-                    </Select>
+                        onChange={closeOnExit.set}
+                        label="Close the tab"
+                    />
                 }
             />
         </SettingsSection>
@@ -204,16 +184,7 @@ function CursorSection() {
                 setting={style}
                 controlClassName="w-auto"
                 control={
-                    <SegmentedControl
-                        size="xs"
-                        value={style.value}
-                        onValueChange={(value) => style.set(value as TerminalCursor)}
-                        aria-label="Cursor style"
-                    >
-                        <SegmentedControl.Item value="bar">Bar</SegmentedControl.Item>
-                        <SegmentedControl.Item value="block">Block</SegmentedControl.Item>
-                        <SegmentedControl.Item value="underline">Underline</SegmentedControl.Item>
-                    </SegmentedControl>
+                    <OptionSegments options={CURSORS} value={style.value} onChange={style.set} label="Cursor style" />
                 }
             />
             <SwitchRow

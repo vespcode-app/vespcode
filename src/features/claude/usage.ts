@@ -1,12 +1,6 @@
 import type { UsageWindow } from "@/proto";
-import { claude } from "./store";
 
 export { USAGE_FRESH_MS } from "@/features/providers/makeProvider";
-
-/** Claude's plan usage, shared by Settings › Providers and the dock. */
-export const useClaudeUsage = claude.useUsage;
-export const refreshUsage = claude.refreshUsage;
-export const useUsagePolling = claude.useUsagePolling;
 
 /** The most-used window, which is the one closest to blocking. */
 export function tightestWindow(windows: UsageWindow[] | null | undefined): UsageWindow | undefined {

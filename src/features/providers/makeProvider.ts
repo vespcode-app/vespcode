@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { create } from "zustand";
 import type { ProviderStatus, SignInStarted, UsageWindow } from "@/proto";
+import { errorMessage } from "@/lib/errors";
 import { onWindowFocus } from "@/lib/windowFocus";
 import { toast } from "@/ui";
 
@@ -53,8 +54,6 @@ const POLL_MS = 5 * 60_000;
 /** How old a usage read may be before a glance (focus, hover) reads it again. */
 export const USAGE_FRESH_MS = 60_000;
 
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
-
 /** Whether version `a` is older than `b` (`2.1.9` < `2.1.10`). */
 function older(a: string, b: string): boolean {
     const parts = (v: string) => v.split(/[.-]/).map((p) => Number.parseInt(p, 10) || 0);
@@ -106,7 +105,7 @@ export function makeProvider(name: string, api: ProviderApi) {
             await run();
             toast.success({ title: done });
         } catch (error) {
-            const text = message(error);
+            const text = errorMessage(error);
             if (!/cancel/i.test(text)) toast.error({ title: name, description: text });
         } finally {
             useProvider.setState({ action: undefined, signIn: undefined });
@@ -134,7 +133,7 @@ export function makeProvider(name: string, api: ProviderApi) {
                   try {
                       await api.submitCode?.(code);
                   } catch (error) {
-                      toast.error({ title: "Couldn't use that code", description: message(error) });
+                      toast.error({ title: "Couldn't use that code", description: errorMessage(error) });
                   }
               }
             : undefined,
@@ -154,7 +153,7 @@ export function makeProvider(name: string, api: ProviderApi) {
             .usage()
             .then(
                 (windows) => useUsage.setState({ windows, error: undefined }),
-                (error: unknown) => useUsage.setState({ error: message(error) })
+                (error: unknown) => useUsage.setState({ error: errorMessage(error) })
             )
             .finally(() => {
                 useUsage.setState({ loading: false, checkedAt: Date.now() });
@@ -178,7 +177,7 @@ export function makeProvider(name: string, api: ProviderApi) {
         }, [enabled]);
     }
 
-    return { name, useProvider, refresh, refreshIfStale, actions,useUsage, refreshUsage, useUsagePolling };
+    return { name, useProvider, refresh, refreshIfStale, actions, useUsage, refreshUsage, useUsagePolling };
 }
 
 export type Provider = ReturnType<typeof makeProvider>;

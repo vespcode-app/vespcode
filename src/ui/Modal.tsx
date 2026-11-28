@@ -2,17 +2,12 @@ import type { ComponentProps } from "react";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { XIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/cn";
+import { withBase } from "./classNames";
 import { isMac } from "@/lib/platform";
 import { Button } from "./Button";
 
 /** Width of the top bar's window controls (`layout/WindowControls`), left clear of a modal's drag strip. */
 const WINDOW_CONTROLS_WIDTH = isMac ? 0 : 88;
-
-type ClassName<State> = string | ((state: State) => string | undefined) | undefined;
-
-function withBase<State>(base: string, className: ClassName<State>) {
-    return (state: State) => cn(base, typeof className === "function" ? className(state) : className);
-}
 
 const sizes = {
     sm: "max-w-sm",

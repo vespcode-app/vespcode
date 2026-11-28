@@ -1,4 +1,4 @@
-import { useEffect, useImperativeHandle, useRef, type Ref } from "react";
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type Ref } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
     Annotation,
@@ -168,7 +168,6 @@ function tagsOf(state: EditorState): FoundTag[] {
 export type PromptFieldHandle = {
     /** The element the field is laid out in. */
     dom: HTMLDivElement | null;
-    view: EditorView | null;
     /** Takes focus; `"end"` puts the caret after the text. */
     focus: (at?: "end") => void;
     /**
@@ -186,7 +185,6 @@ type PromptFieldProps = {
     resetKey: string;
     placeholder?: string;
     onChange: (text: string) => void;
-    onFocusChange?: (focused: boolean) => void;
     /** The caret moved (typing, clicks, arrows, `setText`). */
     onCaretChange?: (caret: number) => void;
     /** The tags as they now are. */
@@ -208,8 +206,11 @@ type PromptFieldProps = {
 export function PromptField(props: PromptFieldProps) {
     const hostRef = useRef<HTMLDivElement>(null);
     const viewRef = useRef<EditorView | null>(null);
+    // The editor's handlers read the latest props: they're bound once, at mount.
     const propsRef = useRef(props);
-    propsRef.current = props;
+    useLayoutEffect(() => {
+        propsRef.current = props;
+    });
     const placeholderRef = useRef(new Compartment());
 
     const createState = (text: string) =>
@@ -247,7 +248,6 @@ export function PromptField(props: PromptFieldProps) {
                     const outside = update.transactions.some((tr) => tr.annotation(external));
                     if (update.docChanged && !outside) p.onChange(update.state.doc.toString());
                     if (update.docChanged || update.selectionSet) p.onCaretChange?.(update.state.selection.main.head);
-                    if (update.focusChanged) p.onFocusChange?.(update.view.hasFocus);
                     if (update.startState.field(tagsField) !== update.state.field(tagsField)) {
                         p.onTags?.(tagsOf(update.state));
                     }
@@ -307,9 +307,6 @@ export function PromptField(props: PromptFieldProps) {
     useImperativeHandle(props.ref, () => ({
         get dom() {
             return hostRef.current;
-        },
-        get view() {
-            return viewRef.current;
         },
         focus: (at) => {
             const view = viewRef.current;

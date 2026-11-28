@@ -1,22 +1,8 @@
 import type { ComponentProps, ReactNode } from "react";
 import type { ShortcutRef } from "@/keybindings/runtime";
 import { cn } from "@/lib/cn";
+import { iconButtonClassName } from "./classNames";
 import { Tooltip, type TooltipContentProps } from "./Tooltip";
-
-/**
- * The square icon-only button the chrome is full of — the top bar's toggles,
- * window controls, panel and modal headers, row actions. One recipe, so a
- * button in one bar hovers, presses and dims exactly like its neighbour in the
- * next. The glyph is the caller's (`size-3.5`, or `size-4` in the top bar).
- */
-export const iconButtonClassName = cn(
-    "inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted outline-none",
-    "transition-colors duration-150",
-    "hover:bg-hover hover:text-text active:bg-hover",
-    "focus-visible:bg-hover focus-visible:text-text",
-    "data-[popup-open]:bg-hover data-[popup-open]:text-text",
-    "disabled:pointer-events-none disabled:opacity-50"
-);
 
 export type IconButtonProps = Omit<ComponentProps<"button">, "aria-label"> & {
     /** The button's accessible name, and its tooltip unless `tooltip` says otherwise. */

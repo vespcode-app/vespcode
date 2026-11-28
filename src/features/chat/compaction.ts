@@ -24,7 +24,7 @@ export function autoCompactAt(
 }
 
 /** Below this, an idle chat isn't worth compacting (Claude's own idle default). */
-export const IDLE_COMPACT_MIN_TOKENS = 200_000;
+const IDLE_COMPACT_MIN_TOKENS = 200_000;
 
 /**
  * How long Claude's prompt cache outlives a turn: an hour on a subscription

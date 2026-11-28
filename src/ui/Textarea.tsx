@@ -1,6 +1,7 @@
 import type { ComponentProps } from "react";
 import { Input as InputPrimitive } from "@base-ui/react/input";
 import { cn } from "@/lib/cn";
+import { withBase } from "./classNames";
 
 // Padding and text size follow the Input size scale.
 const sizes = {
@@ -30,7 +31,7 @@ export function Textarea({ size = "sm", autoResize = false, className, ...props 
         <InputPrimitive
             data-slot="textarea"
             render={<textarea />}
-            className={(state) =>
+            className={withBase(
                 cn(
                     "field-sizing-fixed min-h-16 w-full min-w-0 rounded-md border border-border bg-transparent text-text outline-none transition-[border-color] duration-150 ease-out",
                     "placeholder:text-muted selection:bg-accent selection:text-accent-fg",
@@ -40,9 +41,9 @@ export function Textarea({ size = "sm", autoResize = false, className, ...props 
                     "data-disabled:cursor-not-allowed data-disabled:opacity-50",
                     autoResize ? "field-sizing-content resize-none" : "resize-y",
                     sizes[size],
-                    typeof className === "function" ? className(state) : className,
-                )
-            }
+                ),
+                className,
+            )}
             // Base UI types its control as an <input>; at runtime the props land on the <textarea>.
             {...(props as unknown as Omit<InputPrimitive.Props, "className">)}
         />

@@ -20,6 +20,7 @@ use outcode_store::Store;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State, Webview};
 
+use crate::err;
 use crate::settings::{BranchNaming, BusySend, SettingsFile};
 
 /// Opens the store under `data_dir`, closes turns a crash left open, and
@@ -136,10 +137,6 @@ impl Watches {
             engine.unwatch(id);
         }
     }
-}
-
-fn err(error: impl std::fmt::Display) -> String {
-    error.to_string()
 }
 
 /// With `worktree`, the chat works in a worktree of its own (`worktrees.*`

@@ -1,17 +1,14 @@
 //! Antigravity as a provider (Settings › Providers): its status, signing in
 //! and out, updating it, the newest release, and the plan's quota.
 
-use std::sync::Mutex;
-
 use outcode_harness::antigravity::provider::{self, SignInControl};
 use outcode_proto::{ProviderStatus, SignInStarted, UsageWindow};
 use serde_json::Value;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, State};
 use tauri_plugin_opener::OpenerExt;
 
-fn err(error: impl std::fmt::Display) -> String {
-    error.to_string()
-}
+use crate::err;
+use crate::sign_in::NONE_IN_PROGRESS;
 
 /// Whether `agy` is installed, its version, and whether it's signed in.
 #[tauri::command]
@@ -19,13 +16,7 @@ pub async fn antigravity_status() -> ProviderStatus {
     provider::status(None).await
 }
 
-/// The sign-in in progress, if any.
-#[derive(Default)]
-pub struct SignIns(Mutex<Option<SignInControl>>);
-
-/// How the sign-in in progress ends.
-#[derive(Default)]
-pub struct SignInResult(Mutex<Option<tokio::sync::oneshot::Receiver<Result<(), String>>>>);
+pub type SignIns = crate::sign_in::SignIns<SignInControl>;
 
 /// Starts Google's sign-in and opens its page in the browser; the URL is
 /// the fallback, for when that didn't work. The page ends on a code to paste
@@ -33,7 +24,7 @@ pub struct SignInResult(Mutex<Option<tokio::sync::oneshot::Receiver<Result<(), S
 /// the end.
 #[tauri::command]
 pub async fn antigravity_sign_in_start(app: AppHandle, sign_ins: State<'_, SignIns>) -> Result<SignInStarted, String> {
-    if let Some(old) = sign_ins.0.lock().unwrap().take() {
+    if let Some(old) = sign_ins.take() {
         old.cancel();
     }
     let sign_in = provider::start_sign_in(None).await.map_err(err)?;
@@ -41,42 +32,26 @@ pub async fn antigravity_sign_in_start(app: AppHandle, sign_ins: State<'_, SignI
     if let Err(error) = app.opener().open_url(&url, None::<&str>) {
         log::warn!("opening the Antigravity sign-in page: {error}");
     }
-    *sign_ins.0.lock().unwrap() = Some(sign_in.control());
-    let (tx, rx) = tokio::sync::oneshot::channel();
-    tauri::async_runtime::spawn(async move {
-        let _ = tx.send(sign_in.finish().await.map_err(err));
-    });
-    *app.state::<SignInResult>().0.lock().unwrap() = Some(rx);
+    sign_ins.begin(sign_in.control(), sign_in.finish());
     Ok(SignInStarted { url })
 }
 
 /// Waits for the sign-in in progress to finish.
 #[tauri::command]
-pub async fn antigravity_sign_in_wait(
-    result: State<'_, SignInResult>,
-    sign_ins: State<'_, SignIns>,
-) -> Result<(), String> {
-    let Some(rx) = result.0.lock().unwrap().take() else {
-        return Err("No sign-in is in progress.".into());
-    };
-    let outcome = rx.await.unwrap_or_else(|_| Err("Sign-in ended.".into()));
-    sign_ins.0.lock().unwrap().take();
-    outcome
+pub async fn antigravity_sign_in_wait(sign_ins: State<'_, SignIns>) -> Result<(), String> {
+    sign_ins.wait().await
 }
 
 /// Hands the sign-in in progress the code from the Antigravity page.
 #[tauri::command]
 pub async fn antigravity_sign_in_code(sign_ins: State<'_, SignIns>, code: String) -> Result<(), String> {
-    let control = sign_ins.0.lock().unwrap().clone();
-    let Some(control) = control else {
-        return Err("No sign-in is in progress.".into());
-    };
+    let control = sign_ins.current().ok_or(NONE_IN_PROGRESS)?;
     control.submit(&code).await.map_err(err)
 }
 
 #[tauri::command]
 pub fn antigravity_sign_in_cancel(sign_ins: State<'_, SignIns>) {
-    if let Some(control) = sign_ins.0.lock().unwrap().take() {
+    if let Some(control) = sign_ins.take() {
         control.cancel();
     }
 }

@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use outcode_proto::{
     AccessMode, AgentEvent, ApprovalDecision, DoneStatus, InputRequest, InputResponse, McpServer, RunRequest,
-    SlashCommand, UserInputOption, UserInputQuestion,
+    ReasoningLevel, SlashCommand, UserInputOption, UserInputQuestion,
 };
 use serde_json::{Value, json};
 use tokio::process::Child;
@@ -15,9 +15,10 @@ use tokio::sync::mpsc;
 use tokio::time::Instant;
 
 use super::acp::{self, Client, Incoming, Server};
-use super::models::{closest_level, level, level_id};
 use super::normalize::Normalizer;
 use crate::cli::{StderrTail, sleep_until};
+use crate::jsonrpc::request_key;
+use crate::models::closest_level;
 use crate::{Gone, Run, RunCommand, RunHandle, attachments, cli};
 
 /// How long an interrupted turn may take to report its end before the run
@@ -42,9 +43,9 @@ pub(super) fn start(launch: Launch) -> Run {
     let (events_tx, events) = mpsc::channel(256);
     let (handle, commands) = RunHandle::new();
     tokio::spawn(async move {
-        let cwd = working_dir(&launch.request.cwd);
-        let opened = match Server::start(&launch.exe, cwd.as_deref()).await {
-            Ok(server) => Session::open(server, &launch, cwd, events_tx.clone()).await,
+        let cwd = cli::working_dir(&launch.request.cwd);
+        let opened = match acp::start(&launch.exe, cwd.as_deref()).await {
+            Ok((server, info)) => Session::open(server, &info, &launch, cwd, events_tx.clone()).await,
             Err(e) => Err(e.to_string()),
         };
         match opened {
@@ -59,14 +60,6 @@ pub(super) fn start(launch: Launch) -> Run {
         }
     });
     Run { events, handle }
-}
-
-/// Where a run works: `cwd`, else the home folder.
-fn working_dir(cwd: &str) -> Option<PathBuf> {
-    match cwd.trim() {
-        "" => cli::home_dir(),
-        cwd => Some(PathBuf::from(cwd)),
-    }
 }
 
 struct Prompt {
@@ -186,8 +179,10 @@ struct Session {
 }
 
 impl Session {
+    /// `info` is `initialize`'s answer.
     async fn open(
         server: Server,
+        info: &Value,
         launch: &Launch,
         cwd: Option<PathBuf>,
         events: mpsc::Sender<AgentEvent>,
@@ -198,8 +193,6 @@ impl Session {
             client,
             incoming,
             stderr,
-            info,
-            ..
         } = server;
         let cwd = cwd.map_or_else(String::new, |c| c.to_string_lossy().into_owned());
         let mcp = mcp_servers(request.mcp.as_ref().filter(|_| !launch.text));
@@ -268,9 +261,9 @@ impl Session {
         if let Some(wanted) = request.config.reasoning
             && let Some((current, values)) = config_option(&options, "thought_level")
         {
-            let mut offered: Vec<_> = values.iter().filter_map(|v| level(v)).collect();
+            let mut offered: Vec<_> = values.iter().filter_map(|v| ReasoningLevel::parse(v)).collect();
             offered.sort();
-            if let Some(fit) = closest_level(&offered, wanted).map(level_id)
+            if let Some(fit) = closest_level(&offered, wanted).map(ReasoningLevel::as_str)
                 && fit != current
             {
                 // A level it won't take leaves the model's default.
@@ -443,15 +436,7 @@ impl Session {
         if let Some(message) = error {
             self.emit(AgentEvent::Error { message }).await?;
         }
-        for (request_id, pending) in self.pending.drain().collect::<Vec<_>>() {
-            let (Pending::Approval { rpc_id, .. } | Pending::Question { rpc_id, .. }) = &pending;
-            self.client.respond(rpc_id, cancelled());
-            self.emit(AgentEvent::InputResolved {
-                request_id,
-                response: None,
-            })
-            .await?;
-        }
+        self.cancel_pending().await?;
         for ended in self.normalizer.end_turn(status != DoneStatus::Completed) {
             self.emit(ended).await?;
         }
@@ -463,6 +448,20 @@ impl Session {
             && let Some(next) = self.queue.pop_front()
         {
             self.begin(next).await?;
+        }
+        Ok(())
+    }
+
+    /// Cancels every request waiting on the user, and reports each settled.
+    async fn cancel_pending(&mut self) -> Result<(), Gone> {
+        for (request_id, pending) in self.pending.drain().collect::<Vec<_>>() {
+            let (Pending::Approval { rpc_id, .. } | Pending::Question { rpc_id, .. }) = &pending;
+            self.client.respond(rpc_id, cancelled());
+            self.emit(AgentEvent::InputResolved {
+                request_id,
+                response: None,
+            })
+            .await?;
         }
         Ok(())
     }
@@ -498,7 +497,7 @@ impl Session {
         let tool = &params["toolCall"];
         let call_id = tool["toolCallId"].as_str().unwrap_or_default().to_owned();
         let options = params["options"].as_array().cloned().unwrap_or_default();
-        let request_id = request_key(&id);
+        let request_id = request_key("agy", &id);
 
         // agy's own questions share the permission request; their options
         // are the answers.
@@ -612,15 +611,7 @@ impl Session {
                     return Ok(());
                 }
                 // Whatever the turn waited on is cancelled, so it can stop.
-                for (request_id, pending) in self.pending.drain().collect::<Vec<_>>() {
-                    let (Pending::Approval { rpc_id, .. } | Pending::Question { rpc_id, .. }) = &pending;
-                    self.client.respond(rpc_id, cancelled());
-                    self.emit(AgentEvent::InputResolved {
-                        request_id,
-                        response: None,
-                    })
-                    .await?;
-                }
+                self.cancel_pending().await?;
                 self.client
                     .notify("session/cancel", json!({ "sessionId": self.session_id }));
                 self.interrupt_deadline = Some(Instant::now() + INTERRUPT_SETTLE);
@@ -697,20 +688,9 @@ impl Session {
         } = self;
         drop(client); // Closes stdin: the agent saves and exits.
         let status = retire(&mut child).await;
-        if !in_flight {
-            return;
+        if in_flight {
+            cli::end_cut_turn(&events, closing, "Antigravity", &stderr, status).await;
         }
-        let status = if closing {
-            DoneStatus::Interrupted
-        } else {
-            let message = stderr.under(format!(
-                "Antigravity exited unexpectedly (exit code {}).",
-                cli::exit_code(status)
-            ));
-            let _ = events.send(AgentEvent::Error { message }).await;
-            DoneStatus::Errored
-        };
-        let _ = events.send(AgentEvent::Done { status }).await;
     }
 
     async fn emit(&self, event: AgentEvent) -> Result<(), Gone> {
@@ -724,14 +704,6 @@ async fn retire(child: &mut Child) -> Option<std::process::ExitStatus> {
         return status.ok();
     }
     acp::retire(child).await
-}
-
-/// The UI's request id for an agent request.
-fn request_key(id: &Value) -> String {
-    match id {
-        Value::String(s) => format!("agy-{s}"),
-        other => format!("agy-{other}"),
-    }
 }
 
 fn option_name(option: &Value) -> Option<&str> {

@@ -4,7 +4,7 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import { useShallow } from "zustand/react/shallow";
 import { PANELS, type Panel } from "./placement";
 
-export { PANELS, type Panel };
+export type { Panel };
 
 /** Each panel's widths in px. */
 export const PANEL_WIDTHS: Record<Panel, { min: number; max: number; default: number }> = {
@@ -23,9 +23,9 @@ export const BOX_INSET = 4;
 const roomWidth = () => window.innerWidth - DOCK_WIDTH - BOX_INSET - 2;
 
 /** The main column never gets narrower than this beside shown panels. */
-export const MAIN_MIN_WIDTH = 300;
+const MAIN_MIN_WIDTH = 300;
 /** Panels shrink toward their minimums before the main column gets narrower than this. */
-export const MAIN_COMFORT_WIDTH = 560;
+const MAIN_COMFORT_WIDTH = 560;
 
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
 
@@ -35,7 +35,7 @@ const clampWidth = (panel: Panel, width: number) => {
 };
 
 /** How long a panel takes to slide open, closed or to a new width; `SidePanel`'s transition. */
-export const SLIDE_MS = 200;
+const SLIDE_MS = 200;
 
 const perPanel = <T,>(value: (panel: Panel) => T) =>
     Object.fromEntries(PANELS.map((p) => [p, value(p)])) as Record<Panel, T>;
@@ -81,7 +81,7 @@ const byUse = (panels: Panel[], state: FitInput) =>
  * panels' minimums don't fit, the least recently used hides. A hidden panel
  * stays open and comes back once there's room.
  */
-export function fitPanels(viewport: number, state: FitInput): Record<Panel, boolean> {
+function fitPanels(viewport: number, state: FitInput): Record<Panel, boolean> {
     const visible = { ...state.open };
     for (;;) {
         const open = PANELS.filter((p) => visible[p]);
@@ -108,7 +108,7 @@ export type PanelLayout = {
  * under its comfortable width. Then panels give way, least recently used
  * first, down to their minimums; past that the main column shrinks to its own.
  */
-export function panelLayout(viewport: number, state: FitInput, maximize = false): PanelLayout {
+function panelLayout(viewport: number, state: FitInput, maximize = false): PanelLayout {
     const visible = fitPanels(viewport, state);
     const shown = PANELS.filter((p) => visible[p]);
     const minimums = shown.reduce((sum, p) => sum + PANEL_WIDTHS[p].min, 0);
@@ -269,5 +269,7 @@ export function usePanelLayout(): PanelLayout {
 /** A panel is open and has room to show. */
 export const usePanelShown = (panel: Panel) => usePanelLayout().visible[panel];
 
-/** A panel's shown width: 0 while closed or hidden for room. */
-export const usePanelWidth = (panel: Panel) => usePanelLayout().widths[panel];
+/** Brings `panel` up if it's away: closed, or hidden for room. */
+export function showPanel(panel: Panel) {
+    if (!getPanelLayout().visible[panel]) useLayoutStore.getState().toggle(panel);
+}

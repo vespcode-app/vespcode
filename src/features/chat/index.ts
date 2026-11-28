@@ -1,3 +1,4 @@
-export { ChatHeader, ChatView, laneClassName, TranscriptScroller } from "./ChatView";
+export { ChatHeader } from "./ChatHeader";
+export { ChatView } from "./ChatView";
 export { useChatRuntime } from "./useChatRuntime";
 export { useIdleCompactionRuntime } from "./useIdleCompactionRuntime";

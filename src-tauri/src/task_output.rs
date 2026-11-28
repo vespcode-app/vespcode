@@ -3,16 +3,17 @@
 //! the page as raw bytes over a channel. A webview's watches end when its
 //! page reloads, since their channels die with it.
 
-use std::collections::HashMap;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{State, Webview};
+
+use crate::watch_list::WatchList;
 
 /// How often the file is checked for more.
 const POLL: Duration = Duration::from_millis(120);
@@ -20,31 +21,17 @@ const POLL: Duration = Duration::from_millis(120);
 /// The most of what's already in the file that is sent: its tail.
 const BACKLOG: u64 = 2 * 1024 * 1024;
 
-struct Watch {
-    /// The webview that opened it.
-    owner: String,
-    stop: Arc<AtomicBool>,
+/// Stops its file's follower when dropped.
+pub struct Stop(Arc<AtomicBool>);
+
+impl Drop for Stop {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
 }
 
 /// The output files being followed, by watch id.
-#[derive(Default)]
-pub struct TaskOutputs {
-    next: AtomicU32,
-    live: Mutex<HashMap<u32, Watch>>,
-}
-
-impl TaskOutputs {
-    /// Ends the watches `owner` opened.
-    pub fn stop_owned_by(&self, owner: &str) {
-        self.live.lock().unwrap().retain(|_, watch| {
-            let theirs = watch.owner == owner;
-            if theirs {
-                watch.stop.store(true, Ordering::Relaxed);
-            }
-            !theirs
-        });
-    }
-}
+pub type TaskOutputs = WatchList<Stop>;
 
 /// Only what the CLI names for a task: `…/tasks/<id>.output`.
 fn is_task_output(path: &Path) -> bool {
@@ -105,27 +92,18 @@ pub fn task_output_watch(
     if !is_task_output(&path) {
         return Err("not a task's output file".into());
     }
-    let id = outputs.next.fetch_add(1, Ordering::Relaxed);
     let stop = Arc::new(AtomicBool::new(false));
-    outputs.live.lock().unwrap().insert(
-        id,
-        Watch {
-            owner: webview.label().to_owned(),
-            stop: stop.clone(),
-        },
-    );
+    let id = outputs.add(webview.label(), Stop(stop.clone()));
     std::thread::Builder::new()
         .name("task-output".into())
         .spawn(move || follow(&path, &stop, &on_data))
-        .map_err(|e| e.to_string())?;
+        .map_err(crate::err)?;
     Ok(id)
 }
 
 #[tauri::command]
 pub fn task_output_unwatch(outputs: State<'_, TaskOutputs>, id: u32) {
-    if let Some(watch) = outputs.live.lock().unwrap().remove(&id) {
-        watch.stop.store(true, Ordering::Relaxed);
-    }
+    outputs.remove(id);
 }
 
 #[cfg(test)]

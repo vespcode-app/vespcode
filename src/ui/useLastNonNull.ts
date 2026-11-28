@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 /**
  * `value`, or the last non-null one while it's null: a dialog driven by a
@@ -6,8 +6,6 @@ import { useEffect, useState } from "react";
  */
 export function useLastNonNull<T>(value: T | null): T | null {
     const [last, setLast] = useState(value);
-    useEffect(() => {
-        if (value !== null) setLast(value);
-    }, [value]);
+    if (value !== null && value !== last) setLast(value);
     return value ?? last;
 }

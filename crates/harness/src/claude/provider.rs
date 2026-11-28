@@ -6,7 +6,7 @@
 //! finishes the login through its localhost listener; the code a fallback
 //! page shows can be pasted on stdin instead.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Stdio;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -19,6 +19,7 @@ use tokio::sync::Notify;
 
 use super::{find, overrides};
 use crate::HarnessError;
+use crate::cli::{self, failed, last_lines, output, output_ok, strip_ansi};
 
 const PROBE_TIMEOUT: Duration = Duration::from_secs(15);
 const UPDATE_TIMEOUT: Duration = Duration::from_secs(10 * 60);
@@ -28,52 +29,15 @@ const SIGN_IN_START_TIMEOUT: Duration = Duration::from_secs(30);
 const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 const CODE_PROMPT: &str = "Paste code here if prompted >";
 const INVALID_CODE: &str = "That isn't the whole code. Copy all of it from the page and try again.";
-
-fn failed(message: impl Into<String>) -> HarnessError {
-    HarnessError::Probe(message.into())
-}
+/// Who took too long, in a timeout's error.
+const WHO: &str = "Claude";
 
 /// A command of the CLI's own, its output captured.
-fn cli(exe: &Path) -> Command {
-    let mut cmd = overrides::command(exe);
+fn command(exe: &Path) -> Command {
+    let mut cmd = cli::captured(overrides::command(exe));
     // Set when Outcode itself runs inside Claude Code.
-    cmd.env_remove("CLAUDECODE")
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
+    cmd.env_remove("CLAUDECODE");
     cmd
-}
-
-struct Output {
-    success: bool,
-    stdout: String,
-    stderr: String,
-}
-
-impl Output {
-    /// What it said went wrong.
-    fn failure(&self) -> String {
-        let text = if self.stderr.trim().is_empty() { &self.stdout } else { &self.stderr };
-        tail(&strip_ansi(text))
-    }
-}
-
-async fn run(mut cmd: Command, timeout: Duration) -> Result<Output, HarnessError> {
-    let child = cmd.kill_on_drop(true).spawn().map_err(|e| failed(e.to_string()))?;
-    let out = tokio::time::timeout(timeout, child.wait_with_output())
-        .await
-        .map_err(|_| failed("Claude took too long to answer."))?
-        .map_err(|e| failed(e.to_string()))?;
-    Ok(Output {
-        success: out.status.success(),
-        stdout: String::from_utf8_lossy(&out.stdout).into_owned(),
-        stderr: String::from_utf8_lossy(&out.stderr).into_owned(),
-    })
-}
-
-async fn run_ok(cmd: Command, timeout: Duration) -> Result<Output, HarnessError> {
-    let out = run(cmd, timeout).await?;
-    if out.success { Ok(out) } else { Err(failed(out.failure())) }
 }
 
 /// The installed CLI, its version and who is signed in. `binary` as for
@@ -87,23 +51,23 @@ pub async fn status(binary: Option<&Path>) -> ProviderStatus {
         path: Some(exe.display().to_string()),
         ..ProviderStatus::default()
     };
-    let mut version = cli(&exe);
+    let mut version = command(&exe);
     version.arg("--version");
-    let mut auth = cli(&exe);
+    let mut auth = command(&exe);
     auth.args(["auth", "status", "--json"]);
-    let (version, auth) = tokio::join!(run_ok(version, PROBE_TIMEOUT), run(auth, PROBE_TIMEOUT));
+    let (version, auth) = tokio::join!(output_ok(version, PROBE_TIMEOUT, WHO), output(auth, PROBE_TIMEOUT, WHO));
 
     let mut errors = Vec::new();
     match version {
-        Ok(out) => status.version = parse_version(&out.stdout),
+        Ok(out) => status.version = cli::parse_version(&out.stdout),
         Err(e) => errors.push(format!("Version check failed: {e}")),
     }
     // Signed out, it may exit non-zero but still print its JSON.
     match auth {
         Ok(out) => match parse_account(&out.stdout) {
             Some(account) => status.account = Some(account),
-            None if out.success => errors.push("Couldn't read the login status.".into()),
-            None => errors.push(format!("Login check failed: {}", out.failure())),
+            None if out.success() => errors.push("Couldn't read the login status.".into()),
+            None => errors.push(format!("Login check failed: {}", out.complaint())),
         },
         Err(e) => errors.push(format!("Login check failed: {e}")),
     }
@@ -115,20 +79,9 @@ pub async fn status(binary: Option<&Path>) -> ProviderStatus {
 
 /// The installed CLI's version (`2.1.332`), for the usage endpoint's agent.
 pub async fn version(binary: Option<&Path>) -> Option<String> {
-    let mut cmd = cli(&find(binary).ok()?);
+    let mut cmd = command(&find(binary).ok()?);
     cmd.arg("--version");
-    parse_version(&run_ok(cmd, PROBE_TIMEOUT).await.ok()?.stdout)
-}
-
-/// The first `x.y.z` in `text`.
-fn parse_version(text: &str) -> Option<String> {
-    text.split(|c: char| c.is_whitespace() || c == '(' || c == ')')
-        .map(|word| word.trim_start_matches('v'))
-        .find(|word| {
-            let parts: Vec<&str> = word.split('.').collect();
-            parts.len() >= 3 && parts.iter().take(3).all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_digit()))
-        })
-        .map(str::to_owned)
+    cli::parse_version(&output_ok(cmd, PROBE_TIMEOUT, WHO).await.ok()?.stdout)
 }
 
 fn parse_account(text: &str) -> Option<ProviderAccount> {
@@ -180,24 +133,19 @@ pub async fn oauth_token() -> Result<Option<String>, HarnessError> {
 /// `claude update`: installs the newest release, through the package
 /// manager when one installed it.
 pub async fn update(binary: Option<&Path>) -> Result<(), HarnessError> {
-    let mut cmd = cli(&find(binary)?);
+    let mut cmd = command(&find(binary)?);
     cmd.arg("update");
-    run_ok(cmd, UPDATE_TIMEOUT).await.map(drop)
+    output_ok(cmd, UPDATE_TIMEOUT, WHO).await.map(drop)
 }
 
 /// Runs Anthropic's installer for this platform.
 pub async fn install() -> Result<(), HarnessError> {
-    let mut cmd = if cfg!(windows) {
-        let mut cmd = crate::cli::command(Path::new("powershell"));
-        cmd.args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "irm https://claude.ai/install.ps1 | iex"]);
-        cmd
-    } else {
-        let mut cmd = crate::cli::command(Path::new("bash"));
-        cmd.args(["-c", "curl -fsSL https://claude.ai/install.sh | bash"]);
-        cmd
-    };
-    cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
-    run_ok(cmd, UPDATE_TIMEOUT).await?;
+    let installer = cli::installer(
+        "irm https://claude.ai/install.ps1 | iex",
+        "bash",
+        "curl -fsSL https://claude.ai/install.sh | bash",
+    );
+    output_ok(installer, UPDATE_TIMEOUT, WHO).await?;
     if find(None).is_err() {
         return Err(failed(
             "The installer finished, but `claude` wasn't found. Add ~/.local/bin to PATH and restart Outcode.",
@@ -207,9 +155,9 @@ pub async fn install() -> Result<(), HarnessError> {
 }
 
 pub async fn sign_out(binary: Option<&Path>) -> Result<(), HarnessError> {
-    let mut cmd = cli(&find(binary)?);
+    let mut cmd = command(&find(binary)?);
     cmd.args(["auth", "logout"]);
-    run_ok(cmd, PROBE_TIMEOUT).await.map(drop)
+    output_ok(cmd, PROBE_TIMEOUT, WHO).await.map(drop)
 }
 
 /// A running `claude auth login`. Dropping it ends the login.
@@ -263,7 +211,7 @@ impl SignIn {
         }
         let output = lock(&self.output).clone();
         let after = output.rsplit_once(CODE_PROMPT).map_or(output.as_str(), |(_, rest)| rest);
-        let message = tail(&strip_ansi(after));
+        let message = last_lines(&strip_ansi(after));
         Err(failed(if message.is_empty() { "Sign-in failed. Try again.".into() } else { message }))
     }
 }
@@ -300,7 +248,7 @@ impl SignInControl {
 
 /// Starts `claude auth login`; resolves once it has printed its sign-in page.
 pub async fn start_sign_in(binary: Option<&Path>) -> Result<SignIn, HarnessError> {
-    let mut cmd = cli(&find(binary)?);
+    let mut cmd = command(&find(binary)?);
     cmd.args(["auth", "login"]).stdin(Stdio::piped()).kill_on_drop(true);
     let mut child = cmd.spawn().map_err(|e| failed(e.to_string()))?;
     let stdin = child.stdin.take().expect("piped stdin");
@@ -322,7 +270,7 @@ pub async fn start_sign_in(binary: Option<&Path>) -> Result<SignIn, HarnessError
         }
         if let Ok(Some(_)) = child.try_wait() {
             tokio::time::sleep(Duration::from_millis(50)).await;
-            let message = tail(&strip_ansi(&lock(&output)));
+            let message = last_lines(&strip_ansi(&lock(&output)));
             return Err(failed(if message.is_empty() {
                 "claude auth login exited before showing a sign-in link.".into()
             } else {
@@ -360,41 +308,6 @@ fn lock(output: &Mutex<String>) -> std::sync::MutexGuard<'_, String> {
     output.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// `text` without terminal escape sequences.
-fn strip_ansi(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut chars = text.chars().peekable();
-    while let Some(c) = chars.next() {
-        if c == '\u{1b}' {
-            if chars.peek() == Some(&'[') {
-                chars.next();
-                // Parameters, then one final byte in @–~.
-                for c in chars.by_ref() {
-                    if ('@'..='~').contains(&c) {
-                        break;
-                    }
-                }
-            } else {
-                chars.next();
-            }
-            continue;
-        }
-        out.push(c);
-    }
-    out
-}
-
-/// The last few non-blank lines, for an error message.
-fn tail(text: &str) -> String {
-    let lines: Vec<&str> = text.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
-    lines[lines.len().saturating_sub(4)..].join("\n")
-}
-
-/// Where the CLI keeps its settings and login (`CLAUDE_CONFIG_DIR`, else `~/.claude`).
-pub fn config_dir() -> Option<PathBuf> {
-    overrides::config_dir()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -414,9 +327,7 @@ mod tests {
     }
 
     #[test]
-    fn versions_and_urls_parse() {
-        assert_eq!(parse_version("2.1.332 (Claude Code)").as_deref(), Some("2.1.332"));
-        assert_eq!(parse_version("nothing"), None);
+    fn sign_in_urls_parse() {
         let printed = "If the browser didn't open, visit: \u{1b}[1mhttps://claude.com/oauth?x=1";
         assert_eq!(sign_in_url(printed), None);
         let printed = format!("{printed}\u{1b}[0m\n{CODE_PROMPT} ");

@@ -1,10 +1,10 @@
 import { PlayIcon } from "@phosphor-icons/react";
 import { notify, playSound, SOUNDS } from "@/features/notifications";
 import { isMac } from "@/lib/platform";
-import { Button, IconButton, Select, Slider } from "@/ui";
+import { Button, IconButton, Slider } from "@/ui";
+import { OptionSelect } from "../OptionControls";
 import { SettingRow, SettingsSection, SwitchRow } from "../SettingsSection";
 import { useSetting } from "../store";
-import type { NotificationSound } from "../types";
 
 export function NotificationsPage() {
     return (
@@ -123,26 +123,15 @@ function SoundRow({
                     >
                         <PlayIcon weight="fill" className="size-3.5" />
                     </IconButton>
-                    <Select
-                        items={SOUNDS}
+                    <OptionSelect
+                        options={SOUNDS}
                         value={sound.value}
-                        onValueChange={(next: NotificationSound | null) => {
-                            if (!next) return;
+                        onChange={(next) => {
                             sound.set(next);
                             playSound(next, volume);
                         }}
-                    >
-                        <Select.Trigger aria-label={`${row.label} sound`}>
-                            <Select.Value />
-                        </Select.Trigger>
-                        <Select.Content>
-                            {SOUNDS.map((option) => (
-                                <Select.Item key={option.value} value={option.value}>
-                                    {option.label}
-                                </Select.Item>
-                            ))}
-                        </Select.Content>
-                    </Select>
+                        label={`${row.label} sound`}
+                    />
                 </div>
             }
         />

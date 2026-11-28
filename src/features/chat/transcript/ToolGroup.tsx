@@ -32,6 +32,7 @@ import {
     editedFiles,
     iconOf,
     isRunning,
+    OUTCODE_SERVER,
     lineLabel,
     pathOf,
     shortPath,
@@ -430,7 +431,8 @@ function CallBody({ part }: { part: ToolPart }): ReactNode {
     const read = viewOf(part);
     if (read) return <FileView read={read} className="mt-0.5 mb-2" />;
     // A browser tab's screenshot: the picture the agent got.
-    if (call.kind === "mcp" && call.server === "outcode" && call.tool === "browser_screenshot" && !part.isError && part.resolved) {
+    const screenshot = call.kind === "mcp" && call.server === OUTCODE_SERVER && call.tool === "browser_screenshot";
+    if (screenshot && !part.isError && part.resolved) {
         return (
             <div className="mt-0.5 mb-2">
                 <Shown part={part} />

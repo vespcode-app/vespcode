@@ -12,6 +12,7 @@ use serde::Serialize;
 use tauri::ipc::{Channel, InvokeBody, InvokeResponseBody, Request};
 use tauri::{AppHandle, State, Webview};
 
+use crate::err;
 use crate::settings::{SettingsFile, TerminalSettings};
 
 /// The header naming the terminal a `terminal_write` is for.
@@ -62,7 +63,7 @@ pub struct TerminalStarted {
 /// `on_exit` gets the exit code (`None` for a signal) once the shell has gone
 /// and its last output has been sent.
 #[tauri::command]
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, reason = "the page names each argument")]
 pub async fn terminal_spawn(
     app: AppHandle,
     webview: Webview,
@@ -81,9 +82,7 @@ pub async fn terminal_spawn(
         process: on_process,
         exit: on_exit,
     };
-    let started = terminals
-        .spawn(webview.label(), &shell, cols, rows, channels)
-        .map_err(|e| e.to_string())?;
+    let started = terminals.spawn(webview.label(), &shell, cols, rows, channels).map_err(err)?;
     Ok(TerminalStarted {
         id: started.id,
         shell: started.shell,
@@ -109,16 +108,14 @@ pub fn terminal_write(request: Request<'_>, terminals: State<'_, Terminals>) -> 
 
 #[tauri::command]
 pub fn terminal_resize(terminals: State<'_, Terminals>, id: u32, cols: u16, rows: u16) -> Result<(), String> {
-    terminals.resize(id, cols, rows).map_err(|e| e.to_string())
+    terminals.resize(id, cols, rows).map_err(err)
 }
 
 /// What runs in front of terminal `id` right now, as `on_process` reports it.
 #[tauri::command]
 pub async fn terminal_foreground(terminals: State<'_, Terminals>, id: u32) -> Result<Option<String>, String> {
     let terminals = terminals.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || terminals.foreground(id))
-        .await
-        .map_err(|e| e.to_string())
+    crate::blocking(move || Ok(terminals.foreground(id))).await
 }
 
 /// Hangs up terminal `id`; `on_exit` still follows.

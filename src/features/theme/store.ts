@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { useSettingsStore } from "@/features/settings/store";
 import { DEFAULT_SETTINGS } from "@/features/settings/types";
 import { backend } from "@/lib/backend";
 import { BUILTIN_THEMES, parseTheme, type Theme } from "./themes";
@@ -31,8 +32,15 @@ export function allThemes(user: Record<string, Theme>): Record<string, Theme> {
 }
 
 /** The named theme, or the default when it's gone. */
-export function findTheme(name: string, user: Record<string, Theme>): Theme {
+function findTheme(name: string, user: Record<string, Theme>): Theme {
     return user[name] ?? BUILTIN_THEMES[name] ?? BUILTIN_THEMES[DEFAULT_SETTINGS.appearance.theme];
+}
+
+/** The theme in use: the setting's, or the default when it's gone. */
+export function useTheme(): Theme {
+    const name = useSettingsStore((s) => s.settings.appearance.theme);
+    const user = useThemesStore((s) => s.user);
+    return findTheme(name, user);
 }
 
 export const themesApi = {

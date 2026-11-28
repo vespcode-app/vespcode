@@ -279,7 +279,7 @@ pub enum ChatsUpdate {
     /// Every chat, most recently active first, and the live sessions.
     Snapshot { chats: Vec<Chat>, sessions: Vec<Session> },
     /// A chat created or changed.
-    Upsert { chat: Chat },
+    Upsert { chat: Box<Chat> },
     Removed { id: String },
     /// A chat's live state changed.
     Session { session: Session },
@@ -287,7 +287,6 @@ pub enum ChatsUpdate {
     /// frontend's notifications go by (`src/features/notifications/`).
     TurnEnded { chat_id: String, status: DoneStatus },
 }
-
 
 /// What a `watch_messages` watcher hears about one chat: its messages once,
 /// then each change.

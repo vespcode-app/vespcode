@@ -1,17 +1,7 @@
 import { currentFolder } from "@/features/changes/open";
 import { panelTabs, usePanelTabsStore, type PanelTab } from "@/features/panel-tabs/store";
-import { getPanelLayout, useLayoutStore } from "@/layout/store";
-import { getHomeDir, tildify } from "@/lib/home";
-
-let home: string | null = null;
-void getHomeDir().then((dir) => (home = dir));
-
-/** Brings the tabs panel up if it's away. */
-function revealPanel() {
-    if (!getPanelLayout().visible.tabs) useLayoutStore.getState().toggle("tabs");
-}
-
-const tabs = () => usePanelTabsStore.getState().tabs;
+import { showPanel } from "@/layout/store";
+import { tildifyHome } from "@/lib/home";
 
 /**
  * Shows `cwd`'s history in a tab, the one already showing it if any. The
@@ -19,23 +9,17 @@ const tabs = () => usePanelTabsStore.getState().tabs;
  */
 export function openHistoryTab(cwd: string | null = currentFolder()): string | null {
     if (!cwd) return null;
-    const open = tabs().find((t) => t.kind === "history" && t.history?.cwd === cwd);
-    let id: string;
-    if (open) {
-        id = open.id;
-        panelTabs.select(id);
-    } else {
-        id = panelTabs.open({ kind: "history", title: "History", detail: tildify(cwd, home), history: { cwd } });
-    }
-    revealPanel();
-    return id;
+    return panelTabs.reveal(
+        (t) => t.kind === "history" && t.history?.cwd === cwd,
+        () => ({ kind: "history", title: "History", detail: tildifyHome(cwd), history: { cwd } })
+    );
 }
 
 const short = (sha: string) => sha.slice(0, 7);
 
 /** A commit tab's title and tooltip; the subject once it's known. */
 export function commitTabLabels(cwd: string, sha: string, subject?: string): Pick<PanelTab, "title" | "detail"> {
-    return { title: subject?.trim() || short(sha), detail: `${short(sha)} · ${tildify(cwd, home)}` };
+    return { title: subject?.trim() || short(sha), detail: `${short(sha)} · ${tildifyHome(cwd)}` };
 }
 
 /**
@@ -49,7 +33,7 @@ export function openCommitTab(
     commit: { sha: string; subject?: string },
     { fresh = false, into }: { fresh?: boolean; into?: string } = {}
 ): string {
-    const list = tabs();
+    const list = usePanelTabsStore.getState().tabs;
     const showing = list.find((t) => t.kind === "commit" && t.commit?.cwd === cwd && t.commit.sha === commit.sha);
     const reused =
         showing ??
@@ -65,6 +49,6 @@ export function openCommitTab(
     } else {
         id = panelTabs.open({ kind: "commit", ...labels, commit: { cwd, sha: commit.sha } });
     }
-    revealPanel();
+    showPanel("tabs");
     return id;
 }

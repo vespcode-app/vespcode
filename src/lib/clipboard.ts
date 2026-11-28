@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useAutoReset } from "./useAutoReset";
 
 /** Puts `text` on the clipboard; resolves whether it got there (never rejects). */
 export function copyText(text: string): Promise<boolean> {
@@ -13,11 +13,6 @@ export function copyText(text: string): Promise<boolean> {
  * ✓ or "Copied" in the button's place.
  */
 export function useCopy(ms = 1500): [copied: boolean, copy: (text: string) => void] {
-    const [copied, setCopied] = useState(false);
-    useEffect(() => {
-        if (!copied) return;
-        const timer = setTimeout(() => setCopied(false), ms);
-        return () => clearTimeout(timer);
-    }, [copied, ms]);
+    const [copied, setCopied] = useAutoReset(false, ms);
     return [copied, (text) => void copyText(text).then((ok) => ok && setCopied(true))];
 }

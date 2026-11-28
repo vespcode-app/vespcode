@@ -18,12 +18,12 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use outcode_git::{GitError, TreeSnapshot};
-use outcode_harness::{Harness, HarnessError, Run, RunHandle};
+use outcode_git::GitError;
+use outcode_harness::{Harness, HarnessError, RunHandle};
 use outcode_proto::{
-    AgentEvent, Attachment, BackgroundTask, BackgroundTaskKind, Chat, ChatConfig, ChatsUpdate, ContextWindow, DoneStatus, GitChanges, HarnessId, InputResponse, MessagesUpdate,
-    McpServer, MessagePart, NewWorktree, SecretRequest, WorktreeStep, has_running_spawn, has_spawn,
-    QueuedPrompt, RunRequest, Session,
+    AgentEvent, Attachment, BackgroundTask, BackgroundTaskKind, Chat, ChatConfig, ChatsUpdate, ContextWindow, DoneStatus,
+    HarnessId, InputResponse, McpServer, MessagePart, MessagesUpdate, NewWorktree, QueuedPrompt, RunRequest, SecretRequest,
+    Session, WorktreeStep, has_running_spawn, has_spawn,
 };
 use outcode_store::{Store, StoreError, Turn, new_id, now_ms};
 use tokio::sync::{mpsc, watch};
@@ -31,7 +31,12 @@ use tokio::sync::{mpsc, watch};
 mod agents;
 mod branches;
 mod handoff;
+mod queue;
+mod text_runs;
 mod titles;
+mod turn_changes;
+
+use turn_changes::TurnBase;
 
 pub use agents::{ChildAgent, ChildState, ChildStatus, MAX_WORKING_CHILDREN};
 
@@ -39,6 +44,11 @@ pub type WatchId = u64;
 
 /// Ended turns kept for their background subagents to report into.
 const MAX_ENDED: usize = 8;
+
+/// Locks `mutex`, carrying on past a panic in another holder.
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 /// What a background task goes by, to its agent.
 fn task_label(task: &BackgroundTask) -> String {
@@ -227,15 +237,6 @@ struct Live {
     stale: bool,
 }
 
-/// A chat's checkout as a turn found it, snapshotted in the background.
-#[derive(Clone)]
-enum TurnBase {
-    Pending,
-    /// None outside a checkout.
-    Ready(Option<TreeSnapshot>),
-    Failed(String),
-}
-
 #[derive(Default)]
 struct Watchers {
     next: WatchId,
@@ -306,11 +307,11 @@ impl Engine {
 
     /// Launches `server` (Outcode's MCP server) beside each run started from now on.
     pub fn set_mcp(&self, server: Option<McpServer>) {
-        *self.shared.mcp.lock().unwrap_or_else(PoisonError::into_inner) = server;
+        *lock(&self.shared.mcp) = server;
     }
 
     fn state(&self) -> MutexGuard<'_, State> {
-        self.shared.state.lock().unwrap_or_else(PoisonError::into_inner)
+        lock(&self.shared.state)
     }
 
     pub fn store(&self) -> &Store {
@@ -321,28 +322,20 @@ impl Engine {
         self.shared.hooks.harnesses.iter().find(|h| h.id() == id)
     }
 
-    /// Starts a text run for `purpose` answering `prompt`; `None` while
-    /// that use is off.
-    pub(crate) fn run_text(&self, purpose: TextUse, prompt: String) -> Option<std::result::Result<Run, HarnessError>> {
-        let text = (self.shared.hooks.text_model)(purpose)?;
-        Some(match self.harness(text.harness) {
-            Some(harness) => harness.run_text(prompt, Some(&text.model)),
-            None => Err(HarnessError::NotInstalled(text.harness.as_str())),
-        })
-    }
-
     // Chats
 
-    /// Most recently active first.
-    pub fn chats(&self) -> Result<Vec<Chat>> {
-        Ok(self.store().chats()?)
+    /// The saved chat `chat_id`.
+    fn chat(&self, chat_id: &str) -> Result<Chat> {
+        self.store()
+            .chat(chat_id)?
+            .ok_or_else(|| EngineError::NotFound(chat_id.into()))
     }
 
     pub fn create_chat(&self, cwd: String, config: ChatConfig) -> Result<Chat> {
         let chat = self.store().create_chat(cwd, config)?;
         self.state()
             .watchers
-            .chats(ChatsUpdate::Upsert { chat: chat.clone() });
+            .chats(ChatsUpdate::Upsert { chat: Box::new(chat.clone()) });
         Ok(chat)
     }
 
@@ -386,7 +379,7 @@ impl Engine {
         };
         self.state()
             .watchers
-            .chats(ChatsUpdate::Upsert { chat: chat.clone() });
+            .chats(ChatsUpdate::Upsert { chat: Box::new(chat.clone()) });
         Ok(chat)
     }
 
@@ -397,13 +390,10 @@ impl Engine {
     }
 
     fn update_locked(&self, state: &mut State, chat_id: &str, update: impl FnOnce(&mut Chat)) -> Result<Chat> {
-        let before = self
-            .store()
-            .chat(chat_id)?
-            .ok_or_else(|| EngineError::NotFound(chat_id.into()))?;
+        let before = self.chat(chat_id)?;
         let chat = self.store().update_chat(chat_id, update)?;
         if chat != before {
-            state.watchers.chats(ChatsUpdate::Upsert { chat: chat.clone() });
+            state.watchers.chats(ChatsUpdate::Upsert { chat: Box::new(chat.clone()) });
         }
         Ok(chat)
     }
@@ -439,11 +429,7 @@ impl Engine {
     /// can't resume this one's session: the next prompt starts a new one.
     pub fn set_config(&self, chat_id: &str, config: ChatConfig) -> Result<Chat> {
         let mut state = self.state();
-        let before = self
-            .store()
-            .chat(chat_id)?
-            .ok_or_else(|| EngineError::NotFound(chat_id.into()))?
-            .config;
+        let before = self.chat(chat_id)?.config;
         let chat = self.update_locked(&mut state, chat_id, |chat| {
             if chat.config.harness != config.harness {
                 chat.session_id = None;
@@ -534,9 +520,7 @@ impl Engine {
 
     /// [`Engine::send`], with `mode` saying what happens to a running turn.
     pub fn send_with(&self, chat_id: &str, prompt: String, attachments: Vec<Attachment>, mode: SendMode) -> Result<()> {
-        if self.store().chat(chat_id)?.is_none() {
-            return Err(EngineError::NotFound(chat_id.into()));
-        }
+        self.chat(chat_id)?;
         let mut state = self.state();
         // A handoff's summary being written holds prompts back too.
         if state.working(chat_id) || state.summarizing.contains_key(chat_id) {
@@ -584,7 +568,7 @@ impl Engine {
             let message = message.clone();
             watchers.messages(chat_id, MessagesUpdate::Upsert { message });
         }
-        watchers.chats(ChatsUpdate::Upsert { chat: chat.clone() });
+        watchers.chats(ChatsUpdate::Upsert { chat: Box::new(chat.clone()) });
         if chat.title.is_none()
             && let Some(prompt) = &prompt
         {
@@ -615,7 +599,7 @@ impl Engine {
                     h.delivered = true;
                 }
             }) {
-                Ok(chat) => watchers.chats(ChatsUpdate::Upsert { chat }),
+                Ok(chat) => watchers.chats(ChatsUpdate::Upsert { chat: Box::new(chat) }),
                 Err(error) => eprintln!("[engine] saving {chat_id}'s handoff: {error}"),
             }
         };
@@ -624,18 +608,9 @@ impl Engine {
         // that would end background work.
         if runs.get(chat_id).is_some_and(|live| live.stale) {
             if sessions.get(chat_id).is_some_and(|s| !s.tasks.is_empty()) {
-                for event in [
-                    AgentEvent::Error {
-                        message: "Background work is still running, and the chat's new model or settings would end it. \
-                                  Wait for it to finish, or stop it, then send this again."
-                            .into(),
-                    },
-                    AgentEvent::Done {
-                        status: DoneStatus::Errored,
-                    },
-                ] {
-                    self.record(watchers, &mut turn, event);
-                }
+                let message = "Background work is still running, and the chat's new model or settings would end it. \
+                               Wait for it to finish, or stop it, then send this again.";
+                self.fail_turn(watchers, &mut turn, message.into());
                 return Ok(());
             }
             if let Some(live) = runs.remove(chat_id) {
@@ -657,16 +632,8 @@ impl Engine {
         if let Some(worktree) = &chat.worktree
             && let Err(error) = outcode_git::restore_worktree(Path::new(&chat.cwd), worktree)
         {
-            for event in [
-                AgentEvent::Error {
-                    message: format!("The chat's worktree is missing and couldn't be restored: {error}"),
-                },
-                AgentEvent::Done {
-                    status: DoneStatus::Errored,
-                },
-            ] {
-                self.record(watchers, &mut turn, event);
-            }
+            let message = format!("The chat's worktree is missing and couldn't be restored: {error}");
+            self.fail_turn(watchers, &mut turn, message);
             return Ok(());
         }
         if let Some(lost) = lost.remove(chat_id) {
@@ -680,7 +647,7 @@ impl Engine {
             config: chat.config,
             auto_compact_window: None,
             prompt_suggestions: false,
-            mcp: self.shared.mcp.lock().unwrap_or_else(PoisonError::into_inner).as_ref().map(|m| m.for_chat(chat_id)),
+            mcp: lock(&self.shared.mcp).as_ref().map(|m| m.for_chat(chat_id)),
         };
         let started = match self.harness(request.config.harness) {
             Some(harness) => harness.run(request),
@@ -707,82 +674,9 @@ impl Engine {
                 delivered(self, watchers);
                 state.update_session(chat_id, |s| s.working = true);
             }
-            Err(error) => {
-                for event in [
-                    AgentEvent::Error {
-                        message: error.to_string(),
-                    },
-                    AgentEvent::Done {
-                        status: DoneStatus::Errored,
-                    },
-                ] {
-                    self.record(watchers, &mut turn, event);
-                }
-            }
+            Err(error) => self.fail_turn(watchers, &mut turn, error.to_string()),
         }
         Ok(())
-    }
-
-    /// Snapshots the chat's checkout in the background as a prompt starts a
-    /// turn: what [`Engine::turn_changes`] reads the turn's changes against.
-    /// Best-effort, and racing the agent's first edits.
-    fn snapshot_turn(&self, state: &mut State, chat: &Chat) {
-        let (tx, rx) = watch::channel(TurnBase::Pending);
-        state.turn_bases.insert(chat.id.clone(), rx);
-        let cwd = PathBuf::from(chat.work_dir());
-        let dir = self.shared.hooks.turn_snapshots.clone();
-        let chat_id = chat.id.clone();
-        tokio::spawn(async move {
-            let base = match outcode_git::snapshot_tree(&cwd, &dir).await {
-                Ok(snapshot) => TurnBase::Ready(snapshot),
-                Err(error) => {
-                    eprintln!("[engine] snapshotting {chat_id}'s turn: {error}");
-                    TurnBase::Failed(error.to_string())
-                }
-            };
-            // Nobody listening: a later turn replaced it, or the chat went.
-            let _ = tx.send(base);
-        });
-    }
-
-    /// The checkout as the chat's latest prompted turn found it, once that's
-    /// snapshotted. None before a prompt since launch, or outside a checkout.
-    async fn turn_base(&self, chat_id: &str) -> Result<Option<TreeSnapshot>> {
-        let Some(mut base) = self.state().turn_bases.get(chat_id).cloned() else {
-            return Ok(None);
-        };
-        let Ok(ready) = base.wait_for(|b| !matches!(b, TurnBase::Pending)).await else {
-            return Ok(None);
-        };
-        match &*ready {
-            TurnBase::Ready(snapshot) => Ok(snapshot.clone()),
-            TurnBase::Pending => Ok(None),
-            TurnBase::Failed(error) => Err(GitError::Failed(error.clone()).into()),
-        }
-    }
-
-    /// What changed in the chat's checkout since its latest prompted turn
-    /// started (so far, while it runs; whoever changed it), as a patch. None
-    /// before a prompt since launch, or outside a checkout.
-    pub async fn turn_changes(&self, chat_id: &str) -> Result<Option<GitChanges>> {
-        let Some(turn) = self.turn_base(chat_id).await? else {
-            return Ok(None);
-        };
-        Ok(Some(outcode_git::turn_changes(&turn).await?))
-    }
-
-    /// Undoes what [`Engine::turn_changes`] shows: every file, or only
-    /// `paths` (from the checkout's top folder), goes back to how the turn
-    /// found it. The agent isn't told. Refused while a turn runs. Returns
-    /// the paths put back.
-    pub async fn revert_turn(&self, chat_id: &str, paths: Option<Vec<String>>) -> Result<Vec<String>> {
-        if self.state().working(chat_id) {
-            return Err(EngineError::Busy);
-        }
-        let Some(turn) = self.turn_base(chat_id).await? else {
-            return Err(EngineError::NoTurnSnapshot);
-        };
-        Ok(outcode_git::revert_turn(&turn, paths.as_deref()).await?)
     }
 
     /// Stops the chat's running turn; its run stays up for the next prompt.
@@ -834,78 +728,11 @@ impl Engine {
         self.state().update_session(chat_id, |s| s.secrets.retain(|r| r.id != id));
     }
 
-    // The queue
-
-    /// Drops a queued prompt.
-    pub fn cancel_queued(&self, chat_id: &str, id: &str) {
-        let mut state = self.state();
-        state.update_session(chat_id, |s| {
-            s.queued.retain(|q| q.id != id);
-            s.held &= !s.queued.is_empty();
-        });
-    }
-
-    /// Puts the queue in `order` (queued ids); ids it leaves out keep their
-    /// place after those it names.
-    pub fn reorder_queued(&self, chat_id: &str, order: &[String]) {
-        let mut state = self.state();
-        state.update_session(chat_id, |s| {
-            let rank = |q: &QueuedPrompt| order.iter().position(|id| *id == q.id).unwrap_or(usize::MAX);
-            s.queued.sort_by_key(rank);
-        });
-    }
-
-    /// Sends a queued prompt now: the running turn is stopped and it goes
-    /// next, ahead of the rest, which then follow without a hold.
-    pub fn send_queued_now(&self, chat_id: &str, id: &str) -> Result<()> {
-        self.send_now(&mut self.state(), chat_id, id)
-    }
-
-    fn send_now(&self, state: &mut State, chat_id: &str, id: &str) -> Result<()> {
-        let Some(at) = state.sessions.get(chat_id).and_then(|s| s.queued.iter().position(|q| q.id == id)) else {
-            return Ok(());
-        };
-        state.update_session(chat_id, |s| {
-            let item = s.queued.remove(at);
-            s.queued.insert(0, item);
-            s.held = false;
-        });
-        match state.runs.get_mut(chat_id).filter(|live| live.turn.is_some()) {
-            // Its end starts the queue.
-            Some(live) => {
-                live.handle.interrupt();
-                live.stopped = false;
-                live.after_tool.clear();
-                Ok(())
-            }
-            // Waiting on a handoff's summary: it goes without.
-            None => {
-                self.skip_summary(state, chat_id);
-                self.next_queued(state, chat_id)
-            }
-        }
-    }
-
-    /// Starts the queue's first prompt, unless it's held or a turn runs.
-    fn next_queued(&self, state: &mut State, chat_id: &str) -> Result<()> {
-        if state.working(chat_id) || state.summarizing.contains_key(chat_id) {
-            return Ok(());
-        }
-        let Some(session) = state.sessions.get(chat_id).filter(|s| !s.held && !s.queued.is_empty()) else {
-            return Ok(());
-        };
-        let next = session.queued[0].clone();
-        state.update_session(chat_id, |s| {
-            s.queued.remove(0);
-        });
-        self.start(state, chat_id, Some(next.prompt), next.attachments)
-    }
-
     /// Records `event` into `turn` and passes it on. True when it ended the turn.
     fn record(&self, watchers: &mut Watchers, turn: &mut Turn, event: AgentEvent) -> bool {
         let chat_id = turn.chat_id.clone();
         match self.store().record(turn, &event) {
-            Ok(Some(chat)) => watchers.chats(ChatsUpdate::Upsert { chat }),
+            Ok(Some(chat)) => watchers.chats(ChatsUpdate::Upsert { chat: Box::new(chat) }),
             Ok(None) => {}
             // The UI still shows it; only the saved copy misses it.
             Err(error) => eprintln!("[engine] recording {chat_id}: {error}"),
@@ -924,6 +751,18 @@ impl Engine {
         done.is_some()
     }
 
+    /// Ends `turn` with the error `message`.
+    fn fail_turn(&self, watchers: &mut Watchers, turn: &mut Turn, message: String) {
+        for event in [
+            AgentEvent::Error { message },
+            AgentEvent::Done {
+                status: DoneStatus::Errored,
+            },
+        ] {
+            self.record(watchers, turn, event);
+        }
+    }
+
     /// Feeds run `id`'s events into its chat's turns until the process exits.
     async fn pump(self, chat_id: String, id: u64, mut events: mpsc::Receiver<AgentEvent>) {
         while let Some(event) = events.recv().await {
@@ -936,16 +775,7 @@ impl Engine {
         let live = state.runs.remove(&chat_id).expect("checked above");
         // The driver ends a turn the process died in; this is a fallback.
         if let Some(mut turn) = live.turn {
-            for event in [
-                AgentEvent::Error {
-                    message: "The agent exited unexpectedly.".into(),
-                },
-                AgentEvent::Done {
-                    status: DoneStatus::Errored,
-                },
-            ] {
-                self.record(&mut state.watchers, &mut turn, event);
-            }
+            self.fail_turn(&mut state.watchers, &mut turn, "The agent exited unexpectedly.".into());
         }
         for mut last in live.ended {
             let _ = self.store().flush(&mut last);
@@ -964,9 +794,7 @@ impl Engine {
             s.asking = false;
             s.tasks.clear();
         });
-        if let Err(error) = self.next_queued(&mut state, &chat_id) {
-            eprintln!("[engine] queue of {chat_id}: {error}");
-        }
+        self.start_next(&mut state, &chat_id);
     }
 
     fn on_event(&self, chat_id: &str, id: u64, event: AgentEvent) {
@@ -1082,46 +910,9 @@ impl Engine {
             // A hold lasts until a turn the user starts ends.
             s.held &= stopped;
         });
-        if let Err(error) = self.next_queued(&mut state, chat_id) {
-            eprintln!("[engine] queue of {chat_id}: {error}");
-        }
+        self.start_next(&mut state, chat_id);
         if !stale {
             self.close_when_idle(chat_id.to_owned(), id, finished);
-        }
-    }
-
-    /// A tool call of the turn in flight finished: once none still runs, the
-    /// first prompt sent to go after one stops the turn and goes next.
-    fn after_tool(&self, state: &mut State, chat_id: &str) {
-        let Some(live) = state.runs.get(chat_id).filter(|live| !live.after_tool.is_empty() && !live.stopped) else {
-            return;
-        };
-        let running = live.turn.as_ref().is_some_and(|turn| {
-            turn.assistant
-                .parts
-                .iter()
-                .any(|p| matches!(p, MessagePart::Tool { resolved: false, .. }))
-        });
-        if running {
-            return;
-        }
-        let next = state
-            .sessions
-            .get(chat_id)
-            .and_then(|s| s.queued.iter().find(|q| live.after_tool.contains(&q.id)))
-            .map(|q| q.id.clone());
-        let result = match next {
-            Some(id) => self.send_now(state, chat_id, &id),
-            // Cancelled since.
-            None => {
-                if let Some(live) = state.runs.get_mut(chat_id) {
-                    live.after_tool.clear();
-                }
-                Ok(())
-            }
-        };
-        if let Err(error) = result {
-            eprintln!("[engine] queue of {chat_id}: {error}");
         }
     }
 

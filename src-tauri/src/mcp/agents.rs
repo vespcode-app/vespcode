@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 use tauri::AppHandle;
 
 use super::{args, calling_chat, engine};
+use crate::err;
 
 const TOOLS: [&str; 6] = ["list_agents", "start_chat", "wait_chat", "message_chat", "stop_chat", "list_chats"];
 const WAIT: u64 = 10 * 60;
@@ -110,7 +111,7 @@ async fn list_agents(app: AppHandle) -> Result<Value, String> {
         let Some(harness) = engine.harness(id).cloned() else {
             continue;
         };
-        let catalog = tokio::task::spawn_blocking(move || harness.catalog()).await.map_err(|e| e.to_string())?;
+        let catalog = tokio::task::spawn_blocking(move || harness.catalog()).await.map_err(err)?;
         let models: Vec<Value> = catalog
             .models
             .iter()
@@ -146,7 +147,7 @@ async fn start_chat(app: AppHandle, ctx: Ctx, raw: Value) -> Result<Value, Strin
         return Err(format!("Outcode can't run {}.", harness.as_str()));
     }
     let agent = ChildAgent { harness, model, reasoning };
-    let chat = engine.start_child(&parent.id, agent, title, prompt).map_err(|e| e.to_string())?;
+    let chat = engine.start_child(&parent.id, agent, title, prompt).map_err(err)?;
     Ok(json!({
         "chatId": chat.id,
         "harness": chat.config.harness,
@@ -168,14 +169,14 @@ struct ChatArgs {
 /// The caller's child `chat_id`.
 fn child(app: &AppHandle, ctx: &Ctx, chat_id: &str) -> Result<outcode_proto::Chat, String> {
     let parent = calling_chat(app, ctx)?;
-    engine(app)?.child(&parent.id, chat_id.trim()).map_err(|e| e.to_string())
+    engine(app)?.child(&parent.id, chat_id.trim()).map_err(err)
 }
 
 async fn wait_chat(app: AppHandle, ctx: Ctx, raw: Value) -> Result<Value, String> {
     let ChatArgs { chat_id, timeout_sec, .. } = args(raw)?;
     let chat = child(&app, &ctx, &chat_id)?;
     let wait = Duration::from_secs(timeout_sec.unwrap_or(WAIT).clamp(1, MAX_WAIT));
-    let status = engine(&app)?.wait_child(&chat, wait).await.map_err(|e| e.to_string())?;
+    let status = engine(&app)?.wait_child(&chat, wait).await.map_err(err)?;
     Ok(status_json(&status, true))
 }
 
@@ -183,7 +184,7 @@ async fn message_chat(app: AppHandle, ctx: Ctx, raw: Value) -> Result<Value, Str
     let ChatArgs { chat_id, prompt, .. } = args(raw)?;
     let prompt = prompt.filter(|p| !p.trim().is_empty()).ok_or("Give it a prompt.")?;
     let chat = child(&app, &ctx, &chat_id)?;
-    engine(&app)?.send(&chat.id, prompt, Vec::new()).map_err(|e| e.to_string())?;
+    engine(&app)?.send(&chat.id, prompt, Vec::new()).map_err(err)?;
     Ok(json!({ "chatId": chat.id, "note": "Sent. Call wait_chat for the reply." }))
 }
 
@@ -198,8 +199,8 @@ async fn list_chats(app: AppHandle, ctx: Ctx) -> Result<Value, String> {
     let parent = calling_chat(&app, &ctx)?;
     let engine = engine(&app)?;
     let mut chats = Vec::new();
-    for chat in engine.children(&parent.id).map_err(|e| e.to_string())? {
-        let status = engine.child_status(&chat).map_err(|e| e.to_string())?;
+    for chat in engine.children(&parent.id).map_err(err)? {
+        let status = engine.child_status(&chat).map_err(err)?;
         chats.push(status_json(&status, false));
     }
     Ok(json!({ "chats": chats }))

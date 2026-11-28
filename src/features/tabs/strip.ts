@@ -1,7 +1,68 @@
-import { useEffect, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
+import {
+    useEffect,
+    type KeyboardEvent,
+    type MouseEvent,
+    type PointerEvent as ReactPointerEvent,
+    type RefObject
+} from "react";
+import { cn } from "@/lib/cn";
+
+/*
+ * Browser-like tab strips: the top bar's chats and the tabs panel's head.
+ */
 
 /** How far the pointer moves before a press on a tab becomes a drag, in px. */
 const DRAG_SLOP = 4;
+
+/** A strip's tab, shown or not; the strip sets its width. */
+export const tabClassName = (active: boolean) =>
+    cn(
+        "group/tab relative flex h-7 shrink cursor-default items-center rounded-md pr-1 pl-2 text-xs outline-none transition-colors duration-100",
+        "focus-visible:ring-1 focus-visible:ring-muted/50",
+        active ? "bg-hover text-text" : "text-text/70 hover:bg-raised hover:text-text data-[popup-open]:bg-raised"
+    );
+
+/** A tab's ×, always there on the shown tab (or when `shown`), else on hover. Mark it `data-tab-close`. */
+export const tabCloseClassName = (shown: boolean) =>
+    cn(
+        "inline-flex size-5 shrink-0 items-center justify-center rounded-sm text-muted outline-none",
+        "transition-[color,background-color,opacity] duration-100 hover:bg-border hover:text-text",
+        shown ? "opacity-100" : "opacity-0 group-hover/tab:opacity-100"
+    );
+
+/**
+ * A tab's presses: a press shows it (one on its × closes instead) and may
+ * start a drag; Enter or Space shows it; a middle-click closes it, when it
+ * can be closed.
+ */
+export function tabPressProps({
+    select,
+    close,
+    onPointerDown
+}: {
+    select: () => void;
+    close?: () => void;
+    onPointerDown: (event: ReactPointerEvent<HTMLElement>) => void;
+}) {
+    return {
+        onPointerDown: (event: ReactPointerEvent<HTMLElement>) => {
+            if (event.button !== 0) return;
+            if ((event.target as Element).closest("[data-tab-close]")) return;
+            select();
+            onPointerDown(event);
+        },
+        onKeyDown: (event: KeyboardEvent) => {
+            if (event.key === "Enter" || event.key === " ") select();
+        },
+        onAuxClick: (event: MouseEvent) => {
+            if (event.button === 1) close?.();
+        },
+        // Middle-click would otherwise start autoscroll.
+        onMouseDown: (event: MouseEvent) => {
+            if (event.button === 1) event.preventDefault();
+        }
+    };
+}
 
 /**
  * Press-and-drag reordering for a strip's `[role=tab]`s: past `DRAG_SLOP` the

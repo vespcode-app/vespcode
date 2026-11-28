@@ -1,25 +1,13 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import {
-    ArrowClockwiseIcon,
-    ArrowDownIcon,
-    ArrowUpIcon,
-    ClockCounterClockwiseIcon,
-    CloudArrowDownIcon,
-    GitBranchIcon,
-    GitForkIcon,
-    MagnifyingGlassIcon,
-    WarningIcon,
-    XIcon
-} from "@phosphor-icons/react";
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
+import { ArrowClockwiseIcon, ClockCounterClockwiseIcon, MagnifyingGlassIcon, WarningIcon } from "@phosphor-icons/react";
 import { Centered, Notice } from "@/features/changes/DiffFiles";
 import { useFolderBusy, useGitRepo } from "@/features/git/store";
-import { panelTabs, usePanelTabsStore } from "@/features/panel-tabs/store";
-import { isShortcutOf } from "@/keybindings";
-import { cn } from "@/lib/cn";
+import { closeTabOnShortcut } from "@/features/panel-tabs/keys";
+import { usePanelTabsStore } from "@/features/panel-tabs/store";
 import { useMinuteClock } from "@/lib/time";
 import { onWindowFocus } from "@/lib/windowFocus";
 import type { GitHistoryCommit, GitHistoryRef } from "@/proto";
-import { Button, DotMatrixSpinner, IconButton, Tooltip } from "@/ui";
+import { Button, DotMatrixSpinner } from "@/ui";
 import {
     branchRefKey,
     collapseBranchRuns,
@@ -32,8 +20,9 @@ import {
     SUBJECT_MIN_WIDTH
 } from "./graph";
 import { HistoryRow } from "./HistoryRow";
+import { HistorySearchRow, HistoryToolbar } from "./HistoryToolbar";
 import { openCommitTab } from "./open";
-import { fetchAll, loadHistory, loadOlder, setSearchQuery, useHistoryEntry, type HistoryEntry } from "./store";
+import { fetchAll, loadHistory, loadOlder, setSearchQuery, useHistoryEntry } from "./store";
 
 const NO_COMMITS: GitHistoryCommit[] = [];
 const NO_HIDDEN = new Map<string, number>();
@@ -299,10 +288,8 @@ export function HistoryTab({ id, cwd }: { id: string; cwd: string }) {
             // Focusable, so the close-tab shortcut closes this tab, not the chat's.
             tabIndex={-1}
             onKeyDown={(event) => {
-                if (isShortcutOf(event.nativeEvent, "closeTab")) {
-                    event.preventDefault();
-                    panelTabs.close(id);
-                } else if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "f") {
+                if (closeTabOnShortcut(event, id)) return;
+                if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "f") {
                     event.preventDefault();
                     setSearchOpen(true);
                     pane?.querySelector<HTMLInputElement>("[data-history-search]")?.select();
@@ -310,7 +297,7 @@ export function HistoryTab({ id, cwd }: { id: string; cwd: string }) {
             }}
             className="@container flex min-h-0 flex-1 flex-col outline-none"
         >
-            <Toolbar
+            <HistoryToolbar
                 branch={repo ? (branch ?? "Detached HEAD") : undefined}
                 count={count}
                 searching={searching}
@@ -332,7 +319,7 @@ export function HistoryTab({ id, cwd }: { id: string; cwd: string }) {
                 }}
             />
             {searchOpen && data && (
-                <SearchRow
+                <HistorySearchRow
                     query={query}
                     loading={entry.search.loading}
                     error={searching && view.commits.length > 0 ? entry.search.error : undefined}
@@ -341,175 +328,6 @@ export function HistoryTab({ id, cwd }: { id: string; cwd: string }) {
                 />
             )}
             {body}
-        </div>
-    );
-}
-
-function Toolbar({
-    branch,
-    count,
-    searching,
-    entry,
-    tipsOnly,
-    searchOpen,
-    ready,
-    onSearch,
-    onTipsOnly,
-    onFetch,
-    onRefresh
-}: {
-    branch: string | undefined;
-    count: number | undefined;
-    searching: boolean;
-    entry: HistoryEntry;
-    tipsOnly: boolean;
-    searchOpen: boolean;
-    ready: boolean;
-    onSearch: () => void;
-    onTipsOnly: () => void;
-    onFetch: () => void;
-    onRefresh: () => void;
-}) {
-    const comparison = entry.data?.comparison;
-    const diverged = comparison && (comparison.ahead > 0 || comparison.behind > 0);
-    const pressed = "aria-pressed:bg-hover aria-pressed:text-text";
-
-    return (
-        <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border pr-1.5 pl-3">
-            <div className="flex min-w-0 flex-1 items-center gap-2 text-xs">
-                {branch && (
-                    <span className="flex min-w-0 items-center gap-1.5">
-                        <GitBranchIcon className="size-3.5 shrink-0 text-muted" />
-                        <span className="truncate font-medium text-text">{branch}</span>
-                    </span>
-                )}
-                {count !== undefined && (
-                    <span className="shrink-0 whitespace-nowrap text-muted tabular-nums">
-                        {count.toLocaleString()} {searching ? (count === 1 ? "match" : "matches") : count === 1 ? "commit" : "commits"}
-                    </span>
-                )}
-                {diverged && !searching && (
-                    <Tooltip>
-                        <Tooltip.Trigger
-                            render={
-                                // Extra detail: gone before it crowds the buttons.
-                                <span className="hidden shrink-0 items-center gap-1.5 text-[11px] tabular-nums @[24rem]:flex">
-                                    {comparison.ahead > 0 && (
-                                        <span className="flex items-center gap-0.5 text-success">
-                                            <ArrowUpIcon className="size-3" weight="bold" />
-                                            {comparison.ahead}
-                                        </span>
-                                    )}
-                                    {comparison.behind > 0 && (
-                                        <span className="flex items-center gap-0.5 text-warning">
-                                            <ArrowDownIcon className="size-3" weight="bold" />
-                                            {comparison.behind}
-                                        </span>
-                                    )}
-                                </span>
-                            }
-                        />
-                        <Tooltip.Content side="bottom">
-                            {comparison.ahead} ahead, {comparison.behind} behind {comparison.base}
-                        </Tooltip.Content>
-                    </Tooltip>
-                )}
-            </div>
-            <div className="flex shrink-0 items-center gap-0.5">
-                <IconButton
-                    label="Search commits"
-                    shortcut="Mod+F"
-                    disabled={!ready}
-                    aria-pressed={searchOpen}
-                    onClick={onSearch}
-                    className={pressed}
-                >
-                    <MagnifyingGlassIcon className="size-3.5" />
-                </IconButton>
-                <IconButton
-                    label={tipsOnly ? "Show every commit" : "Show only branch tips"}
-                    disabled={!ready}
-                    aria-pressed={tipsOnly}
-                    onClick={onTipsOnly}
-                    className={pressed}
-                >
-                    <GitForkIcon className="size-3.5" />
-                </IconButton>
-                <IconButton
-                    label={entry.fetching ? "Fetching…" : "Fetch from every remote"}
-                    disabled={!ready || entry.fetching}
-                    onClick={onFetch}
-                >
-                    {entry.fetching ? (
-                        <DotMatrixSpinner className="size-3.5" label="Fetching" />
-                    ) : (
-                        <CloudArrowDownIcon className="size-3.5" />
-                    )}
-                </IconButton>
-                <IconButton label="Refresh" onClick={onRefresh}>
-                    <ArrowClockwiseIcon className={cn("size-3.5", entry.loading && "animate-spin")} />
-                </IconButton>
-            </div>
-        </div>
-    );
-}
-
-/** The search over every commit: subjects and hashes, by each word's letters in order. */
-function SearchRow({
-    query,
-    loading,
-    error,
-    onChange,
-    onClose
-}: {
-    query: string;
-    loading: boolean;
-    /** The whole history's search failed; the loaded rows' matches still show. */
-    error: string | undefined;
-    onChange: (query: string) => void;
-    onClose: () => void;
-}) {
-    const input = useRef<HTMLInputElement>(null);
-    useEffect(() => input.current?.focus(), []);
-
-    return (
-        <div className="shrink-0 border-b border-border px-2 py-1.5">
-            {/* A label, so clicking the field's padding focuses it too. */}
-            <label className="flex h-7 min-w-0 cursor-text items-center gap-1.5 rounded-md bg-raised px-2 transition-colors hover:bg-hover">
-                <MagnifyingGlassIcon className="size-3.5 shrink-0 text-muted" />
-                <input
-                    ref={input}
-                    data-history-search
-                    type="text"
-                    value={query}
-                    onChange={(event) => onChange(event.target.value)}
-                    onKeyDown={(event) => {
-                        if (event.key !== "Escape") return;
-                        event.preventDefault();
-                        onClose();
-                    }}
-                    placeholder="Search messages and hashes"
-                    aria-label="Search commits"
-                    spellCheck={false}
-                    autoComplete="off"
-                    className="min-w-0 flex-1 bg-transparent text-xs text-text outline-none placeholder:text-muted"
-                />
-                {loading && <DotMatrixSpinner className="size-3" label="Searching" />}
-                {error && (
-                    <Tooltip>
-                        <Tooltip.Trigger render={<WarningIcon className="size-3.5 shrink-0 text-warning" />} />
-                        <Tooltip.Content side="bottom">Only loaded commits were searched: {error}</Tooltip.Content>
-                    </Tooltip>
-                )}
-                <button
-                    type="button"
-                    onClick={onClose}
-                    aria-label="Close search"
-                    className="inline-flex size-4 shrink-0 items-center justify-center rounded-sm text-muted outline-none transition-colors hover:text-text focus-visible:text-text"
-                >
-                    <XIcon className="size-3" />
-                </button>
-            </label>
         </div>
     );
 }

@@ -17,8 +17,6 @@ export type Action = {
     description?: string;
     /** Extra search words for the settings page. */
     keywords: string;
-    /** `composer`: only while focus is in the prompt box. */
-    scope: "global" | "composer";
     /** Runs again while the keys are held. */
     repeats?: boolean;
     /** Runs with the settings window open too. */
@@ -34,40 +32,35 @@ export const ACTIONS: readonly Action[] = [
         category: "general",
         label: "Settings",
         description: "Opens or closes this window",
-        keywords: "settings preferences options open close",
-        scope: "global"
+        keywords: "settings preferences options open close"
     },
     {
         id: "toggleSidebar",
         category: "general",
         label: "Toggle sidebar",
         description: "Shows or hides the project list",
-        keywords: "sidebar projects panel left show hide",
-        scope: "global"
+        keywords: "sidebar projects panel left show hide"
     },
     {
         id: "toggleRightSidebar",
         category: "general",
         label: "Toggle tabs panel",
         description: "Shows or hides the tabs panel",
-        keywords: "right sidebar tabs panel show hide collapse",
-        scope: "global"
+        keywords: "right sidebar tabs panel show hide collapse"
     },
     {
         id: "toggleFilePanel",
         category: "general",
         label: "Toggle file panel",
         description: "Shows or hides the file tree",
-        keywords: "files file panel tree explorer hide show",
-        scope: "global"
+        keywords: "files file panel tree explorer hide show"
     },
     {
         id: "searchInFiles",
         category: "general",
         label: "Search in files",
         description: "Searches the folder's files for a text, in the file panel",
-        keywords: "search find text grep files folder project contents",
-        scope: "global"
+        keywords: "search find text grep files folder project contents"
     },
     {
         id: "findInChat",
@@ -75,7 +68,6 @@ export const ACTIONS: readonly Action[] = [
         label: "Find in chat",
         description: "Searches the open chat's transcript for a text",
         keywords: "find search text chat transcript conversation messages",
-        scope: "global",
         // A terminal and a browser tab's page have their own use for it.
         shellKeeps: true
     },
@@ -84,56 +76,49 @@ export const ACTIONS: readonly Action[] = [
         category: "general",
         label: "Maximize tabs panel",
         description: "Lets the tabs panel take the chat's room, or gives it back",
-        keywords: "maximize fullscreen full screen expand restore tabs panel terminal",
-        scope: "global"
+        keywords: "maximize fullscreen full screen expand restore tabs panel terminal"
     },
     {
         id: "newTerminal",
         category: "general",
         label: "New terminal",
         description: "Opens a terminal in the tabs panel",
-        keywords: "terminal shell console new open pty command line",
-        scope: "global"
+        keywords: "terminal shell console new open pty command line"
     },
     {
         id: "newBrowserTab",
         category: "general",
         label: "New browser tab",
         description: "Opens a web page in the tabs panel",
-        keywords: "browser web page tab url localhost preview site open new",
-        scope: "global"
+        keywords: "browser web page tab url localhost preview site open new"
     },
     {
         id: "showChanges",
         category: "general",
         label: "Show changes",
         description: "Shows the folder's uncommitted changes in the tabs panel",
-        keywords: "changes diff git uncommitted modified working tree review",
-        scope: "global"
+        keywords: "changes diff git uncommitted modified working tree review"
     },
     {
         id: "showHistory",
         category: "general",
         label: "Show history",
         description: "Shows the folder's commits and branches in the tabs panel",
-        keywords: "history log commits git graph branches tags blame",
-        scope: "global"
+        keywords: "history log commits git graph branches tags blame"
     },
     {
         id: "goBack",
         category: "general",
         label: "Go back",
         description: "Shows the previously open chat",
-        keywords: "back previous history navigate chat",
-        scope: "global"
+        keywords: "back previous history navigate chat"
     },
     {
         id: "goForward",
         category: "general",
         label: "Go forward",
         description: "Shows the chat you went back from",
-        keywords: "forward next history navigate chat",
-        scope: "global"
+        keywords: "forward next history navigate chat"
     },
     {
         id: "refresh",
@@ -141,7 +126,6 @@ export const ACTIONS: readonly Action[] = [
         label: "Refresh",
         description: "Reloads the window",
         keywords: "refresh reload restart window page",
-        scope: "global",
         always: true,
         shellKeeps: true
     },
@@ -150,103 +134,90 @@ export const ACTIONS: readonly Action[] = [
         category: "tabs",
         label: "New chat tab",
         description: "Opens the new-chat view in a tab",
-        keywords: "new tab chat open create",
-        scope: "global"
+        keywords: "new tab chat open create"
     },
     {
         id: "closeTab",
         category: "tabs",
         label: "Close tab",
         description: "Closes the shown chat's tab",
-        keywords: "close tab chat",
-        scope: "global"
+        keywords: "close tab chat"
     },
     {
         id: "nextTab",
         category: "tabs",
         label: "Next tab",
         description: "Shows the tab to the right",
-        keywords: "next tab switch cycle chat",
-        scope: "global"
+        keywords: "next tab switch cycle chat"
     },
     {
         id: "previousTab",
         category: "tabs",
         label: "Previous tab",
         description: "Shows the tab to the left",
-        keywords: "previous tab switch cycle chat",
-        scope: "global"
+        keywords: "previous tab switch cycle chat"
     },
     {
         id: "goToTab1",
         category: "tabs",
         label: "Go to tab 1",
         description: "Shows the first tab",
-        keywords: "tab 1 switch jump go number",
-        scope: "global"
+        keywords: "tab 1 switch jump go number"
     },
     {
         id: "goToTab2",
         category: "tabs",
         label: "Go to tab 2",
         description: "Shows the second tab",
-        keywords: "tab 2 switch jump go number",
-        scope: "global"
+        keywords: "tab 2 switch jump go number"
     },
     {
         id: "goToTab3",
         category: "tabs",
         label: "Go to tab 3",
         description: "Shows the third tab",
-        keywords: "tab 3 switch jump go number",
-        scope: "global"
+        keywords: "tab 3 switch jump go number"
     },
     {
         id: "goToTab4",
         category: "tabs",
         label: "Go to tab 4",
         description: "Shows the fourth tab",
-        keywords: "tab 4 switch jump go number",
-        scope: "global"
+        keywords: "tab 4 switch jump go number"
     },
     {
         id: "goToTab5",
         category: "tabs",
         label: "Go to tab 5",
         description: "Shows the fifth tab",
-        keywords: "tab 5 switch jump go number",
-        scope: "global"
+        keywords: "tab 5 switch jump go number"
     },
     {
         id: "goToTab6",
         category: "tabs",
         label: "Go to tab 6",
         description: "Shows the sixth tab",
-        keywords: "tab 6 switch jump go number",
-        scope: "global"
+        keywords: "tab 6 switch jump go number"
     },
     {
         id: "goToTab7",
         category: "tabs",
         label: "Go to tab 7",
         description: "Shows the seventh tab",
-        keywords: "tab 7 switch jump go number",
-        scope: "global"
+        keywords: "tab 7 switch jump go number"
     },
     {
         id: "goToTab8",
         category: "tabs",
         label: "Go to tab 8",
         description: "Shows the eighth tab",
-        keywords: "tab 8 switch jump go number",
-        scope: "global"
+        keywords: "tab 8 switch jump go number"
     },
     {
         id: "goToLastTab",
         category: "tabs",
         label: "Go to last tab",
         description: "Shows the rightmost tab",
-        keywords: "tab last 9 switch jump go end",
-        scope: "global"
+        keywords: "tab last 9 switch jump go end"
     }
 ];

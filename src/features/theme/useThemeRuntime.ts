@@ -1,8 +1,7 @@
 import { useEffect } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { useSettingsStore } from "@/features/settings/store";
 import { isTauri } from "@/lib/platform";
-import { findTheme, useThemesStore } from "./store";
+import { useTheme, useThemesStore } from "./store";
 import { applyTheme } from "./themes";
 
 /**
@@ -11,12 +10,11 @@ import { applyTheme } from "./themes";
  * root.
  */
 export function useThemeRuntime() {
-    const name = useSettingsStore((s) => s.settings.appearance.theme);
-    const user = useThemesStore((s) => s.user);
+    const theme = useTheme();
 
     useEffect(() => {
-        applyTheme(findTheme(name, user));
-    }, [name, user]);
+        applyTheme(theme);
+    }, [theme]);
 
     useEffect(() => {
         const { load } = useThemesStore.getState();

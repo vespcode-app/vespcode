@@ -1,5 +1,6 @@
 import { Switch as SwitchPrimitive } from "@base-ui/react/switch";
 import { cn } from "@/lib/cn";
+import { withBase } from "./classNames";
 
 // Track padding is 2px, so the thumb travels (track width - 4px - thumb width), which
 // equals track width - track height. While pressed the thumb stretches by 4px (iOS-style),
@@ -42,7 +43,7 @@ export function Switch({ size = "md", className, ...props }: SwitchProps) {
     return (
         <SwitchPrimitive.Root
             data-slot="switch"
-            className={(state) =>
+            className={withBase(
                 cn(
                     "group relative inline-flex shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-[background-color] duration-150 ease-out",
                     "bg-hover hover:bg-border data-checked:bg-accent data-checked:hover:bg-accent/85",
@@ -51,9 +52,9 @@ export function Switch({ size = "md", className, ...props }: SwitchProps) {
                     "data-readonly:cursor-default data-readonly:hover:bg-hover data-readonly:data-checked:hover:bg-accent",
                     "data-disabled:cursor-not-allowed data-disabled:opacity-50 data-disabled:hover:bg-hover data-disabled:data-checked:hover:bg-accent",
                     sizes[size].root,
-                    typeof className === "function" ? className(state) : className,
-                )
-            }
+                ),
+                className,
+            )}
             {...props}
         >
             <SwitchPrimitive.Thumb

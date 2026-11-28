@@ -1,4 +1,4 @@
-import { use, useEffect, useRef, useState, type ReactNode } from "react";
+import { use, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import {
     ArrowLeftIcon,
     ChatCircleDotsIcon,
@@ -16,6 +16,15 @@ import type { InputPart } from "./fold";
 import { ChatCwd } from "./transcript/context";
 import { Markdown } from "./transcript/Markdown";
 import { shortPath } from "./transcript/tools";
+
+/** A line of one's own: an answer, or feedback on a plan. */
+const freeTextClassName = cn(
+    "h-9 rounded-md border border-dashed bg-transparent px-2.5 text-sm text-text outline-none",
+    "placeholder:text-muted/70 hover:border-muted/50 focus:border-solid focus:border-muted/60"
+);
+
+/** What the agent sent along to look at: a command, a path, a file's new text. */
+const detailClassName = "max-h-40 overflow-auto rounded-lg bg-raised px-3 py-2 font-mono text-xs leading-[18px]";
 
 function Heading({ icon, children }: { icon: ReactNode; children: ReactNode }) {
     return (
@@ -77,12 +86,10 @@ function ApprovalCard({
             <Heading icon={icon}>{request.title}</Heading>
             {request.reason && <p className="text-sm leading-6 text-text">{request.reason}</p>}
             {detail && (
-                <pre className="max-h-40 overflow-auto rounded-lg bg-raised px-3 py-2 font-mono text-xs leading-[18px] whitespace-pre-wrap text-text">
-                    {detail}
-                </pre>
+                <pre className={cn(detailClassName, "whitespace-pre-wrap text-text")}>{detail}</pre>
             )}
             {preview && (
-                <pre className="max-h-40 overflow-auto rounded-lg bg-raised px-3 py-2 font-mono text-xs leading-[18px] whitespace-pre text-success/90">
+                <pre className={cn(detailClassName, "whitespace-pre text-success/90")}>
                     {preview}
                 </pre>
             )}
@@ -164,7 +171,7 @@ function QuestionsCard({
         if (!last) setStep(step + 1);
     };
 
-    const onKeyDown = (event: React.KeyboardEvent) => {
+    const onKeyDown = (event: KeyboardEvent) => {
         if (event.target instanceof HTMLInputElement) return;
         const n = Number(event.key);
         if (Number.isInteger(n) && n >= 1 && n <= question.options.length) {
@@ -253,8 +260,8 @@ function QuestionsCard({
                     }}
                     placeholder="Something else…"
                     className={cn(
-                        "mt-1 h-9 min-w-0 rounded-md border border-dashed bg-transparent px-2.5 text-sm text-text outline-none transition-colors",
-                        "placeholder:text-muted/70 hover:border-muted/50 focus:border-solid focus:border-muted/60",
+                        freeTextClassName,
+                        "mt-1 min-w-0 transition-colors",
                         draft.custom.trim() ? "border-muted/60" : "border-border"
                     )}
                 />
@@ -291,7 +298,7 @@ function PlanCard({ plan, onAnswer }: { plan: string; onAnswer: (response: Input
                         onAnswer({ kind: "plan", approve: false, feedback: feedback.trim() });
                     }
                 }}
-                className="h-9 rounded-md border border-dashed border-border bg-transparent px-2.5 text-sm text-text outline-none placeholder:text-muted/70 hover:border-muted/50 focus:border-solid focus:border-muted/60"
+                className={cn(freeTextClassName, "border-border")}
             />
             <div className="flex items-center justify-end gap-2">
                 <Button

@@ -1,5 +1,5 @@
 import type { Message } from "@/proto";
-import { promptText } from "./text";
+import { messageText } from "./text";
 
 export type MinimapItem = {
     /** The prompt's message id; its turn is the transcript's `[data-turn]` with it. */
@@ -14,7 +14,7 @@ export function minimapItems(messages: Message[]): MinimapItem[] {
     const items: MinimapItem[] = [];
     for (const message of messages) {
         if (message.role === "user") {
-            if (promptText(message).trim() || message.attachments?.length) {
+            if (messageText(message).trim() || message.attachments?.length) {
                 items.push({ id: message.id, prompt: message });
             }
         } else if (items.length) {

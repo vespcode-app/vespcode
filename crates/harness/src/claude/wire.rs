@@ -388,7 +388,6 @@ pub(crate) fn stop_task_line(request_id: &str, task_id: &str) -> String {
     control_request_line(request_id, json!({ "subtype": "stop_task", "task_id": task_id }))
 }
 
-
 /// Asks how full the context is, from local estimates (no API calls).
 pub(crate) fn context_usage_line(request_id: &str) -> String {
     control_request_line(
@@ -456,12 +455,7 @@ pub(crate) fn deny(message: &str) -> Value {
 
 /// Switches the live process's permission mode.
 pub(crate) fn set_permission_mode_line(request_id: &str, mode: &str) -> String {
-    json!({
-        "type": "control_request",
-        "request_id": request_id,
-        "request": { "subtype": "set_permission_mode", "mode": mode },
-    })
-    .to_string()
+    control_request_line(request_id, json!({ "subtype": "set_permission_mode", "mode": mode }))
 }
 
 #[cfg(test)]

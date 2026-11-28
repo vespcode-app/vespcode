@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { errorMessage } from "@/lib/errors";
 import { Button } from "./Button";
 import { Modal } from "./Modal";
@@ -32,10 +32,12 @@ export function ConfirmDialog({
 }) {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
-
-    useEffect(() => {
+    // Each opening starts without the last one's failure.
+    const [wasOpen, setWasOpen] = useState(open);
+    if (open !== wasOpen) {
+        setWasOpen(open);
         if (open) setError(null);
-    }, [open]);
+    }
 
     const confirm = async () => {
         setBusy(true);

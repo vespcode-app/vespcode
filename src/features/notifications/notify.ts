@@ -1,5 +1,5 @@
 import { isPermissionGranted, requestPermission, sendNotification } from "@tauri-apps/plugin-notification";
-import { useChatsStore } from "@/features/chats/store";
+import { chatTitle, useChatsStore } from "@/features/chats/store";
 import { settings } from "@/features/settings/store";
 import { baseName } from "@/lib/paths";
 import { isTauri } from "@/lib/platform";
@@ -58,7 +58,7 @@ export function notify(kind: NotificationKind, chatId: string | null, test = fal
     playSound(prefs[SOUND[kind]], prefs.volume);
     if (prefs.desktop) {
         const chat = useChatsStore.getState().chats.find((c) => c.id === chatId);
-        const title = chat ? chat.title?.trim() || "New chat" : "Outcode";
+        const title = chat ? chatTitle(chat) : "Outcode";
         const body = chat ? `${BODY[kind]} · ${baseName(chat.cwd)}` : BODY[kind];
         void desktop(title, body);
     }

@@ -12,6 +12,8 @@ use serde_json::Value;
 use tauri::{AppHandle, State};
 use tauri_plugin_opener::OpenerExt;
 
+use crate::err;
+
 pub struct ThemesDir(pub PathBuf);
 
 /// Starter file, rewritten on every launch so it tracks the current keys.
@@ -39,10 +41,10 @@ impl ThemesDir {
     pub fn open(dir: PathBuf) -> std::io::Result<Self> {
         fs::create_dir_all(&dir)?;
         let template = dir.join(TEMPLATE_NAME);
-        if fs::read_to_string(&template).ok().as_deref() != Some(TEMPLATE) {
-            if let Err(e) = fs::write(&template, TEMPLATE) {
-                log::warn!("theme template {}: {e}", template.display());
-            }
+        if fs::read_to_string(&template).ok().as_deref() != Some(TEMPLATE)
+            && let Err(e) = fs::write(&template, TEMPLATE)
+        {
+            log::warn!("theme template {}: {e}", template.display());
         }
         Ok(Self(dir))
     }
@@ -90,8 +92,6 @@ pub fn themes_list(dir: State<'_, ThemesDir>) -> Vec<UserTheme> {
 /// Opens the themes folder in the OS file manager.
 #[tauri::command]
 pub fn themes_open_dir(app: AppHandle, dir: State<'_, ThemesDir>) -> Result<(), String> {
-    fs::create_dir_all(&dir.0).map_err(|e| e.to_string())?;
-    app.opener()
-        .open_path(dir.0.to_string_lossy(), None::<&str>)
-        .map_err(|e| e.to_string())
+    fs::create_dir_all(&dir.0).map_err(err)?;
+    app.opener().open_path(dir.0.to_string_lossy(), None::<&str>).map_err(err)
 }

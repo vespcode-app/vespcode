@@ -6,19 +6,20 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use outcode_proto::{
-    AccessMode, AgentEvent, ApprovalDecision, DoneStatus, InputRequest, InputResponse, McpServer, RunRequest,
-    ToolCall, UserInputOption, UserInputQuestion,
+    AccessMode, AgentEvent, ApprovalDecision, DoneStatus, InputRequest, InputResponse, McpServer, ReasoningLevel,
+    RunRequest, ToolCall, UserInputOption, UserInputQuestion,
 };
 use serde_json::{Map, Value, json};
 use tokio::process::Child;
 use tokio::sync::mpsc;
 use tokio::time::Instant;
 
-use super::models::{FAST_TIER, effort};
+use super::models::FAST_TIER;
 use super::normalize::{Normalizer, unwrap_shell};
 use super::rpc::{self, Client, Incoming, Server};
 use super::skills::{self, Builtin, Skill};
 use crate::cli::{StderrTail, sleep_until};
+use crate::jsonrpc::request_key;
 use crate::{Gone, Run, RunCommand, RunHandle, attachments, cli};
 
 /// How long an interrupted turn may take to report its end before the run
@@ -46,8 +47,8 @@ pub(super) fn start(launch: Launch) -> Run {
     let (events_tx, events) = mpsc::channel(256);
     let (handle, commands) = RunHandle::new();
     tokio::spawn(async move {
-        let cwd = working_dir(&launch.request.cwd);
-        let opened = match Server::start(&launch.exe, cwd.as_deref()).await {
+        let cwd = cli::working_dir(&launch.request.cwd);
+        let opened = match rpc::start(&launch.exe, cwd.as_deref()).await {
             Ok(server) => Session::open(server, &launch, cwd, events_tx.clone()).await,
             Err(e) => Err(e.to_string()),
         };
@@ -63,14 +64,6 @@ pub(super) fn start(launch: Launch) -> Run {
         }
     });
     Run { events, handle }
-}
-
-/// Where a run works: `cwd`, else the home folder.
-fn working_dir(cwd: &str) -> Option<PathBuf> {
-    match cwd.trim() {
-        "" => cli::home_dir(),
-        cwd => Some(PathBuf::from(cwd)),
-    }
 }
 
 struct Prompt {
@@ -281,7 +274,7 @@ impl Session {
             folder: request.cwd.clone(),
             access: if launch.text { AccessMode::Supervised } else { request.config.access },
             plan: request.config.plan && !launch.text,
-            effort: request.config.reasoning.map(effort),
+            effort: request.config.reasoning.map(ReasoningLevel::as_str),
             fast: request.config.fast_mode(),
             text: launch.text,
             skills,
@@ -873,7 +866,7 @@ impl Session {
                     return Ok(());
                 }
                 let questions = user_questions(params);
-                let request_id = request_key(&id);
+                let request_id = request_key("codex", &id);
                 self.pending.insert(request_id.clone(), Pending::Questions { rpc_id: id });
                 return self
                     .emit(AgentEvent::InputRequested {
@@ -901,7 +894,7 @@ impl Session {
             self.client.respond(&id, approval_response(&kind, ApprovalDecision::Allow));
             return Ok(());
         }
-        let request_id = request_key(&id);
+        let request_id = request_key("codex", &id);
         self.pending
             .insert(request_id.clone(), Pending::Approval { rpc_id: id, kind });
         self.emit(AgentEvent::InputRequested { request_id, request }).await
@@ -927,32 +920,13 @@ impl Session {
         } = self;
         drop(client); // Closes stdin: the server exits.
         let status = rpc::retire(&mut child).await;
-        if !in_flight {
-            return;
+        if in_flight {
+            cli::end_cut_turn(&events, closing, "Codex", &stderr, status).await;
         }
-        let status = if closing {
-            DoneStatus::Interrupted
-        } else {
-            let message = stderr.under(format!(
-                "Codex exited unexpectedly (exit code {}).",
-                cli::exit_code(status)
-            ));
-            let _ = events.send(AgentEvent::Error { message }).await;
-            DoneStatus::Errored
-        };
-        let _ = events.send(AgentEvent::Done { status }).await;
     }
 
     async fn emit(&self, event: AgentEvent) -> Result<(), Gone> {
         self.events.send(event).await.map_err(|_| Gone)
-    }
-}
-
-/// The UI's request id for a server request.
-fn request_key(id: &Value) -> String {
-    match id {
-        Value::String(s) => format!("codex-{s}"),
-        other => format!("codex-{other}"),
     }
 }
 
@@ -1099,6 +1073,5 @@ mod tests {
         assert_eq!(q[0].options[0].description, None);
         assert_eq!(q[0].options[1].description.as_deref(), Some("why"));
         assert!(q[1].options.is_empty());
-        assert_eq!(request_key(&json!(3)), "codex-3");
     }
 }

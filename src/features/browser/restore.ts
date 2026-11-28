@@ -1,4 +1,5 @@
 import { panelTabs, usePanelTabsStore } from "@/features/panel-tabs/store";
+import { errorMessage } from "@/lib/errors";
 import { toast } from "@/ui";
 import { browserApi, type BrowserTab } from "./api";
 import { isBlank, useBrowserStore } from "./store";
@@ -54,7 +55,7 @@ export function reviveBrowser(id: string) {
             .catch((error: unknown) => {
                 toast.error({
                     title: "Couldn't reopen the browser tab",
-                    description: error instanceof Error ? error.message : String(error)
+                    description: errorMessage(error)
                 });
             })
             .finally(() => reviving.delete(id));

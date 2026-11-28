@@ -2,12 +2,7 @@ import { createContext, use } from "react";
 import { Select as SelectPrimitive } from "@base-ui/react/select";
 import { CaretDownIcon, CaretUpDownIcon, CaretUpIcon, CheckIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/cn";
-
-type ClassName<State> = string | ((state: State) => string | undefined) | undefined;
-
-function withBase<State>(base: string, className: ClassName<State>) {
-    return (state: State) => cn(base, typeof className === "function" ? className(state) : className);
-}
+import { withBase } from "./classNames";
 
 // Trigger heights match Input and Button sizes (28-44) so they line up in a row.
 const triggerSizes = {

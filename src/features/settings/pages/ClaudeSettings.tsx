@@ -1,17 +1,15 @@
-import { useState } from "react";
-import { FolderOpenIcon } from "@phosphor-icons/react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { isTauri } from "@/lib/platform";
-import type { AccessMode } from "@/proto";
+import { claude } from "@/features/claude/store";
 import { ACCESS_MODES } from "@/features/composer/access";
 import { useComposerStore } from "@/features/composer/store";
-import { Button, Input, NumberField, Select } from "@/ui";
+import { isTauri } from "@/lib/platform";
+import { NumberField } from "@/ui";
 import { CommitInput, CommitTextarea } from "../CommitFields";
+import { OptionSelect, type Option } from "../OptionControls";
 import { SettingRow, SettingsSection } from "../SettingsSection";
-import { claude } from "@/features/claude/store";
-import { AccountSection, LocationRow, UsageSection } from "./ProviderSections";
 import { useSetting } from "../store";
 import type { IdleCompaction } from "../types";
+import { AccountSection, LocationRow, UsageSection } from "./ProviderSections";
 
 /**
  * Claude Code's settings under its header in Settings › Providers: its
@@ -59,7 +57,7 @@ function SessionsSection() {
     );
 }
 
-const IDLE_COMPACTION: { value: IdleCompaction; label: string }[] = [
+const IDLE_COMPACTION: Option<IdleCompaction>[] = [
     { value: "on-return", label: "When I return" },
     { value: "before-cache-expires", label: "Before the cache expires" },
     { value: "off", label: "Never" }
@@ -101,22 +99,12 @@ function ContextSection() {
                 keywords="compact compaction idle stale prompt cache expired expires return resume tokens cost"
                 setting={idle}
                 control={
-                    <Select
-                        items={IDLE_COMPACTION}
+                    <OptionSelect
+                        options={IDLE_COMPACTION}
                         value={idle.value}
-                        onValueChange={(next: IdleCompaction | null) => next && idle.set(next)}
-                    >
-                        <Select.Trigger aria-label="Compact idle chats">
-                            <Select.Value />
-                        </Select.Trigger>
-                        <Select.Content>
-                            {IDLE_COMPACTION.map((option) => (
-                                <Select.Item key={option.value} value={option.value}>
-                                    {option.label}
-                                </Select.Item>
-                            ))}
-                        </Select.Content>
-                    </Select>
+                        onChange={idle.set}
+                        label="Compact idle chats"
+                    />
                 }
             />
         </SettingsSection>
@@ -125,6 +113,10 @@ function ContextSection() {
 
 function BinarySection() {
     const binaryPath = useSetting("claude", "binaryPath");
+    const browse = async () => {
+        const picked = await open({ multiple: false, directory: false, title: "Claude binary" });
+        if (typeof picked === "string") binaryPath.set(picked);
+    };
 
     return (
         <SettingsSection title="Installation">
@@ -135,52 +127,18 @@ function BinarySection() {
                 keywords="claude code binary path executable cli location override"
                 setting={binaryPath}
                 controlClassName="w-72"
-                control={<PathInput value={binaryPath.value} onCommit={binaryPath.set} />}
+                control={
+                    <CommitInput
+                        value={binaryPath.value}
+                        placeholder="Auto-detect"
+                        label="Claude binary"
+                        onCommit={binaryPath.set}
+                        onBrowse={isTauri ? () => void browse() : undefined}
+                        browseLabel="Browse"
+                    />
+                }
             />
         </SettingsSection>
-    );
-}
-
-/** A path typed in (saved on blur or Enter) or picked from a file dialog. */
-function PathInput({ value, onCommit }: { value: string; onCommit: (value: string) => void }) {
-    const [draft, setDraft] = useState<string | null>(null);
-    const commit = () => {
-        if (draft !== null && draft.trim() !== value) onCommit(draft.trim());
-        setDraft(null);
-    };
-    const browse = async () => {
-        const picked = await open({ multiple: false, directory: false, title: "Claude binary" });
-        if (typeof picked === "string") onCommit(picked);
-    };
-
-    return (
-        <Input.Group>
-            <Input
-                value={draft ?? value}
-                placeholder="Auto-detect"
-                aria-label="Claude binary"
-                spellCheck={false}
-                onChange={(e) => setDraft(e.target.value)}
-                onBlur={commit}
-                onKeyDown={(e) => {
-                    if (e.key === "Enter") e.currentTarget.blur();
-                    if (e.key === "Escape") setDraft(null);
-                }}
-            />
-            {isTauri && (
-                <Input.Addon>
-                    <Button
-                        variant="ghost"
-                        size="icon-xs"
-                        aria-label="Browse"
-                        onClick={() => void browse()}
-                        className="size-6 text-muted hover:text-text"
-                    >
-                        <FolderOpenIcon />
-                    </Button>
-                </Input.Addon>
-            )}
-        </Input.Group>
     );
 }
 
@@ -197,28 +155,17 @@ function AccessSection() {
                 keywords="access permissions approval supervised auto accept edits full access default"
                 setting={access}
                 control={
-                    <Select
-                        items={items}
+                    <OptionSelect
+                        options={items}
                         value={access.value}
-                        onValueChange={(next: AccessMode | null) => {
-                            if (next === null) return;
+                        onChange={(next) => {
                             access.set(next);
                             // The next chat starts on the new default.
                             const picked = useComposerStore.getState().newChatConfig;
                             if (picked) useComposerStore.getState().setNewChatConfig({ ...picked, access: next });
                         }}
-                    >
-                        <Select.Trigger aria-label="Default access">
-                            <Select.Value />
-                        </Select.Trigger>
-                        <Select.Content>
-                            {items.map((item) => (
-                                <Select.Item key={item.value} value={item.value}>
-                                    {item.label}
-                                </Select.Item>
-                            ))}
-                        </Select.Content>
-                    </Select>
+                        label="Default access"
+                    />
                 }
             />
         </SettingsSection>

@@ -1,12 +1,7 @@
 import { Collapsible as CollapsiblePrimitive } from "@base-ui/react/collapsible";
 import { CaretDownIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/cn";
-
-type ClassName<State> = string | ((state: State) => string | undefined) | undefined;
-
-function withBase<State>(base: string, className: ClassName<State>) {
-    return (state: State) => cn(base, typeof className === "function" ? className(state) : className);
-}
+import { withBase } from "./classNames";
 
 /**
  * Section that shows and hides its content (Base UI's `Collapsible`). Compose with

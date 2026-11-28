@@ -3,7 +3,7 @@ import type { GitCommitDetail, GitHistoryCommit, GitHistoryPage } from "@/proto"
 import { compactToVisible, historyMatches } from "./graph";
 
 /** A page of history is this many commits. */
-export const PAGE_SIZE = 100;
+const PAGE_SIZE = 100;
 
 /**
  * Transport for the history and commit tabs (`src-tauri/src/git.rs`,

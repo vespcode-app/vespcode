@@ -1,5 +1,6 @@
 import { Separator as SeparatorPrimitive } from "@base-ui/react/separator";
 import { cn } from "@/lib/cn";
+import { withBase } from "./classNames";
 
 export interface SeparatorProps extends SeparatorPrimitive.Props {}
 
@@ -16,7 +17,7 @@ export function Separator({ orientation = "horizontal", className, children, ...
         <SeparatorPrimitive
             data-slot="separator"
             orientation={orientation}
-            className={(state) =>
+            className={withBase(
                 cn(
                     "shrink-0",
                     labeled
@@ -24,9 +25,9 @@ export function Separator({ orientation = "horizontal", className, children, ...
                         : orientation === "vertical"
                           ? "w-px self-stretch bg-border"
                           : "h-px w-full bg-border",
-                    typeof className === "function" ? className(state) : className,
-                )
-            }
+                ),
+                className,
+            )}
             {...props}
         >
             {labeled ? children : null}

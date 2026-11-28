@@ -27,7 +27,7 @@ import { searchExtension } from "./search";
 import { editorTheme } from "./theme";
 
 /** What's wrong with an open file now. */
-export type DocStatus =
+type DocStatus =
     | { kind: "saveFailed"; message: string }
     /** A save found the file changed since it was read. */
     | { kind: "conflict" }

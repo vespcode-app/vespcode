@@ -43,6 +43,25 @@ async function watch<T>(
 }
 
 /**
+ * Starts a watch from an effect: the returned function stops it, even when
+ * it runs before the watch is registered. A failure is logged under `label`.
+ */
+export function startWatch(watching: Promise<Unwatch>, label: string): Unwatch {
+    let stopped = false;
+    let unwatch: Unwatch | undefined;
+    void watching
+        .then((stop) => {
+            if (stopped) stop();
+            else unwatch = stop;
+        })
+        .catch((error: unknown) => console.warn(label, error));
+    return () => {
+        stopped = true;
+        unwatch?.();
+    };
+}
+
+/**
  * The one way the UI talks to chats; components never call `backend()` for
  * them. Under `bun run dev` an in-memory stand-in (`dev.ts`) answers, its
  * turns scripted.

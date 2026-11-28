@@ -1,7 +1,7 @@
 import type { Catalog, ChatConfig, HarnessId } from "@/proto";
 import { useComposerStore } from "@/features/composer/store";
 import { defaultConfig, ModelPicker, useCatalog } from "@/features/models";
-import { SegmentedControl, Select } from "@/ui";
+import { OptionSegments, OptionSelect, type Option } from "../OptionControls";
 import { SettingRow, SettingsSection, SwitchRow } from "../SettingsSection";
 import { useSetting, useSettingsStore } from "../store";
 import {
@@ -149,10 +149,17 @@ function TextGenerationSection() {
     );
 }
 
-const TOOL_CALLS: { value: ToolCalls; label: string }[] = [
+const TOOL_CALLS: Option<ToolCalls>[] = [
     { value: "all", label: "Show all" },
     { value: "hide-successful", label: "Hide successful" },
     { value: "final-only", label: "Final reply only" }
+];
+
+const WIDTHS: Option<TranscriptWidth>[] = [
+    { value: "narrow", label: "Narrow" },
+    { value: "default", label: "Default" },
+    { value: "wide", label: "Wide" },
+    { value: "full", label: "Full" }
 ];
 
 function TranscriptSection() {
@@ -171,17 +178,7 @@ function TranscriptSection() {
                 setting={width}
                 controlClassName="w-auto"
                 control={
-                    <SegmentedControl
-                        size="xs"
-                        value={width.value}
-                        onValueChange={(value) => width.set(value as TranscriptWidth)}
-                        aria-label="Transcript width"
-                    >
-                        <SegmentedControl.Item value="narrow">Narrow</SegmentedControl.Item>
-                        <SegmentedControl.Item value="default">Default</SegmentedControl.Item>
-                        <SegmentedControl.Item value="wide">Wide</SegmentedControl.Item>
-                        <SegmentedControl.Item value="full">Full</SegmentedControl.Item>
-                    </SegmentedControl>
+                    <OptionSegments options={WIDTHS} value={width.value} onChange={width.set} label="Transcript width" />
                 }
             />
             <SwitchRow
@@ -196,22 +193,7 @@ function TranscriptSection() {
                 keywords="tool calls visibility hide successful failed final reply only answer thinking transcript"
                 setting={toolCalls}
                 control={
-                    <Select
-                        items={TOOL_CALLS}
-                        value={toolCalls.value}
-                        onValueChange={(next: ToolCalls | null) => next && toolCalls.set(next)}
-                    >
-                        <Select.Trigger aria-label="Tool calls">
-                            <Select.Value />
-                        </Select.Trigger>
-                        <Select.Content>
-                            {TOOL_CALLS.map((option) => (
-                                <Select.Item key={option.value} value={option.value}>
-                                    {option.label}
-                                </Select.Item>
-                            ))}
-                        </Select.Content>
-                    </Select>
+                    <OptionSelect options={TOOL_CALLS} value={toolCalls.value} onChange={toolCalls.set} label="Tool calls" />
                 }
             />
             <SwitchRow
@@ -230,6 +212,23 @@ function TranscriptSection() {
     );
 }
 
+const DIFF_STYLES: Option<DiffStyle>[] = [
+    { value: "unified", label: "Unified" },
+    { value: "split", label: "Split" }
+];
+
+const INDICATORS: Option<DiffIndicators>[] = [
+    { value: "classic", label: "+ / −" },
+    { value: "bars", label: "Bars" },
+    { value: "none", label: "None" }
+];
+
+const INLINE_CHANGES: Option<InlineChanges>[] = [
+    { value: "word", label: "Words" },
+    { value: "char", label: "Characters" },
+    { value: "off", label: "Off" }
+];
+
 function DiffsSection() {
     const wrap = useSetting("diffs", "wrapLines");
     const indicators = useSetting("diffs", "indicators");
@@ -245,15 +244,7 @@ function DiffsSection() {
                 setting={style}
                 controlClassName="w-auto"
                 control={
-                    <SegmentedControl
-                        size="xs"
-                        value={style.value}
-                        onValueChange={(value) => style.set(value as DiffStyle)}
-                        aria-label="Changes layout"
-                    >
-                        <SegmentedControl.Item value="unified">Unified</SegmentedControl.Item>
-                        <SegmentedControl.Item value="split">Split</SegmentedControl.Item>
-                    </SegmentedControl>
+                    <OptionSegments options={DIFF_STYLES} value={style.value} onChange={style.set} label="Changes layout" />
                 }
             />
             <SwitchRow
@@ -269,16 +260,12 @@ function DiffsSection() {
                 setting={indicators}
                 controlClassName="w-auto"
                 control={
-                    <SegmentedControl
-                        size="xs"
+                    <OptionSegments
+                        options={INDICATORS}
                         value={indicators.value}
-                        onValueChange={(value) => indicators.set(value as DiffIndicators)}
-                        aria-label="Change markers"
-                    >
-                        <SegmentedControl.Item value="classic">+ / −</SegmentedControl.Item>
-                        <SegmentedControl.Item value="bars">Bars</SegmentedControl.Item>
-                        <SegmentedControl.Item value="none">None</SegmentedControl.Item>
-                    </SegmentedControl>
+                        onChange={indicators.set}
+                        label="Change markers"
+                    />
                 }
             />
             <SettingRow
@@ -288,23 +275,19 @@ function DiffsSection() {
                 setting={inline}
                 controlClassName="w-auto"
                 control={
-                    <SegmentedControl
-                        size="xs"
+                    <OptionSegments
+                        options={INLINE_CHANGES}
                         value={inline.value}
-                        onValueChange={(value) => inline.set(value as InlineChanges)}
-                        aria-label="Inline changes"
-                    >
-                        <SegmentedControl.Item value="word">Words</SegmentedControl.Item>
-                        <SegmentedControl.Item value="char">Characters</SegmentedControl.Item>
-                        <SegmentedControl.Item value="off">Off</SegmentedControl.Item>
-                    </SegmentedControl>
+                        onChange={inline.set}
+                        label="Inline changes"
+                    />
                 }
             />
         </SettingsSection>
     );
 }
 
-const BUSY_SEND: { value: BusySend; label: string }[] = [
+const BUSY_SEND: Option<BusySend>[] = [
     { value: "queue", label: "Queue" },
     { value: "after-tool", label: "Steer" },
     { value: "interrupt", label: "Interrupt" }
@@ -322,22 +305,12 @@ function SendingSection() {
                 keywords="busy send queue steer interrupt follow up while working after tool call"
                 setting={busySend}
                 control={
-                    <Select
-                        items={BUSY_SEND}
+                    <OptionSelect
+                        options={BUSY_SEND}
                         value={busySend.value}
-                        onValueChange={(next: BusySend | null) => next && busySend.set(next)}
-                    >
-                        <Select.Trigger aria-label="While the agent works">
-                            <Select.Value />
-                        </Select.Trigger>
-                        <Select.Content>
-                            {BUSY_SEND.map((option) => (
-                                <Select.Item key={option.value} value={option.value}>
-                                    {option.label}
-                                </Select.Item>
-                            ))}
-                        </Select.Content>
-                    </Select>
+                        onChange={busySend.set}
+                        label="While the agent works"
+                    />
                 }
             />
             <SwitchRow

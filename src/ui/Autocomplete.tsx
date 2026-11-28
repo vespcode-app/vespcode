@@ -2,12 +2,7 @@ import { createContext, use, type ReactNode } from "react";
 import { Autocomplete as AutocompletePrimitive } from "@base-ui/react/autocomplete";
 import { CaretUpDownIcon, XIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/cn";
-
-type ClassName<State> = string | ((state: State) => string | undefined) | undefined;
-
-function withBase<State>(base: string, className: ClassName<State>) {
-    return (state: State) => cn(base, typeof className === "function" ? className(state) : className);
-}
+import { withBase } from "./classNames";
 
 // Heights match Input and Button sizes (28-44). The trailing buttons are pulled toward
 // the border so their inset roughly matches the vertical one, like Input.Group.

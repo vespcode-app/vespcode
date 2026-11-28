@@ -21,7 +21,7 @@ use outcode_proto::{
 };
 use rusqlite::{Connection, OptionalExtension, params};
 
-pub use journal::{Journal, JournalLine};
+use journal::{Journal, JournalLine};
 
 /// How often a streaming message is saved while only deltas arrive. The
 /// journal has every delta regardless.
@@ -94,11 +94,7 @@ impl Store {
     }
 
     fn db(&self) -> MutexGuard<'_, Connection> {
-        self.db.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    pub fn journal(&self) -> &Journal {
-        &self.journal
+        lock(&self.db)
     }
 
     // Chats
@@ -175,10 +171,6 @@ impl Store {
         )
     }
 
-    pub fn message(&self, id: &str) -> Result<Option<Message>> {
-        query_one(&self.db(), "SELECT data FROM messages WHERE id = ?1", id)
-    }
-
     /// Copies `messages` to the end of `chat_id`'s, in order, under new ids;
     /// all of them or none. Returns the copies.
     pub fn copy_messages(&self, chat_id: &str, messages: &[Message]) -> Result<Vec<Message>> {
@@ -189,24 +181,14 @@ impl Store {
         let mut db = self.db();
         let tx = db.transaction()?;
         for message in &copies {
-            let status = message.status.map(status_text).transpose()?;
-            tx.execute(
-                "INSERT INTO messages (id, chat_id, status, data) VALUES (?1, ?2, ?3, ?4)",
-                params![message.id, chat_id, status, serde_json::to_string(message)?],
-            )?;
+            upsert_message(&tx, chat_id, message)?;
         }
         tx.commit()?;
         Ok(copies)
     }
 
     fn save_message(&self, chat_id: &str, message: &Message) -> Result<()> {
-        let status = message.status.map(status_text).transpose()?;
-        self.db().execute(
-            "INSERT INTO messages (id, chat_id, status, data) VALUES (?1, ?2, ?3, ?4)
-             ON CONFLICT(id) DO UPDATE SET status = excluded.status, data = excluded.data",
-            params![message.id, chat_id, status, serde_json::to_string(message)?],
-        )?;
-        Ok(())
+        upsert_message(&self.db(), chat_id, message)
     }
 
     // Turns
@@ -429,6 +411,17 @@ fn query_one<T: serde::de::DeserializeOwned>(
         .transpose()
 }
 
+/// Saves `message` as one of `chat_id`'s; an existing row keeps its place.
+fn upsert_message(db: &Connection, chat_id: &str, message: &Message) -> Result<()> {
+    let status = message.status.map(status_text).transpose()?;
+    db.execute(
+        "INSERT INTO messages (id, chat_id, status, data) VALUES (?1, ?2, ?3, ?4)
+         ON CONFLICT(id) DO UPDATE SET status = excluded.status, data = excluded.data",
+        params![message.id, chat_id, status, serde_json::to_string(message)?],
+    )?;
+    Ok(())
+}
+
 /// A status as its query column holds it: its JSON string.
 fn status_text(status: impl serde::Serialize) -> Result<String> {
     Ok(serde_json::to_value(status)?
@@ -569,26 +562,27 @@ mod tests {
         );
         let chat = store.chat(&chat.id).unwrap().unwrap();
         assert_eq!(chat.session_id.as_deref(), Some("s1"));
-        assert_eq!(store.journal().read(&chat.id).unwrap().len(), 6);
+        assert_eq!(store.journal.read(&chat.id).unwrap().len(), 6);
     }
 
     #[test]
     fn recover_rebuilds_an_interrupted_turn_from_its_journal() {
         let dir = tempfile::tempdir().unwrap();
-        let message_id = {
+        let (chat_id, message_id) = {
             let store = Store::open(dir.path()).unwrap();
             let chat = store.create_chat("/a", ChatConfig::default()).unwrap();
             let (mut turn, _) = store.start_turn(&chat.id, Some("hello"), Vec::new()).unwrap();
             store.record(&mut turn, &text("partial ")).unwrap();
             // Within the save interval: journaled, not yet saved.
             store.record(&mut turn, &text("reply")).unwrap();
-            turn.assistant.id.clone()
+            (chat.id, turn.assistant.id.clone())
             // Dropped without a Done: Outcode "crashed".
         };
 
         let store = Store::open(dir.path()).unwrap();
         assert_eq!(store.recover().unwrap(), vec![message_id.clone()]);
-        let message = store.message(&message_id).unwrap().unwrap();
+        let messages = store.messages(&chat_id).unwrap();
+        let message = messages.iter().find(|m| m.id == message_id).unwrap();
         assert_eq!(message.status, Some(MessageStatus::Aborted));
         assert!(
             matches!(&message.parts[0], MessagePart::Text { text, .. } if text == "partial reply")

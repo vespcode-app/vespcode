@@ -31,7 +31,7 @@
 //! - Models come from `model/list`, cached and refreshed in the background;
 //!   until the first answer, from the CLI's own `models_cache.json`.
 //! - ⚠ App-servers starting together race on `$CODEX_HOME`'s SQLite and one
-//!   dies: they start one at a time, with retries ([`rpc::Server::start`]).
+//!   dies: they start one at a time, with retries ([`rpc::start`]).
 //!
 //! [`AgentEvent::Subagent`]: outcode_proto::AgentEvent::Subagent
 //! [`AgentEvent::PromptSuggestion`]: outcode_proto::AgentEvent::PromptSuggestion
@@ -54,7 +54,6 @@ use outcode_proto::{Catalog, ChatConfig, HarnessId, RunRequest, SlashCommand};
 use serde_json::json;
 
 use crate::{BoxFuture, Harness, HarnessError, Run, cli};
-use rpc::Server;
 use skills::Skill;
 
 const NAME: &str = "codex";
@@ -65,7 +64,7 @@ const PROBE_TIMEOUT: Duration = Duration::from_secs(30);
 /// Codex as a [`Harness`]. Its [`Options`] are read as each call starts.
 pub struct Codex {
     options: Box<dyn Fn() -> Options + Send + Sync>,
-    models: models::Cache,
+    models: crate::models::Cache,
     /// Each folder's skills, as the last run or probe there listed them.
     skills: Arc<Mutex<HashMap<String, Vec<Skill>>>>,
     /// When each folder's skills were last probed.
@@ -85,7 +84,7 @@ impl Codex {
     pub fn new(options: impl Fn() -> Options + Send + Sync + 'static) -> Self {
         Self {
             options: Box::new(options),
-            models: models::Cache::default(),
+            models: Default::default(),
             skills: Arc::default(),
             probes: Arc::default(),
         }
@@ -101,12 +100,12 @@ impl Codex {
         let Some(level) = config.reasoning else {
             return;
         };
-        let Some(models) = self.models.models() else {
+        let Some(models) = models::models(&self.models) else {
             return;
         };
         let id = config.model.clone().filter(|m| !m.is_empty()).or(models.default.clone());
         if let Some(model) = id.as_deref().and_then(|id| models.get(id)) {
-            config.reasoning = models::closest_level(&model.reasoning_levels, level);
+            config.reasoning = crate::models::closest_level(&model.reasoning_levels, level);
         }
     }
 
@@ -130,14 +129,9 @@ impl Harness for Codex {
     fn catalog(&self) -> Catalog {
         let exe = self.exe().ok();
         if let Some(exe) = &exe {
-            self.models.refresh(exe);
+            models::refresh(&self.models, exe);
         }
-        let models = self.models.models().unwrap_or_default();
-        Catalog {
-            installed: exe.is_some(),
-            default_model: models.default,
-            models: models.models,
-        }
+        models::models(&self.models).unwrap_or_default().catalog(exe.is_some())
     }
 
     fn run(&self, mut request: RunRequest) -> Result<Run, HarnessError> {
@@ -149,18 +143,7 @@ impl Harness for Codex {
     /// its base instructions, in an empty scratch folder; anything it asks
     /// is refused.
     fn run_text(&self, prompt: String, model: Option<&str>) -> Result<Run, HarnessError> {
-        let scratch = std::env::temp_dir().join("outcode-text");
-        std::fs::create_dir_all(&scratch).map_err(|e| HarnessError::Spawn(NAME, e))?;
-        let request = RunRequest {
-            cwd: scratch.to_string_lossy().into_owned(),
-            prompt,
-            config: ChatConfig {
-                model: model.filter(|m| !m.is_empty()).map(Into::into),
-                ..ChatConfig::default()
-            },
-            ..RunRequest::default()
-        };
-        self.start(request, true)
+        self.start(crate::text_request(NAME, prompt, model)?, true)
     }
 
     /// The built-in commands and the skills of `cwd`: `skills/list` on an
@@ -178,9 +161,8 @@ impl Harness for Codex {
                 return Ok(skills::commands(known));
             }
             let exe = self.exe()?;
-            let dir = (!cwd.trim().is_empty()).then(|| PathBuf::from(cwd)).or_else(cli::home_dir);
             let params = json!({ "cwds": [cwd] });
-            let result = Server::one_shot(&exe, dir.as_deref(), "skills/list", params, PROBE_TIMEOUT)
+            let result = rpc::one_shot(&exe, cli::working_dir(cwd).as_deref(), "skills/list", params, PROBE_TIMEOUT)
                 .await
                 .map_err(HarnessError::Probe)?;
             let listed = skills::parse(&result);
@@ -194,31 +176,26 @@ impl Harness for Codex {
 /// The `codex` binary: `binary` when given, else on PATH or where its
 /// installers put it.
 pub fn find(binary: Option<&Path>) -> Result<PathBuf, HarnessError> {
-    if let Some(binary) = binary {
-        return if binary.is_file() {
-            Ok(binary.to_owned())
+    cli::find(NAME, binary, || {
+        let mut paths = Vec::new();
+        if cfg!(windows) {
+            if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+                paths.push(PathBuf::from(local).join(r"Programs\OpenAI\Codex\bin\codex.exe"));
+            }
+            if let Some(appdata) = std::env::var_os("APPDATA") {
+                paths.push(PathBuf::from(appdata).join(r"npm\codex.cmd"));
+            }
         } else {
-            Err(HarnessError::BinaryMissing(binary.display().to_string()))
-        };
-    }
-    let mut paths = Vec::new();
-    if cfg!(windows) {
-        if let Some(local) = std::env::var_os("LOCALAPPDATA") {
-            paths.push(PathBuf::from(local).join(r"Programs\OpenAI\Codex\bin\codex.exe"));
+            if let Some(home) = cli::home_dir() {
+                paths.push(home.join(".local/bin/codex"));
+                paths.push(home.join(".codex/bin/codex"));
+                paths.push(home.join(".npm-global/bin/codex"));
+            }
+            paths.push("/opt/homebrew/bin/codex".into());
+            paths.push("/usr/local/bin/codex".into());
         }
-        if let Some(appdata) = std::env::var_os("APPDATA") {
-            paths.push(PathBuf::from(appdata).join(r"npm\codex.cmd"));
-        }
-    } else {
-        if let Some(home) = cli::home_dir() {
-            paths.push(home.join(".local/bin/codex"));
-            paths.push(home.join(".codex/bin/codex"));
-            paths.push(home.join(".npm-global/bin/codex"));
-        }
-        paths.push("/opt/homebrew/bin/codex".into());
-        paths.push("/usr/local/bin/codex".into());
-    }
-    cli::find(NAME, paths).ok_or(HarnessError::NotInstalled(NAME))
+        paths
+    })
 }
 
 #[cfg(test)]

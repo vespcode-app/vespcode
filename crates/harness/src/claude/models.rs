@@ -2,8 +2,10 @@
 
 use std::path::Path;
 
-use outcode_proto::{Catalog, ChatConfig, Model, ModelOption, ModelOptionChoice, ReasoningLevel};
+use outcode_proto::{Catalog, ChatConfig, Model, ReasoningLevel};
 use serde_json::{Map, Value};
+
+use crate::models::fast_mode_option;
 
 /// `--effort` levels, lowest first.
 const EFFORTS: [ReasoningLevel; 5] = [
@@ -13,16 +15,6 @@ const EFFORTS: [ReasoningLevel; 5] = [
     ReasoningLevel::XHigh,
     ReasoningLevel::Max,
 ];
-
-fn effort(level: ReasoningLevel) -> &'static str {
-    match level {
-        ReasoningLevel::Low => "low",
-        ReasoningLevel::Medium => "medium",
-        ReasoningLevel::High => "high",
-        ReasoningLevel::XHigh => "xhigh",
-        ReasoningLevel::Max => "max",
-    }
-}
 
 fn model(id: &str, label: &str, description: &str, reasoning: &[ReasoningLevel]) -> Model {
     Model {
@@ -34,22 +26,10 @@ fn model(id: &str, label: &str, description: &str, reasoning: &[ReasoningLevel])
     }
 }
 
-fn choice(id: &str, label: &str) -> ModelOptionChoice {
-    ModelOptionChoice {
-        id: id.into(),
-        label: label.into(),
-    }
-}
-
 /// An Opus model: these take fast mode (Claude's `fastMode` setting).
 fn opus(id: &str, label: &str, description: &str) -> Model {
     Model {
-        options: vec![ModelOption {
-            id: ChatConfig::FAST_MODE.into(),
-            label: "Fast mode".into(),
-            choices: vec![choice("off", "Off"), choice("on", "On")],
-            default_choice: "off".into(),
-        }],
+        options: vec![fast_mode_option()],
         ..model(id, label, description, &EFFORTS)
     }
 }
@@ -92,7 +72,7 @@ pub(super) fn config_args(config: &ChatConfig, auto_compact_window: Option<u32>)
         args.extend(["--model".into(), model.into()]);
     }
     if let Some(level) = config.reasoning {
-        args.extend(["--effort".into(), effort(level).into()]);
+        args.extend(["--effort".into(), level.as_str().into()]);
     }
     let mut settings = Map::new();
     if config.fast_mode() {

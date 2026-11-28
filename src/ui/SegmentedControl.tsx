@@ -2,6 +2,7 @@ import { createContext, useContext, useLayoutEffect, useRef } from "react";
 import { Radio } from "@base-ui/react/radio";
 import { RadioGroup } from "@base-ui/react/radio-group";
 import { cn } from "@/lib/cn";
+import { withBase } from "./classNames";
 
 // Root heights match Button (28-44); items fill the root minus its 1px border and 2px padding.
 const sizes = {
@@ -102,13 +103,13 @@ export function SegmentedControl<Value = string>({ size = "sm", className, child
         <SizeContext.Provider value={size}>
             <RadioGroup<Value>
                 data-slot="segmented-control"
-                className={(state) =>
+                className={withBase(
                     cn(
                         "group/segmented-control relative isolate inline-flex w-fit items-stretch rounded-md border border-border bg-raised p-0.5",
                         sizes[size].root,
-                        typeof className === "function" ? className(state) : className,
-                    )
-                }
+                    ),
+                    className,
+                )}
                 {...props}
             >
                 <span
@@ -140,7 +141,7 @@ function SegmentedControlItem<Value = string>({ iconOnly, className, ...props }:
     return (
         <Radio.Root<Value>
             data-slot="segmented-control-item"
-            className={(state) =>
+            className={withBase(
                 cn(
                     "relative inline-flex flex-1 cursor-pointer select-none items-center justify-center whitespace-nowrap rounded-sm font-medium text-muted",
                     "transition-[color] duration-150 ease-out hover:text-text data-checked:text-text",
@@ -150,9 +151,9 @@ function SegmentedControlItem<Value = string>({ iconOnly, className, ...props }:
                     "[&_svg]:pointer-events-none [&_svg]:shrink-0",
                     sizes[size].item,
                     iconOnly && "aspect-square flex-none px-0",
-                    typeof className === "function" ? className(state) : className,
-                )
-            }
+                ),
+                className,
+            )}
             {...props}
         />
     );

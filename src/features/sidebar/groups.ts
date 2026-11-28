@@ -5,7 +5,7 @@ import type { Chat } from "@/proto";
 import { LIVE, type LiveStatus } from "./status";
 import { isUnread, useSidebarStore } from "./store";
 
-export type ProjectGroup = { path: string; chats: Chat[] };
+type ProjectGroup = { path: string; chats: Chat[] };
 
 export type SidebarGroups = {
     /** Every project in `useProjects` order, then folders that only chats remember. */

@@ -26,12 +26,15 @@ use std::time::Duration;
 
 use outcode_engine::Engine;
 use outcode_mcp::{Ctx, Host, Tools};
-use outcode_proto::{Chat, SecretRequest};
+use outcode_proto::{Attachment, Chat, SecretRequest};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager, State};
 use tokio::sync::oneshot;
+
+use crate::chat::DataDir;
+use crate::err;
 
 const MAX_IMAGE: u64 = 20 * 1024 * 1024;
 const MAX_SVG: usize = 2 * 1024 * 1024;
@@ -153,12 +156,23 @@ fn calling_chat(app: &AppHandle, ctx: &Ctx) -> Result<Chat, String> {
     engine(app)?
         .store()
         .chat(id)
-        .map_err(|e| e.to_string())?
+        .map_err(err)?
         .ok_or_else(|| format!("Chat {id} no longer exists."))
 }
 
 fn args<T: DeserializeOwned>(args: Value) -> Result<T, String> {
     serde_json::from_value(args).map_err(|e| format!("Bad arguments: {e}"))
+}
+
+/// A path an agent gave: absolute, or relative to the chat's folder.
+fn chat_path(chat: &Chat, path: &str) -> PathBuf {
+    let file = PathBuf::from(path.trim());
+    if file.is_relative() { Path::new(chat.work_dir()).join(file) } else { file }
+}
+
+/// Keeps a copy of a file to show in the chat.
+fn save_attachment(app: &AppHandle, name: &str, bytes: &[u8]) -> Result<Attachment, String> {
+    engine(app)?.store().save_attachment(name, bytes).map_err(err)
 }
 
 #[derive(Deserialize)]
@@ -170,16 +184,12 @@ struct ImageArgs {
 
 async fn show_image(app: AppHandle, ctx: Ctx, raw: Value) -> Result<Value, String> {
     let ImageArgs { path, caption } = args(raw)?;
-    let chat = calling_chat(&app, &ctx)?;
-    let mut file = PathBuf::from(path.trim());
-    if file.is_relative() {
-        file = Path::new(chat.work_dir()).join(file);
-    }
+    let file = chat_path(&calling_chat(&app, &ctx)?, &path);
     let meta = tokio::fs::metadata(&file).await.map_err(|e| format!("{}: {e}", file.display()))?;
     if !meta.is_file() || meta.len() > MAX_IMAGE {
         return Err(format!("{} isn't an image file of 20 MB or less.", file.display()));
     }
-    let bytes = tokio::fs::read(&file).await.map_err(|e| e.to_string())?;
+    let bytes = tokio::fs::read(&file).await.map_err(err)?;
     let name = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "image".into());
     let is_svg = name.to_ascii_lowercase().ends_with(".svg");
     if outcode_harness::attachments::image_type(&bytes).is_none() && !is_svg {
@@ -206,7 +216,7 @@ async fn show_svg(app: AppHandle, ctx: Ctx, raw: Value) -> Result<Value, String>
 
 /// Keeps a copy of what's shown; the transcript draws it from the result.
 fn shown(app: &AppHandle, name: &str, bytes: &[u8], caption: Option<String>) -> Result<Value, String> {
-    let mut attachment = engine(app)?.store().save_attachment(name, bytes).map_err(|e| e.to_string())?;
+    let mut attachment = save_attachment(app, name, bytes)?;
     if name.to_ascii_lowercase().ends_with(".svg") {
         attachment.mime_type = "image/svg+xml".into();
     }
@@ -280,10 +290,7 @@ async fn render_html(app: AppHandle, ctx: Ctx, raw: Value) -> Result<Value, Stri
     if !problems.is_empty() {
         return Err(problems.join(" "));
     }
-    let attachment = engine(&app)?
-        .store()
-        .save_attachment("page.html", html.as_bytes())
-        .map_err(|e| e.to_string())?;
+    let attachment = save_attachment(&app, "page.html", html.as_bytes())?;
     Ok(json!({
         "shown": SHOWN,
         "attachment": attachment,
@@ -311,7 +318,7 @@ async fn request_secret(app: AppHandle, ctx: Ctx, raw: Value) -> Result<Value, S
     let SecretArgs { label, reason, placeholder, timeout_sec } = args(raw)?;
     let chat = calling_chat(&app, &ctx)?;
     let engine = engine(&app)?;
-    let id = uuid_like();
+    let id = outcode_store::new_id();
     let (tx, rx) = oneshot::channel();
     app.state::<SecretRequests>().0.lock().unwrap().insert(id.clone(), tx);
     engine.open_secret_request(
@@ -332,16 +339,11 @@ async fn request_secret(app: AppHandle, ctx: Ctx, raw: Value) -> Result<Value, S
         Ok(Ok(None)) | Ok(Err(_)) => return Err("The user declined to give it.".into()),
         Err(_) => return Err("The user didn't answer in time.".into()),
     };
-    let dir = app
-        .path()
-        .home_dir()
-        .map_err(|e| e.to_string())?
-        .join(if app.config().identifier.ends_with(".dev") { ".outcode.dev" } else { ".outcode" })
-        .join("secrets")
-        .join(&chat.id);
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let data_dir = app.try_state::<DataDir>().ok_or("Outcode is still starting.")?;
+    let dir = data_dir.0.join("secrets").join(&chat.id);
+    std::fs::create_dir_all(&dir).map_err(err)?;
     let file = dir.join(&id);
-    write_private(&file, value.as_bytes()).map_err(|e| e.to_string())?;
+    write_private(&file, value.as_bytes()).map_err(err)?;
     Ok(json!({
         "file": file.display().to_string(),
         "note": "Read it inside your commands; never print, echo or copy it.",
@@ -362,10 +364,6 @@ fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     options.open(path)?.write_all(bytes)
 }
 
-fn uuid_like() -> String {
-    outcode_store::new_id()
-}
-
 /// The user's answer to a secret card; `None` declines.
 #[tauri::command]
 pub fn secret_answer(requests: State<'_, SecretRequests>, id: String, value: Option<String>) -> Result<(), String> {
@@ -373,7 +371,6 @@ pub fn secret_answer(requests: State<'_, SecretRequests>, id: String, value: Opt
     let _ = sender.send(value.filter(|v| !v.is_empty()));
     Ok(())
 }
-
 
 #[cfg(test)]
 mod tests {

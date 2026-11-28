@@ -12,21 +12,13 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use outcode_proto::{FileText, LineEnding, ReadOnlyReason, WriteOutcome};
 use tauri::ipc::Response;
 
+use crate::{blocking, err};
+
 /// Past this a file is shown but not editable.
 const MAX_EDITABLE: u64 = 1024 * 1024;
 /// Past this a file's text isn't read at all.
 const MAX_PREVIEW: u64 = 8 * 1024 * 1024;
 const BOM: &[u8] = b"\xEF\xBB\xBF";
-
-fn err(error: impl std::fmt::Display) -> String {
-    error.to_string()
-}
-
-async fn blocking<T: Send + 'static>(
-    work: impl FnOnce() -> Result<T, String> + Send + 'static,
-) -> Result<T, String> {
-    tauri::async_runtime::spawn_blocking(work).await.map_err(err)?
-}
 
 /// Enough to tell versions of a file apart within a run (not a checksum).
 fn hash(bytes: &[u8]) -> String {

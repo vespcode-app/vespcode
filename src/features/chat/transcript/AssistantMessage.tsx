@@ -6,12 +6,12 @@ import { useCopy } from "@/lib/clipboard";
 import { cn } from "@/lib/cn";
 import { formatElapsed, useNow } from "@/lib/time";
 import { useSettingsStore } from "@/features/settings";
-import { Tooltip } from "@/ui";
 import { pendingInput } from "../fold";
 import { foldText } from "../find";
 import { FindNeedle, LiveTasks } from "./context";
 import { lineClassName, panelTransition, verbClassName } from "./line";
 import { drawsAny, endsInGroup } from "./blocks";
+import { ReplyAction } from "./ReplyAction";
 import { TurnParts } from "./Parts";
 import { isShowing } from "./showing";
 import { subagentState } from "./subagents";
@@ -72,9 +72,6 @@ function tailIsLive(parts: MessagePart[]): boolean {
     }
 }
 
-const footerButtonClassName =
-    "inline-flex size-6 items-center justify-center rounded-sm text-muted/85 transition-colors hover:bg-hover hover:text-text disabled:pointer-events-none disabled:opacity-50";
-
 /** Forks the chat from this reply into a new one. */
 function ForkButton({ onFork }: { onFork: () => unknown }) {
     const [forking, setForking] = useState(false);
@@ -87,47 +84,24 @@ function ForkButton({ onFork }: { onFork: () => unknown }) {
         }
     };
     return (
-        <Tooltip>
-            <Tooltip.Trigger
-                render={
-                    <button
-                        type="button"
-                        aria-label="Fork from here"
-                        disabled={forking}
-                        onClick={() => void fork()}
-                        className={footerButtonClassName}
-                    >
-                        <ArrowsSplitIcon className="size-3.5" />
-                    </button>
-                }
-            />
-            <Tooltip.Content side="bottom">Fork from here</Tooltip.Content>
-        </Tooltip>
+        <ReplyAction
+            tooltip="Fork from here"
+            aria-label="Fork from here"
+            disabled={forking}
+            onClick={() => void fork()}
+            className="size-6"
+        >
+            <ArrowsSplitIcon className="size-3.5" />
+        </ReplyAction>
     );
 }
 
 function CopyButton({ text }: { text: string }) {
     const [copied, copy] = useCopy();
     return (
-        <Tooltip>
-            <Tooltip.Trigger
-                render={
-                    <button
-                        type="button"
-                        aria-label="Copy"
-                        onClick={() => copy(text)}
-                        className={footerButtonClassName}
-                    >
-                        {copied ? (
-                            <CheckIcon className="size-3.5" weight="bold" />
-                        ) : (
-                            <CopyIcon className="size-3.5" />
-                        )}
-                    </button>
-                }
-            />
-            <Tooltip.Content side="bottom">{copied ? "Copied" : "Copy"}</Tooltip.Content>
-        </Tooltip>
+        <ReplyAction tooltip={copied ? "Copied" : "Copy"} aria-label="Copy" onClick={() => copy(text)} className="size-6">
+            {copied ? <CheckIcon className="size-3.5" weight="bold" /> : <CopyIcon className="size-3.5" />}
+        </ReplyAction>
     );
 }
 

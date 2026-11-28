@@ -62,7 +62,7 @@ const chrome = EditorView.theme({
         backgroundColor: "var(--hover)",
         color: "var(--text)"
     },
-    // The find widget (`searchPanel.tsx`) floats over the code's top right.
+    // The find widget (`SearchPanel.tsx`) floats over the code's top right.
     ".cm-panels": { backgroundColor: "transparent", color: "var(--text)" },
     ".cm-panels.cm-panels-top": {
         position: "absolute",

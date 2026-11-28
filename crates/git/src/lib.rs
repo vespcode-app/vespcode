@@ -115,10 +115,23 @@ fn spawn_error(e: std::io::Error) -> GitError {
     }
 }
 
-async fn git(cwd: &Path, args: &[&str]) -> Result<Output, GitError> {
-    let mut cmd = Command::from(command(cwd, args));
+/// `cmd` to run async, killed if its caller stops waiting.
+fn killable(cmd: std::process::Command) -> Command {
+    let mut cmd = Command::from(cmd);
     cmd.kill_on_drop(true);
-    cmd.output().await.map(Output::from).map_err(spawn_error)
+    cmd
+}
+
+async fn git(cwd: &Path, args: &[&str]) -> Result<Output, GitError> {
+    killable(command(cwd, args)).output().await.map(Output::from).map_err(spawn_error)
+}
+
+/// `git diff` as a plain patch ([`PATCH_ARGS`]), paths unquoted, then `rest`.
+fn diff_args<'a>(rest: &[&'a str]) -> Vec<&'a str> {
+    let mut args = vec!["-c", "core.quotePath=false", "diff"];
+    args.extend(PATCH_ARGS);
+    args.extend_from_slice(rest);
+    args
 }
 
 /// For callers that can't await; only for rare, quick work.
@@ -306,11 +319,7 @@ pub async fn changes(cwd: &Path) -> Result<Option<GitChanges>, GitError> {
     let top = Path::new(&root);
     let has_head = git(top, &["rev-parse", "--verify", "--quiet", "HEAD"]).await?.ok();
     let base = if has_head { "HEAD" } else { EMPTY_TREE };
-
-    let mut args = vec!["-c", "core.quotePath=false", "diff"];
-    args.extend(PATCH_ARGS);
-    args.extend([base, "--"]);
-    let mut patch = git(top, &args).await?.checked()?;
+    let mut patch = git(top, &diff_args(&[base, "--"])).await?.checked()?;
 
     let listed = git(top, &["ls-files", "--others", "--exclude-standard", "-z"])
         .await?
@@ -326,9 +335,7 @@ pub async fn changes(cwd: &Path) -> Result<Option<GitChanges>, GitError> {
         }
         let (top, path) = (top.to_path_buf(), path.to_owned());
         diffs.spawn(async move {
-            let mut args = vec!["-c", "core.quotePath=false", "diff", "--no-index"];
-            args.extend(PATCH_ARGS);
-            args.extend(["--", "/dev/null", &path]);
+            let args = diff_args(&["--no-index", "--", "/dev/null", &path]);
             // Exit 1: they differ, as they always do here.
             let out = git(&top, &args).await.ok().filter(|o| matches!(o.code, Some(0 | 1)));
             (at, out.map(|o| o.stdout))
@@ -358,9 +365,8 @@ pub async fn head_text(cwd: &Path, path: &str) -> Result<Option<String>, GitErro
     if !cwd.is_dir() {
         return Ok(None);
     }
-    let mut cmd = Command::from(command(cwd, &["cat-file", "blob", &format!("HEAD:./{path}")]));
-    cmd.kill_on_drop(true);
-    let out = cmd.output().await.map_err(spawn_error)?;
+    let spec = format!("HEAD:./{path}");
+    let out = killable(command(cwd, &["cat-file", "blob", &spec])).output().await.map_err(spawn_error)?;
     if !out.status.success() || out.stdout.len() > MAX_HEAD_TEXT_BYTES || out.stdout.contains(&0) {
         return Ok(None);
     }
@@ -371,6 +377,9 @@ pub async fn head_text(cwd: &Path, path: &str) -> Result<Option<String>, GitErro
     Ok(Some(text.replace("\r\n", "\n")))
 }
 
+/// Every uncommitted file, untracked ones listed one by one, for [`parse_status`].
+const STATUS_ARGS: [&str; 6] = ["-c", "core.quotePath=false", "status", "--porcelain=v1", "-z", "--untracked-files=all"];
+
 /// The checkout `cwd` is in: its top folder and each uncommitted file
 /// (untracked ones included), paths relative to that folder; `None` outside
 /// a checkout.
@@ -378,12 +387,7 @@ pub async fn status(cwd: &Path) -> Result<Option<(String, Vec<(String, GitFileSt
     let Some(root) = toplevel(cwd).await? else {
         return Ok(None);
     };
-    let out = git(
-        Path::new(&root),
-        &["-c", "core.quotePath=false", "status", "--porcelain=v1", "-z", "--untracked-files=all"],
-    )
-    .await?
-    .checked()?;
+    let out = git(Path::new(&root), &STATUS_ARGS).await?.checked()?;
     Ok(Some((root, parse_status(&out))))
 }
 
@@ -396,12 +400,9 @@ pub async fn status_under(cwd: &Path) -> Result<Option<Vec<(String, GitFileState
     // `cwd` from the checkout's top folder: `""`, or `src/app/`.
     let prefix = git(cwd, &["rev-parse", "--show-prefix"]).await?.checked()?;
     let prefix = prefix.trim();
-    let out = git(
-        cwd,
-        &["-c", "core.quotePath=false", "status", "--porcelain=v1", "-z", "--untracked-files=all", "--", "."],
-    )
-    .await?
-    .checked()?;
+    let mut args = STATUS_ARGS.to_vec();
+    args.extend(["--", "."]);
+    let out = git(cwd, &args).await?.checked()?;
     let files = parse_status(&out)
         .into_iter()
         .filter_map(|(path, state)| Some((path.strip_prefix(prefix)?.to_owned(), state)))

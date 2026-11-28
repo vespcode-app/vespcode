@@ -1,6 +1,7 @@
 import { NumberField as NumberFieldPrimitive } from "@base-ui/react/number-field";
 import { ArrowsHorizontalIcon, MinusIcon, PlusIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/cn";
+import { withBase } from "./classNames";
 
 // Heights match Input and Button sizes (28-44) so they line up in a row.
 // Stepper buttons are square: their width equals the group height.
@@ -47,12 +48,7 @@ export function NumberField({
     return (
         <NumberFieldPrimitive.Root
             data-slot="number-field"
-            className={(state) =>
-                cn(
-                    "flex w-full min-w-0 flex-col items-start gap-1.5",
-                    typeof className === "function" ? className(state) : className,
-                )
-            }
+            className={withBase("flex w-full min-w-0 flex-col items-start gap-1.5", className)}
             {...props}
         >
             {children}
@@ -104,13 +100,13 @@ function NumberFieldScrubArea({ className, children, ...props }: NumberFieldPrim
     return (
         <NumberFieldPrimitive.ScrubArea
             data-slot="number-field-scrub-area"
-            className={(state) =>
+            className={withBase(
                 cn(
                     "cursor-ew-resize select-none text-sm font-medium text-text [&_label]:cursor-[inherit]",
                     "data-disabled:cursor-not-allowed data-disabled:opacity-50 data-readonly:cursor-default",
-                    typeof className === "function" ? className(state) : className,
-                )
-            }
+                ),
+                className,
+            )}
             {...props}
         >
             {children}

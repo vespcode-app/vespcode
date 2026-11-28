@@ -10,10 +10,11 @@ import { checkNow, isInstalling, UpdateDialog, useUpdaterStore } from "@/feature
 import { tildify, useHomeDir } from "@/lib/home";
 import { isTauri } from "@/lib/platform";
 import { agoLabel, useMinuteClock } from "@/lib/time";
-import { Button, SegmentedControl } from "@/ui";
+import { Button } from "@/ui";
 import { settingsApi } from "../api";
 import { CopyButton } from "../CopyButton";
 import { useConfirmPress } from "../hooks";
+import { OptionSegments, type Option } from "../OptionControls";
 import { SettingRow, SettingsSection, SwitchRow } from "../SettingsSection";
 import { useSetting, useSettingsStore } from "../store";
 import type { UpdateChannel } from "../types";
@@ -26,6 +27,11 @@ export function AboutPage() {
         </>
     );
 }
+
+const CHANNELS: Option<UpdateChannel>[] = [
+    { value: "stable", label: "Stable" },
+    { value: "prerelease", label: "Pre-release" }
+];
 
 /** The version and update settings. */
 function UpdatesSection() {
@@ -54,15 +60,7 @@ function UpdatesSection() {
                 setting={channel}
                 controlClassName="w-auto"
                 control={
-                    <SegmentedControl
-                        size="xs"
-                        value={channel.value}
-                        onValueChange={(value) => channel.set(value as UpdateChannel)}
-                        aria-label="Update channel"
-                    >
-                        <SegmentedControl.Item value="stable">Stable</SegmentedControl.Item>
-                        <SegmentedControl.Item value="prerelease">Pre-release</SegmentedControl.Item>
-                    </SegmentedControl>
+                    <OptionSegments options={CHANNELS} value={channel.value} onChange={channel.set} label="Update channel" />
                 }
             />
         </SettingsSection>

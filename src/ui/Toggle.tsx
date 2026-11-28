@@ -2,6 +2,7 @@ import { createContext, useContext } from "react";
 import { Toggle as TogglePrimitive } from "@base-ui/react/toggle";
 import { ToggleGroup as ToggleGroupPrimitive } from "@base-ui/react/toggle-group";
 import { cn } from "@/lib/cn";
+import { withBase } from "./classNames";
 
 const variants = {
     default:
@@ -49,7 +50,7 @@ export function Toggle<Value extends string = string>({ variant, size, className
     return (
         <TogglePrimitive
             data-slot="toggle"
-            className={(state) =>
+            className={withBase(
                 cn(
                     "inline-flex shrink-0 cursor-pointer select-none items-center justify-center whitespace-nowrap rounded-md font-medium transition-[color,background-color,border-color,scale] duration-150 ease-out motion-safe:active:scale-97",
                     "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
@@ -57,9 +58,9 @@ export function Toggle<Value extends string = string>({ variant, size, className
                     "[&_svg]:pointer-events-none [&_svg]:shrink-0",
                     variants[v],
                     sizes[s],
-                    typeof className === "function" ? className(state) : className,
-                )
-            }
+                ),
+                className,
+            )}
             {...props}
         />
     );
@@ -77,12 +78,7 @@ function ToggleGroup<Value extends string = string>({ variant, size, className, 
         <ToggleGroupStyleContext.Provider value={{ variant, size }}>
             <ToggleGroupPrimitive
                 data-slot="toggle-group"
-                className={(state) =>
-                    cn(
-                        "inline-flex w-fit items-center gap-1 data-[orientation=vertical]:flex-col data-[orientation=vertical]:items-stretch",
-                        typeof className === "function" ? className(state) : className,
-                    )
-                }
+                className={withBase("inline-flex w-fit items-center gap-1 data-[orientation=vertical]:flex-col data-[orientation=vertical]:items-stretch", className)}
                 {...props}
             />
         </ToggleGroupStyleContext.Provider>

@@ -11,7 +11,7 @@
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::mpsc::{self, RecvTimeoutError, TryRecvError};
+use std::sync::mpsc;
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::Duration;
 
@@ -116,10 +116,7 @@ impl Terminals {
         rows: u16,
         sink: impl Sink,
     ) -> Result<Started, Error> {
-        let pty = |e: Box<dyn std::fmt::Display>| Error::Pty(e.to_string());
-        let pair = native_pty_system()
-            .openpty(size(cols, rows))
-            .map_err(|e| pty(Box::new(e)))?;
+        let pair = native_pty_system().openpty(size(cols, rows)).map_err(pty_error)?;
         let cmd = shell.command();
         let program = shell::display_name(&cmd);
         let mut child = pair.slave.spawn_command(cmd).map_err(|e| Error::Spawn {
@@ -128,8 +125,8 @@ impl Terminals {
         })?;
         // The child holds its own end; ours would keep the output open past its exit.
         drop(pair.slave);
-        let mut reader = pair.master.try_clone_reader().map_err(|e| pty(Box::new(e)))?;
-        let mut writer = pair.master.take_writer().map_err(|e| pty(Box::new(e)))?;
+        let mut reader = pair.master.try_clone_reader().map_err(pty_error)?;
+        let mut writer = pair.master.take_writer().map_err(pty_error)?;
         let sink: Arc<dyn Sink> = Arc::new(sink);
 
         let (input, inbox) = mpsc::channel::<Vec<u8>>();
@@ -162,11 +159,10 @@ impl Terminals {
         std::thread::spawn(move || {
             let _drained = drained;
             while let Ok(mut batch) = queue.recv() {
-                while batch.len() < BATCH {
-                    match queue.try_recv() {
-                        Ok(more) => batch.extend_from_slice(&more),
-                        Err(TryRecvError::Empty | TryRecvError::Disconnected) => break,
-                    }
+                while batch.len() < BATCH
+                    && let Ok(more) = queue.try_recv()
+                {
+                    batch.extend_from_slice(&more);
                 }
                 if !out.data(batch) {
                     break;
@@ -194,9 +190,7 @@ impl Terminals {
             if let Some(inner) = inner.upgrade() {
                 drop(inner.sessions.lock().unwrap().remove(&id));
             }
-            match on_drained.recv_timeout(DRAIN) {
-                Ok(()) | Err(RecvTimeoutError::Disconnected | RecvTimeoutError::Timeout) => {}
-            }
+            let _ = on_drained.recv_timeout(DRAIN);
             let code = status.filter(|s| s.signal().is_none()).map(|s| s.exit_code());
             sink.exit(code);
         });
@@ -213,7 +207,7 @@ impl Terminals {
 
     pub fn resize(&self, id: u32, cols: u16, rows: u16) -> Result<(), Error> {
         match self.0.sessions.lock().unwrap().get(&id) {
-            Some(session) => session.master.resize(size(cols, rows)).map_err(|e| Error::Pty(e.to_string())),
+            Some(session) => session.master.resize(size(cols, rows)).map_err(pty_error),
             None => Ok(()),
         }
     }
@@ -353,6 +347,10 @@ fn hang_up(session: &Session) -> bool {
 #[cfg(not(unix))]
 fn hang_up(_session: &Session) -> bool {
     false
+}
+
+fn pty_error(e: impl std::fmt::Display) -> Error {
+    Error::Pty(e.to_string())
 }
 
 fn size(cols: u16, rows: u16) -> PtySize {

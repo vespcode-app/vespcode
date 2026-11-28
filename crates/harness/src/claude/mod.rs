@@ -51,8 +51,8 @@ use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
 
 use outcode_proto::{
-    AccessMode, AgentEvent, ApprovalDecision, Catalog, ChatConfig, DoneStatus, HarnessId, InputResponse, RunRequest,
-    SlashCommand, UserInputAnswer, UserInputQuestion,
+    AccessMode, AgentEvent, ApprovalDecision, Catalog, DoneStatus, HarnessId, InputResponse, RunRequest, SlashCommand,
+    UserInputAnswer, UserInputQuestion,
 };
 use serde_json::Value;
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWriteExt, BufReader, Lines};
@@ -93,8 +93,7 @@ const SUGGESTIONS_ENV: &str = "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION";
 static KNOWN_SKILLS: LazyLock<Mutex<Option<HashSet<String>>>> = LazyLock::new(Mutex::default);
 /// The last probe's command list per folder.
 type Probed = (std::time::Instant, Vec<commands::Advertised>);
-static PROBES: LazyLock<Mutex<HashMap<String, Probed>>> =
-    LazyLock::new(Mutex::default);
+static PROBES: LazyLock<Mutex<HashMap<String, Probed>>> = LazyLock::new(Mutex::default);
 
 /// Claude Code as a [`Harness`], over [`run`], [`run_text`], [`catalog`] and
 /// [`commands`]. Its [`Options`] are read as each call starts.
@@ -150,31 +149,26 @@ impl Harness for Claude {
 /// The `claude` binary: `binary` when given, else on PATH or where its
 /// installers put it.
 pub fn find(binary: Option<&Path>) -> Result<PathBuf, HarnessError> {
-    if let Some(binary) = binary {
-        return if binary.is_file() {
-            Ok(binary.to_owned())
+    cli::find(NAME, binary, || {
+        let home = cli::home_dir();
+        let mut paths = Vec::new();
+        if cfg!(windows) {
+            if let Some(home) = &home {
+                paths.push(home.join(r".local\bin\claude.exe"));
+            }
+            if let Some(appdata) = std::env::var_os("APPDATA") {
+                paths.push(PathBuf::from(appdata).join(r"npm\claude.cmd"));
+            }
         } else {
-            Err(HarnessError::BinaryMissing(binary.display().to_string()))
-        };
-    }
-    let home = cli::home_dir();
-    let mut paths = Vec::new();
-    if cfg!(windows) {
-        if let Some(home) = &home {
-            paths.push(home.join(r".local\bin\claude.exe"));
+            if let Some(home) = &home {
+                paths.push(home.join(".local/bin/claude"));
+                paths.push(home.join(".claude/local/claude"));
+            }
+            paths.push("/opt/homebrew/bin/claude".into());
+            paths.push("/usr/local/bin/claude".into());
         }
-        if let Some(appdata) = std::env::var_os("APPDATA") {
-            paths.push(PathBuf::from(appdata).join(r"npm\claude.cmd"));
-        }
-    } else {
-        if let Some(home) = &home {
-            paths.push(home.join(".local/bin/claude"));
-            paths.push(home.join(".claude/local/claude"));
-        }
-        paths.push("/opt/homebrew/bin/claude".into());
-        paths.push("/usr/local/bin/claude".into());
-    }
-    cli::find(NAME, paths).ok_or(HarnessError::NotInstalled(NAME))
+        paths
+    })
 }
 
 const ARGS: [&str; 7] = [
@@ -217,18 +211,7 @@ pub fn run(request: RunRequest, binary: Option<&Path>) -> Result<Run, HarnessErr
 ///
 /// [`TEXT_INSTRUCTIONS`]: crate::TEXT_INSTRUCTIONS
 pub fn run_text(prompt: String, model: Option<&str>, binary: Option<&Path>) -> Result<Run, HarnessError> {
-    let scratch = std::env::temp_dir().join("outcode-text");
-    std::fs::create_dir_all(&scratch).map_err(|e| HarnessError::Spawn(NAME, e))?;
-    let request = RunRequest {
-        cwd: scratch.to_string_lossy().into_owned(),
-        prompt,
-        config: ChatConfig {
-            model: model.filter(|m| !m.is_empty()).map(Into::into),
-            ..ChatConfig::default()
-        },
-        ..RunRequest::default()
-    };
-    start(request, binary, true)
+    start(crate::text_request(NAME, prompt, model)?, binary, true)
 }
 
 /// The launch flags beyond [`ARGS`] for a chat's run.
@@ -269,7 +252,7 @@ fn start(request: RunRequest, binary: Option<&Path>, text: bool) -> Result<Run, 
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    if let Some(cwd) = working_dir(&request.cwd) {
+    if let Some(cwd) = cli::working_dir(&request.cwd) {
         cmd.current_dir(cwd);
     }
     if text {
@@ -323,7 +306,6 @@ fn start(request: RunRequest, binary: Option<&Path>, text: bool) -> Result<Run, 
         stderr,
         turns: 1,
         woken: false,
-        interrupts_sent: 0,
         controls_sent: 0,
         interrupt_deadline: None,
         first: Some((request.prompt, request.attachments)),
@@ -340,14 +322,6 @@ fn start(request: RunRequest, binary: Option<&Path>, text: bool) -> Result<Run, 
     };
     tokio::spawn(session.run());
     Ok(Run { events, handle })
-}
-
-/// Where a run works: `cwd`, else the home folder.
-fn working_dir(cwd: &str) -> Option<PathBuf> {
-    match cwd.trim() {
-        "" => cli::home_dir(),
-        cwd => Some(PathBuf::from(cwd)),
-    }
 }
 
 /// An administrator's `managed-mcp.json`, which the CLI insists on.
@@ -398,7 +372,7 @@ async fn probe(exe: &Path, cwd: &str) -> Result<Vec<commands::Advertised>, Harne
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null());
-    if let Some(cwd) = working_dir(cwd) {
+    if let Some(cwd) = cli::working_dir(cwd) {
         cmd.current_dir(cwd);
     }
     let mut child = cmd.spawn().map_err(|e| HarnessError::Spawn(NAME, e))?;
@@ -443,7 +417,6 @@ struct Session {
     turns: usize,
     /// The turn running is one the CLI started on its own.
     woken: bool,
-    interrupts_sent: u64,
     /// Our own control requests, for unique ids.
     controls_sent: u64,
     /// Set while an interrupt waits for its turn to end.
@@ -682,13 +655,12 @@ impl Session {
                     self.first_deadline = None;
                     return self.end_turn(DoneStatus::Interrupted).await;
                 }
-                self.interrupts_sent += 1;
-                let id = format!("outcode_interrupt_{}", self.interrupts_sent);
+                let id = self.control_id("outcode_interrupt");
                 self.write(wire::interrupt_line(&id));
                 // Whatever the turn waited on is refused, so it can stop.
-                for (request_id, _) in self.pending.drain() {
+                for request_id in std::mem::take(&mut self.pending).into_keys() {
                     let reply = wire::deny("The user stopped the turn.");
-                    let _ = self.stdin.as_ref().map(|s| s.send(wire::control_response_line(&request_id, reply)));
+                    self.write(wire::control_response_line(&request_id, reply));
                 }
                 self.interrupt_deadline = Some(Instant::now() + INTERRUPT_SETTLE);
                 Ok(())
@@ -814,20 +786,10 @@ impl Session {
     async fn finish(mut self) {
         self.stdin = None;
         let status = wait_or_kill(&mut self.child).await;
-        if self.turns == 0 {
-            return;
+        if self.turns > 0 {
+            let stopping = self.interrupt_deadline.is_some();
+            cli::end_cut_turn(&self.events, stopping, "Claude", &self.stderr, status).await;
         }
-        let status = if self.interrupt_deadline.is_some() {
-            DoneStatus::Interrupted
-        } else {
-            let message = self.stderr.under(format!(
-                "Claude exited unexpectedly (exit code {}).",
-                cli::exit_code(status)
-            ));
-            let _ = self.events.send(AgentEvent::Error { message }).await;
-            DoneStatus::Errored
-        };
-        let _ = self.events.send(AgentEvent::Done { status }).await;
     }
 
     fn write(&self, line: String) {
@@ -909,6 +871,7 @@ fn mcp_config_arg(mcp: &outcode_proto::McpServer) -> String {
     })
     .to_string()
 }
+
 #[cfg(test)]
 mod tests {
     use outcode_proto::UserInputOption;

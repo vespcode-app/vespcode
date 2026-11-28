@@ -8,11 +8,8 @@ import {
     useTurnChanges,
     type RevertRequest
 } from "@/features/changes";
-import { Tooltip } from "@/ui";
 import { ChatCwd } from "./context";
-
-const buttonClassName =
-    "inline-flex h-6 items-center justify-center rounded-sm text-muted/85 transition-colors hover:bg-hover hover:text-text";
+import { ReplyAction } from "./ReplyAction";
 
 /**
  * In the latest reply's footer: what the turn changed in the checkout
@@ -36,37 +33,23 @@ export function TurnChanges({ chatId }: { chatId: string }) {
         <>
             {/* Count and undo are one group, apart from the reply's own buttons. */}
             <span aria-hidden className="mx-1 h-3.5 w-px shrink-0 bg-border first:hidden" />
-            <Tooltip>
-                <Tooltip.Trigger
-                    render={
-                        <button
-                            type="button"
-                            onClick={() => openTurnChangesTab(chatId, cwd)}
-                            className={`${buttonClassName} gap-1.5 px-1.5 text-xs tabular-nums`}
-                        >
-                            <GitDiffIcon className="size-3.5 shrink-0" />
-                            {files.length === 1 ? "1 file" : `${files.length} files`}
-                            <LineCounts additions={additions} deletions={deletions} />
-                        </button>
-                    }
-                />
-                <Tooltip.Content side="bottom">Show this turn's changes</Tooltip.Content>
-            </Tooltip>
-            <Tooltip>
-                <Tooltip.Trigger
-                    render={
-                        <button
-                            type="button"
-                            aria-label="Undo this turn's changes"
-                            onClick={() => setRevert({ chatId, cwd, files, whole: true })}
-                            className={`${buttonClassName} size-6`}
-                        >
-                            <ArrowUUpLeftIcon className="size-3.5" />
-                        </button>
-                    }
-                />
-                <Tooltip.Content side="bottom">Undo this turn's changes</Tooltip.Content>
-            </Tooltip>
+            <ReplyAction
+                tooltip="Show this turn's changes"
+                onClick={() => openTurnChangesTab(chatId, cwd)}
+                className="gap-1.5 px-1.5 text-xs tabular-nums"
+            >
+                <GitDiffIcon className="size-3.5 shrink-0" />
+                {files.length === 1 ? "1 file" : `${files.length} files`}
+                <LineCounts additions={additions} deletions={deletions} />
+            </ReplyAction>
+            <ReplyAction
+                tooltip="Undo this turn's changes"
+                aria-label="Undo this turn's changes"
+                onClick={() => setRevert({ chatId, cwd, files, whole: true })}
+                className="size-6"
+            >
+                <ArrowUUpLeftIcon className="size-3.5" />
+            </ReplyAction>
             {dialog}
         </>
     );

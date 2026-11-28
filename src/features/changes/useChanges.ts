@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { gitApi } from "@/features/git/api";
-import { useFolderBusy } from "@/features/git/store";
+import { useReadWhileBusy } from "@/features/git/store";
 import { errorMessage } from "@/lib/errors";
 import { onWindowFocus } from "@/lib/windowFocus";
 import type { GitChanges } from "@/proto";
@@ -12,9 +12,6 @@ const rereads = new Set<() => void>();
 export function rereadChanges() {
     for (const reread of [...rereads]) reread();
 }
-
-/** While an agent works in the folder, its changes are read again this often. */
-const BUSY_POLL_MS = 3_000;
 
 export type ChangesState = {
     /** Undefined until first read; null outside a checkout. */
@@ -33,7 +30,6 @@ export function useChanges(cwd: string): ChangesState {
     const [changes, setChanges] = useState<GitChanges | null | undefined>(undefined);
     const [error, setError] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
-    const busy = useFolderBusy(cwd);
     // The latest read wins; an older one finishing late is dropped.
     const seq = useRef(0);
 
@@ -72,15 +68,7 @@ export function useChanges(cwd: string): ChangesState {
         };
     }, [cwd]);
 
-    const wasBusy = useRef(busy);
-    useEffect(() => {
-        const ended = wasBusy.current && !busy;
-        wasBusy.current = busy;
-        if (ended) reread();
-        if (!busy) return;
-        const timer = setInterval(() => reread(), BUSY_POLL_MS);
-        return () => clearInterval(timer);
-    }, [busy]);
+    useReadWhileBusy(cwd, refresh);
 
     return { changes, error, loading, refresh };
 }

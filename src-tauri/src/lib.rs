@@ -16,10 +16,12 @@ mod mcp;
 mod menu;
 mod search;
 mod settings;
+mod sign_in;
 mod task_output;
 mod terminal;
 mod themes;
 mod updater;
+mod watch_list;
 
 use std::path::PathBuf;
 
@@ -79,11 +81,8 @@ pub fn run() {
             claude::configure(&settings_file.get());
             app.manage(settings_file);
             app.manage(claude::SignIns::default());
-            app.manage(claude::SignInResult::default());
             app.manage(codex::SignIns::default());
-            app.manage(codex::SignInResult::default());
             app.manage(antigravity::SignIns::default());
-            app.manage(antigravity::SignInResult::default());
             app.manage(themes::ThemesDir::open(data_dir.join("themes"))?);
             app.manage(updater::Updates::default());
             app.manage(avatars::Avatars::default());
@@ -235,6 +234,16 @@ pub fn run() {
                 }
             }
         });
+}
+
+/// An error as a command hands it to the page.
+fn err(error: impl std::fmt::Display) -> String {
+    error.to_string()
+}
+
+/// Runs `work` on a blocking thread, for a command that reads the disk.
+async fn blocking<T: Send + 'static>(work: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(work).await.map_err(err)?
 }
 
 /// `~/.outcode`, or `~/.outcode.dev` for the dev config (`com.outcode.dev`).

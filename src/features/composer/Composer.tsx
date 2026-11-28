@@ -1,13 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { EditorView } from "@codemirror/view";
-import { ArrowUpIcon, PaperclipIcon, StopIcon } from "@phosphor-icons/react";
+import { PaperclipIcon } from "@phosphor-icons/react";
 import type { Attachment, ChatConfig, SlashCommand } from "@/proto";
 import { AttachmentChip, attachFile, isImage, useImageViewer } from "@/features/chats";
 import { harnessOf, ModelPicker, type PickerHandoff } from "@/features/models";
 import { useSettingsStore, type BusySend } from "@/features/settings";
 import { cn } from "@/lib/cn";
+import { errorMessage } from "@/lib/errors";
 import { useResizeObserver } from "@/lib/useResizeObserver";
-import { Kbd, Spinner, toast, Tooltip } from "@/ui";
+import { Spinner, toast, Tooltip } from "@/ui";
 import { pickerTriggerClassName } from "@/ui/chip";
 import { AccessPicker } from "./AccessPicker";
 import { matchCommands, slashQuery, useCommands } from "./commands";
@@ -15,9 +16,12 @@ import { usePromptHistory } from "./history";
 import { PromptField, type PromptFieldHandle } from "./PromptField";
 import { MentionMenu } from "./MentionMenu";
 import { useMentionMenu } from "./mentions";
+import { SendButton, StopButton, type SendMode } from "./SendButton";
 import { SlashMenu } from "./SlashMenu";
 import { addDraftAttachments, composer, useComposerStore, useDraft, useDraftAttachments } from "./store";
 import { usePromptSuggestion } from "./suggestion";
+import { HINT_ROOM, SuggestionHint } from "./SuggestionHint";
+import { useHighlight } from "./useHighlight";
 import { TagFace } from "./TagChip";
 import { tagPieces, type FoundTag } from "./tags";
 
@@ -25,37 +29,6 @@ import { tagPieces, type FoundTag } from "./tags";
 const MORPH_MS = 200;
 /** The frame's height easing, so the field slides in step with the edge. */
 const MORPH_EASING = "cubic-bezier(0.22,1,0.36,1)";
-
-type Mode = "send" | "stop";
-
-const MODES: Record<Mode, { label: string; icon: typeof ArrowUpIcon }> = {
-    send: { label: "Send", icon: ArrowUpIcon },
-    stop: { label: "Stop", icon: StopIcon }
-};
-
-/**
- * Trails a suggestion in the field's (invisible) placeholder, holding room for
- * the Tab hint drawn after it: the field then sizes and wraps as the overlay.
- */
-const HINT_ROOM = " ⇥ Tab ";
-
-/** The Tab key's mark, an arrow into a bar, drawn thin to sit with the key's text. */
-function TabKeyIcon() {
-    return (
-        <svg
-            viewBox="0 0 14 12"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={1.5}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-            className="size-3"
-        >
-            <path d="M1.5 6h8.5M7.75 3.75 10 6 7.75 8.25M12.5 3v6" />
-        </svg>
-    );
-}
 
 /** What sending while a turn runs is called, by `chat.busySend`. */
 const BUSY_COPY: Record<BusySend, { placeholder: string; action: string; tooltip: string }> = {
@@ -141,7 +114,7 @@ export function Composer({
             } catch (error) {
                 toast.error({
                     title: `Couldn't attach ${file.name || "the file"}`,
-                    description: error instanceof Error ? error.message : String(error)
+                    description: errorMessage(error)
                 });
             }
         }
@@ -158,11 +131,7 @@ export function Composer({
     const commands = useCommands(chatId, harnessOf(config), cwd);
     const query = slashQuery(draft);
     const matches = query === undefined ? [] : matchCommands(commands, query);
-    // Which match is highlighted, for the query it was picked at: a new query starts at the top.
-    const [highlight, setHighlight] = useState({ query, index: 0 });
-    const highlighted = highlight.query === query ? Math.min(highlight.index, Math.max(matches.length - 1, 0)) : 0;
-    const setHighlighted = (next: number | ((index: number) => number)) =>
-        setHighlight({ query, index: typeof next === "function" ? next(highlighted) : next });
+    const [highlighted, setHighlighted] = useHighlight(query, matches.length);
     /** The draft the menu was closed at (Escape); it opens again once that changes. */
     const [dismissedAt, setDismissedAt] = useState<string>();
     const menuOpen = matches.length > 0 && dismissedAt !== draft;
@@ -308,7 +277,7 @@ export function Composer({
     const canSend = (!!prompt || attachments.length > 0) && uploading === 0;
     // While a turn runs, Stop until something is typed; then Send queues it
     // and Stop moves beside it.
-    const mode: Mode = busy && onStop && !canSend ? "stop" : "send";
+    const mode: SendMode = busy && onStop && !canSend ? "stop" : "send";
     const disabled = mode === "send" && !canSend;
 
     const submit = () => {
@@ -365,10 +334,10 @@ export function Composer({
         if (!menuOpen || event.isComposing) return false;
         switch (event.key) {
             case "ArrowDown":
-                setHighlighted((i) => (i + 1) % matches.length);
+                setHighlighted((highlighted + 1) % matches.length);
                 return true;
             case "ArrowUp":
-                setHighlighted((i) => (i - 1 + matches.length) % matches.length);
+                setHighlighted((highlighted - 1 + matches.length) % matches.length);
                 return true;
             case "Tab":
             case "Enter": {
@@ -429,8 +398,6 @@ export function Composer({
 
     const hasFiles = (event: { dataTransfer: DataTransfer | null }) =>
         Array.from(event.dataTransfer?.types ?? []).includes("Files");
-
-    const { label, icon: ModeIcon } = MODES[mode];
 
     return (
         <>
@@ -584,30 +551,13 @@ export function Composer({
                         />
 
                         {suggestion !== null && (
-                            // Drawn over the field in its place and type, so the
-                            // hint can follow the text; only the hint takes clicks.
-                            <div
-                                className="pointer-events-none col-start-2 row-start-1 min-w-0 px-2 py-1 text-sm leading-6 break-words whitespace-pre-wrap text-muted/75 group-data-tall/deck:col-span-3 group-data-tall/deck:col-start-1 group-data-tall/deck:px-2.5"
-                            >
-                                <span aria-hidden="true">{suggestion}</span>
-                                <button
-                                    type="button"
-                                    tabIndex={-1}
-                                    aria-label="Use suggested prompt"
-                                    onPointerDown={(event) => event.preventDefault()}
-                                    onClick={() => {
-                                        fill(suggestion);
-                                        fieldRef.current?.focus();
-                                    }}
-                                    // As tall as the line and top-aligned in it, so the key centers on the text.
-                                    className="pointer-events-auto ml-1.5 inline-flex h-6 cursor-pointer items-center align-top [&:hover_kbd]:text-text"
-                                >
-                                    <Kbd className="h-[22px] px-1.5 text-xs">
-                                        <TabKeyIcon />
-                                        Tab
-                                    </Kbd>
-                                </button>
-                            </div>
+                            <SuggestionHint
+                                suggestion={suggestion}
+                                onUse={() => {
+                                    fill(suggestion);
+                                    fieldRef.current?.focus();
+                                }}
+                            />
                         )}
 
                         <div
@@ -617,52 +567,8 @@ export function Composer({
                             <AccessPicker config={config} onChange={onConfigChange} />
                             <span className="hidden flex-1 group-data-tall/deck:block" />
                             <ModelPicker config={config} onChange={onConfigChange} handoff={handoff} />
-                            {busy && onStop && mode === "send" && (
-                                <Tooltip>
-                                    <Tooltip.Trigger
-                                        render={
-                                            <button
-                                                type="button"
-                                                aria-label="Stop"
-                                                onClick={onStop}
-                                                className="ml-1 inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-hover text-text outline-none transition-colors hover:bg-border"
-                                            >
-                                                <StopIcon className="size-3.5" weight="fill" />
-                                            </button>
-                                        }
-                                    />
-                                    <Tooltip.Content side="top" shortcut="Escape">
-                                        Stop
-                                    </Tooltip.Content>
-                                </Tooltip>
-                            )}
-                            <Tooltip>
-                                <Tooltip.Trigger
-                                    render={
-                                        <button
-                                            key={mode}
-                                            type="submit"
-                                            aria-label={busy && mode === "send" ? busyCopy.action : label}
-                                            disabled={disabled}
-                                            className={cn(
-                                                "ml-1 inline-flex size-8 shrink-0 items-center justify-center rounded-full outline-none select-none",
-                                                "transition-[color,background-color,scale,opacity,filter] duration-200 ease-out active:scale-[0.96]",
-                                                "starting:scale-90 starting:opacity-0 starting:blur-[2px]",
-                                                "bg-accent text-accent-fg hover:opacity-90",
-                                                "disabled:bg-hover disabled:text-muted/75 disabled:hover:opacity-100 disabled:active:scale-100"
-                                            )}
-                                        >
-                                            <ModeIcon
-                                                className={mode === "stop" ? "size-3.5" : "size-4"}
-                                                weight={mode === "stop" ? "fill" : "bold"}
-                                            />
-                                        </button>
-                                    }
-                                />
-                                <Tooltip.Content side="top" shortcut={mode === "stop" ? "Escape" : "Enter"}>
-                                    {busy && mode === "send" ? busyCopy.tooltip : label}
-                                </Tooltip.Content>
-                            </Tooltip>
+                            {busy && onStop && mode === "send" && <StopButton onStop={onStop} />}
+                            <SendButton mode={mode} disabled={disabled} busyCopy={busy ? busyCopy : undefined} />
                         </div>
                     </div>
                 </div>

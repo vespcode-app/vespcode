@@ -1,3 +1,2 @@
 export { TabStrip } from "./TabStrip";
-export { tabs, useTabsStore, type Tab } from "./store";
-export { useRevealActive, useSidewaysWheel, useTabDrag } from "./strip";
+export { tabClassName, tabCloseClassName, tabPressProps, useRevealActive, useSidewaysWheel, useTabDrag } from "./strip";

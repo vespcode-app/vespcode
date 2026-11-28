@@ -3,10 +3,10 @@ import { DEFAULT_SETTINGS } from "@/features/settings/types";
 import { backend } from "@/lib/backend";
 
 /** Bundled (`@fontsource-variable/geist`), so it's there on every system. */
-export const DEFAULT_FONT = DEFAULT_SETTINGS.appearance.fontFamily;
+const DEFAULT_FONT = DEFAULT_SETTINGS.appearance.fontFamily;
 
 /** The platform's UI font (SF Pro on macOS, Segoe UI on Windows), which font listings hide. */
-export const SYSTEM_FONT = "System";
+const SYSTEM_FONT = "System";
 
 /** Setting names that aren't an installed family, as CSS `font-family` values. */
 const BUILTIN: Record<string, string> = {

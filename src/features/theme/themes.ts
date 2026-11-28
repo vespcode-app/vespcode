@@ -37,7 +37,7 @@ export interface Theme {
     light?: boolean;
 }
 
-export const COLOR_KEYS = [
+const COLOR_KEYS = [
     "bg",
     "surface",
     "raised",

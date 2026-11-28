@@ -469,7 +469,6 @@ fn background_output(result: &str) -> Option<(&str, &str)> {
     Some((task, &rest[..end]))
 }
 
-
 /// Subagent traffic arrives on the same stdout, tagged with the spawn call's
 /// id; it folds into the spawn, not the parent transcript.
 fn attribute(parent: Option<&str>, event: AgentEvent) -> AgentEvent {

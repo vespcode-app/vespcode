@@ -12,6 +12,7 @@ use tauri::AppHandle;
 use tauri_plugin_opener::OpenerExt;
 
 use crate::editor::resolve;
+use crate::{blocking, err};
 
 /// Past this the walk stops; ranking happens in the webview.
 const MAX_ENTRIES: usize = 50_000;
@@ -19,12 +20,10 @@ const MAX_ENTRIES: usize = 50_000;
 /// Opens `path` in the system's default app for it.
 #[tauri::command]
 pub fn file_open(app: AppHandle, path: String) -> Result<(), String> {
-    if !std::path::Path::new(&path).is_file() {
+    if !Path::new(&path).is_file() {
         return Err(format!("{path} doesn't exist"));
     }
-    app.opener()
-        .open_path(&path, None::<&str>)
-        .map_err(|e| e.to_string())
+    app.opener().open_path(&path, None::<&str>).map_err(err)
 }
 
 /// `path` relative to `root`, `/`-separated.
@@ -134,9 +133,7 @@ fn list(root: &Path, ignored: bool) -> Result<Vec<WorkspaceEntry>, String> {
 #[tauri::command]
 pub async fn list_files(cwd: String, ignored: Option<bool>) -> Result<Vec<WorkspaceEntry>, String> {
     let ignored = ignored.unwrap_or(false);
-    tauri::async_runtime::spawn_blocking(move || list(Path::new(&cwd), ignored))
-        .await
-        .map_err(|e| e.to_string())?
+    blocking(move || list(Path::new(&cwd), ignored)).await
 }
 
 /// `path`'s children under `root`, all ignored (it's an ignored folder the
@@ -154,9 +151,7 @@ fn list_one(root: &Path, path: &str) -> Result<Vec<WorkspaceEntry>, String> {
 /// ignored; for opening an ignored folder in the file panel.
 #[tauri::command]
 pub async fn list_folder(cwd: String, path: String) -> Result<Vec<WorkspaceEntry>, String> {
-    tauri::async_runtime::spawn_blocking(move || list_one(Path::new(&cwd), &path))
-        .await
-        .map_err(|e| e.to_string())?
+    blocking(move || list_one(Path::new(&cwd), &path)).await
 }
 
 /// Whether both paths name one file, as `a.txt` and `A.txt` do where case doesn't count.
@@ -173,7 +168,7 @@ fn rename(source: &Path, target: &Path) -> Result<(), String> {
         let name = target.file_name().unwrap_or_default().to_string_lossy();
         return Err(format!("{name} already exists"));
     }
-    std::fs::rename(source, target).map_err(|e| e.to_string())
+    std::fs::rename(source, target).map_err(err)
 }
 
 /// Renames the file or folder `from` to `to` (both relative to `cwd`);
@@ -181,23 +176,20 @@ fn rename(source: &Path, target: &Path) -> Result<(), String> {
 #[tauri::command]
 pub async fn rename_path(cwd: String, from: String, to: String) -> Result<(), String> {
     let (source, target) = (resolve(&cwd, &from)?, resolve(&cwd, &to)?);
-    tauri::async_runtime::spawn_blocking(move || rename(&source, &target))
-        .await
-        .map_err(|e| e.to_string())?
+    blocking(move || rename(&source, &target)).await
 }
 
 /// Moves the file or folder `path` (relative to `cwd`) to the system's trash.
 #[tauri::command]
 pub async fn trash_path(cwd: String, path: String) -> Result<(), String> {
     let target = resolve(&cwd, &path)?;
-    tauri::async_runtime::spawn_blocking(move || {
+    blocking(move || {
         if std::fs::symlink_metadata(&target).is_err() {
             return Err(format!("{} doesn't exist", target.display()));
         }
-        trash::delete(&target).map_err(|e| e.to_string())
+        trash::delete(&target).map_err(err)
     })
     .await
-    .map_err(|e| e.to_string())?
 }
 
 #[cfg(test)]

@@ -1,25 +1,20 @@
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
-import { CaretDownIcon } from "@phosphor-icons/react";
-import type { Attachment, BackgroundTask, Chat, ChatConfig, Handoff, HandoffMode, Message } from "@/proto";
+import { Fragment, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import type { Attachment, BackgroundTask, ChatConfig, Handoff, HandoffMode, Message } from "@/proto";
 import { cn } from "@/lib/cn";
 import { useMinuteClock } from "@/lib/time";
-import { chats, useActiveChat, useChatsStore, useSession, workDir } from "@/features/chats/store";
+import { useActiveChat, useChatsStore, useSession, workDir } from "@/features/chats/store";
 import { Composer, ContextMeter, UsageWarning, useCommands, useComposerStore, type CompactAction } from "@/features/composer";
 import { WorkspacePicker } from "@/features/git";
-import { harnessOf, HarnessMark } from "@/features/models";
-import { ChatMenuItems, DeleteChatDialog, UNTITLED } from "@/features/sidebar";
-import { Menu, toast, useInlineRename } from "@/ui";
+import { harnessOf } from "@/features/models";
+import { toast } from "@/ui";
 import { useSettingsStore, type TranscriptWidth } from "@/features/settings";
 import { useChatConfig } from "./config";
 import { AgentUpdates } from "./AgentUpdates";
+import { laneClassName, LaneFooter } from "./Lane";
+import { TranscriptScroller } from "./TranscriptScroller";
 import { AssistantMessage } from "./transcript/AssistantMessage";
-import { ChatCwd, FindNeedle, KnownFiles, LiveTasks } from "./transcript/context";
-import { useShortcut } from "@/keybindings";
-import { FindBar } from "./FindBar";
-import { useTranscriptFind } from "./find";
+import { ChatCwd, KnownFiles, LiveTasks } from "./transcript/context";
 import { foldPath, fullPath, parseFileRef, resolveFileRef } from "./transcript/filePaths";
-import { Minimap } from "./transcript/Minimap";
-import { minimapItems, type MinimapItem } from "./transcript/minimapItems";
 import { pathOf } from "./transcript/tools";
 import { UserMessage } from "./transcript/UserMessage";
 import { answer, queue, send, stop, useChatBusy, useChatStore } from "./store";
@@ -35,15 +30,6 @@ import { autoCompactAt, isStaleForCompact, useCompactionSettings } from "./compa
 import { IdleCompactNotice } from "./IdleCompactNotice";
 import { QueuedTray } from "./SessionTrays";
 import { SubagentView } from "./SubagentView";
-import { findSpawnIn, subagentName } from "./transcript/subagents";
-
-/**
- * The column the transcript and the composer share: centred, at most
- * `--lane-width` (Settings › Chats › Width, set on `ChatView`'s root; 48rem
- * without), inside the pane's `px-6`. Beside open panels it narrows with
- * the main column, which the layout keeps at least `MAIN_MIN_WIDTH` wide.
- */
-export const laneClassName = "mx-auto w-full max-w-[var(--lane-width,48rem)]";
 
 const LANE_WIDTHS: Record<TranscriptWidth, string> = {
     narrow: "40rem",
@@ -57,9 +43,6 @@ const NO_HANDOFFS: readonly Handoff[] = [];
 
 /** How long the composer takes to move between the new-chat view's centre and a thread's foot. */
 const MORPH_MS = 320;
-
-/** How close to the end counts as following it, in px. */
-const FOLLOW_SLACK = 48;
 
 /**
  * The main pane: the open chat's transcript with the composer under it, or,
@@ -335,142 +318,13 @@ export function ChatView() {
         >
             {top}
             {(centred || pendingSetup || !openSpawn) && (
-                <Bottom key="composer" ref={bottomRef}>
+                <LaneFooter key="composer" ref={bottomRef}>
                     {composer}
-                </Bottom>
+                </LaneFooter>
             )}
             {centred && <div className="flex-1" />}
             {centred && !chat && <AgentUpdates />}
         </div>
-    );
-}
-
-/**
- * The main column's head while a chat is open: its title after its agent's
- * mark, then the subagent threads open in it, `title / a / b`. Each crumb
- * but the last steps back out to it. With no subagent open, the title opens
- * the chat's menu (the sidebar row's "⋯"); Rename edits it in place.
- */
-export function ChatHeader() {
-    const chat = useActiveChat();
-    const messages = useChatStore((s) => s.messages);
-    const path = useChatsStore((s) => s.subagent);
-    if (!chat) return null;
-    const crumbs = [
-        chat.title?.trim() || UNTITLED,
-        ...path.map((id) => {
-            const found = findSpawnIn(messages, id);
-            return found ? subagentName(found.spawn) : "Subagent";
-        })
-    ];
-    return (
-        <header className="flex h-9 min-w-0 shrink-0 items-center gap-1.5 px-3">
-            {/* With no subagent open, the title's menu carries the mark. */}
-            {path.length > 0 && <HarnessMark harness={chat.config.harness} className="size-3.5 shrink-0" />}
-            {crumbs.map((name, depth) => {
-                const last = depth === crumbs.length - 1;
-                return (
-                    <span
-                        key={depth}
-                        className={cn("flex min-w-0 items-center gap-1.5 text-[13px]", !last && "max-w-[40%] shrink")}
-                    >
-                        {depth > 0 && <span className="shrink-0 text-muted/60">/</span>}
-                        {last && depth === 0 ? (
-                            <TitleMenu chat={chat} title={name} />
-                        ) : last ? (
-                            <h1 className="truncate text-text">{name}</h1>
-                        ) : (
-                            <button
-                                type="button"
-                                onClick={() => chats.openSubagentDepth(depth)}
-                                className="cursor-pointer truncate text-muted transition-colors hover:text-text"
-                            >
-                                {name}
-                            </button>
-                        )}
-                    </span>
-                );
-            })}
-        </header>
-    );
-}
-
-/** The header's title as the chat's menu: Rename (in place), Pin, Archive, Delete. */
-function TitleMenu({ chat, title }: { chat: Chat; title: string }) {
-    const [renaming, setRenaming] = useState(false);
-    const [deleting, setDeleting] = useState<Chat | null>(null);
-    // Rename puts the caret in the field; the closing menu mustn't take it back.
-    const keepFocus = useRef(false);
-    const finalFocus = () => {
-        const keep = keepFocus.current;
-        keepFocus.current = false;
-        return !keep;
-    };
-
-    return (
-        <>
-            {renaming ? (
-                <span className="-mx-1.5 flex h-6 min-w-0 items-center gap-1.5 rounded-md bg-raised px-1.5 ring-1 ring-border">
-                    <HarnessMark harness={chat.config.harness} className="size-3.5 shrink-0" />
-                    <TitleField key={chat.id} chat={chat} onDone={() => setRenaming(false)} />
-                </span>
-            ) : (
-                <Menu>
-                    <Menu.Trigger
-                        aria-label={`Options for ${title}`}
-                        className={cn(
-                            "-mx-1.5 flex h-6 min-w-0 cursor-pointer items-center gap-1.5 rounded-md px-1.5 text-text outline-none",
-                            "transition-colors hover:bg-hover focus-visible:bg-hover data-[popup-open]:bg-hover"
-                        )}
-                    >
-                        <HarnessMark harness={chat.config.harness} className="size-3.5 shrink-0" />
-                        <h1 className="truncate">{title}</h1>
-                        <CaretDownIcon className="-ml-0.5 size-3 shrink-0 text-muted" weight="bold" />
-                    </Menu.Trigger>
-                    <Menu.Content finalFocus={finalFocus} className="w-48 min-w-0">
-                        <ChatMenuItems
-                            chat={chat}
-                            onRename={() => {
-                                keepFocus.current = true;
-                                setRenaming(true);
-                            }}
-                            onDelete={() => setDeleting(chat)}
-                        />
-                    </Menu.Content>
-                </Menu>
-            )}
-            <DeleteChatDialog chat={deleting} onClose={() => setDeleting(null)} />
-        </>
-    );
-}
-
-/** The header's title, editable: Enter or leaving saves, Escape cancels. */
-function TitleField({ chat, onDone }: { chat: Chat; onDone: () => void }) {
-    const { finish, value, inputProps } = useInlineRename({
-        onEnter: () => end(true),
-        onEscape: () => end(false),
-        onBlur: () => end(true)
-    });
-
-    const end = (save: boolean) =>
-        finish(() => {
-            const next = value();
-            // Blank keeps the current title.
-            if (save && next && next !== chat.title) {
-                chats.rename(chat.id, next).catch((error) => console.warn("[chat]", error));
-            }
-            onDone();
-        });
-
-    return (
-        <input
-            {...inputProps}
-            defaultValue={chat.title ?? ""}
-            placeholder={UNTITLED}
-            aria-label="Chat title"
-            spellCheck={false}
-            className="w-72 min-w-0 bg-transparent text-[13px] text-text outline-none placeholder:text-muted/75"
-        />
     );
 }
 
@@ -487,136 +341,6 @@ function PendingPrompt({ setup }: { setup: WorktreeSetup }) {
         [setup.prompt, setup.attachments, setup.startedAt]
     );
     return <MessageView message={message} />;
-}
-
-/** Under the transcript (or the heading): the composer. */
-function Bottom({
-    ref,
-    className,
-    children
-}: {
-    ref?: Ref<HTMLDivElement>;
-    className?: string;
-    children?: ReactNode;
-}) {
-    return (
-        <div ref={ref} className="shrink-0 px-6 pb-3">
-            <div className={cn(laneClassName, className)}>{children}</div>
-        </div>
-    );
-}
-
-/**
- * The transcript's scroller: messages down the lane, its scrollbar kept
- * clear of it. While scrolled to the end it stays there as `follow` changes.
- * Given `minimap`, its prompts run as ticks down the left edge. The find
- * shortcut opens find-in-chat over its top right corner.
- */
-export function TranscriptScroller({
-    follow,
-    minimap,
-    children
-}: {
-    follow?: unknown;
-    minimap?: Message[];
-    children?: ReactNode;
-}) {
-    const scrollerRef = useRef<HTMLDivElement>(null);
-    const contentRef = useRef<HTMLDivElement>(null);
-    const pinnedRef = useRef(true);
-
-    useLayoutEffect(() => {
-        const scroller = scrollerRef.current;
-        if (scroller && pinnedRef.current) scroller.scrollTop = scroller.scrollHeight;
-    }, [follow]);
-
-    const find = useTranscriptFind(scrollerRef, contentRef, pinnedRef);
-    useShortcut("findInChat", find.start);
-
-    const items = useMemo(() => (minimap ? minimapItems(minimap) : []), [minimap]);
-    const [ticks] = useState(() => new Map<string, HTMLSpanElement>());
-
-    // Lights the ticks whose turns are on screen: a turn runs from its
-    // prompt to the next one. Written straight onto the ticks, not rendered.
-    const markInView = useCallback(() => {
-        const el = scrollerRef.current;
-        if (!el || ticks.size === 0) return;
-        const view = el.getBoundingClientRect();
-        const turns = [...el.querySelectorAll<HTMLElement>("[data-turn]")];
-        const contentBottom = contentRef.current?.getBoundingClientRect().bottom ?? view.bottom;
-        turns.forEach((turn, i) => {
-            const top = turn.getBoundingClientRect().top;
-            const bottom = turns[i + 1]?.getBoundingClientRect().top ?? contentBottom;
-            const tick = ticks.get(turn.dataset.turn!);
-            if (tick) tick.dataset.inView = String(bottom > view.top && top < view.bottom);
-        });
-    }, [ticks]);
-
-    const frame = useRef(0);
-    const scheduleMark = useCallback(() => {
-        cancelAnimationFrame(frame.current);
-        frame.current = requestAnimationFrame(markInView);
-    }, [markInView]);
-
-    useEffect(() => {
-        const el = scrollerRef.current;
-        const content = contentRef.current;
-        if (!el || !content) return;
-        const observer = new ResizeObserver(scheduleMark);
-        observer.observe(el);
-        observer.observe(content);
-        return () => {
-            observer.disconnect();
-            cancelAnimationFrame(frame.current);
-        };
-    }, [scheduleMark]);
-    useEffect(scheduleMark, [items, scheduleMark]);
-
-    const jumpTo = (item: MinimapItem) => {
-        const el = scrollerRef.current;
-        const turn = el?.querySelector<HTMLElement>(`[data-turn="${CSS.escape(item.id)}"]`);
-        if (!el || !turn) return;
-        const top = turn.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - 24;
-        // Unpinned so streaming doesn't pull it away; reaching the bottom pins again.
-        pinnedRef.current = false;
-        el.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
-    };
-
-    return (
-        <div className="relative flex min-h-0 flex-1 flex-col">
-            <div
-                ref={scrollerRef}
-                onScroll={(e) => {
-                    const el = e.currentTarget;
-                    pinnedRef.current =
-                        el.scrollHeight - el.scrollTop - el.clientHeight <= FOLLOW_SLACK;
-                    scheduleMark();
-                }}
-                className="min-h-0 flex-1 overflow-y-auto px-6 [scrollbar-gutter:stable_both-edges]"
-            >
-                <div
-                    ref={contentRef}
-                    className={cn(
-                        laneClassName,
-                        "flex flex-col gap-5 py-6 compact:gap-3 compact:py-4",
-                        // Room for the find bar, so it never covers the first prompt.
-                        find.open && "pt-14 compact:pt-14"
-                    )}
-                >
-                    <FindNeedle value={find.needle}>{children}</FindNeedle>
-                </div>
-            </div>
-            {find.open && <FindBar find={find} />}
-            {minimap && (
-                <Minimap
-                    items={items}
-                    ticks={ticks}
-                    onSelect={jumpTo}
-                    onWheel={(deltaY) => scrollerRef.current?.scrollBy({ top: deltaY })}
-                />
-            )}
-        </div>
-    );
 }
 
 /** Every file the chat's agent read or changed, by `foldPath` of its absolute path. */

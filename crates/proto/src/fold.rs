@@ -244,7 +244,6 @@ fn find_spawn<'a>(parts: &'a mut [MessagePart], id: &str) -> Option<&'a mut Mess
     })
 }
 
-
 /// Stamps when a subagent was spawned and when it finished on its spawn
 /// part, `now` being when `event` came. Call it after [`fold_event`] with the
 /// same event; folding itself has no clock.
@@ -284,6 +283,7 @@ pub fn has_spawn(parts: &[MessagePart], id: &str) -> bool {
         _ => false,
     })
 }
+
 /// Whether a subagent spawned in `parts` (nested ones included) still runs.
 pub fn has_running_spawn(parts: &[MessagePart]) -> bool {
     parts.iter().any(|p| match p {

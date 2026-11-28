@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import { CaretDownIcon, NotePencilIcon, PlusIcon, XIcon } from "@phosphor-icons/react";
-import { useAsking, useChatsStore, useWorking } from "@/features/chats";
+import { chatTitle, UNTITLED, useAsking, useChatsStore, useWorking } from "@/features/chats";
 import type { HarnessId } from "@/proto";
 import { HarnessMark } from "@/features/models";
 import { ChatCard } from "@/features/sidebar/ChatCard";
-import { CARD_DWELL, UNTITLED } from "@/features/sidebar/ChatRow";
+import { CARD_DWELL } from "@/features/sidebar/ChatRow";
 import { useShortcut } from "@/keybindings";
 import { cn } from "@/lib/cn";
 import { ContextMenu, IconButton, iconButtonClassName, Menu, Tooltip } from "@/ui";
 import { isLoneNewTab, tabs, useTabsStore, type Tab } from "./store";
-import { useRevealActive, useSidewaysWheel, useTabDrag } from "./strip";
+import { tabClassName, tabCloseClassName, tabPressProps, useRevealActive, useSidewaysWheel, useTabDrag } from "./strip";
 
 /**
  * The open chats as tabs across the top bar, browser-like: a press shows one,
@@ -131,11 +131,17 @@ function OverflowMenu({ hidden }: { hidden: Tab[] }) {
     );
 }
 
-function OverflowItem({ tab }: { tab: Tab }) {
+/** A tab's chat (none for the new-chat view), its title, and whether it works or waits on the user. */
+function useTabChat(tab: Tab) {
     const chat = useChatsStore((s) => (tab ? s.chats.find((c) => c.id === tab) : undefined));
     const working = useWorking(tab);
     const asking = useAsking(tab);
-    const title = tab === null ? UNTITLED : chat?.title?.trim() || UNTITLED;
+    const title = chat ? chatTitle(chat) : UNTITLED;
+    return { chat, title, working, asking };
+}
+
+function OverflowItem({ tab }: { tab: Tab }) {
+    const { chat, title, working, asking } = useTabChat(tab);
     return (
         <Menu.Item onClick={() => useChatsStore.getState().select(tab)}>
             <TabIcon tab={tab} harness={chat?.config.harness} />
@@ -181,11 +187,8 @@ function TabItem({
     closable: boolean;
     onPointerDown: (event: ReactPointerEvent<HTMLElement>) => void;
 }) {
-    const chat = useChatsStore((s) => (tab ? s.chats.find((c) => c.id === tab) : undefined));
-    const working = useWorking(tab);
-    const asking = useAsking(tab);
+    const { chat, title, working, asking } = useTabChat(tab);
     const [menuOpen, setMenuOpen] = useState(false);
-    const title = tab === null ? UNTITLED : chat?.title?.trim() || UNTITLED;
 
     return (
         <Tooltip disabled={!chat || menuOpen} disableHoverablePopup>
@@ -197,29 +200,12 @@ function TabItem({
                     data-tab-active={active || undefined}
                     data-tab-key={keyOf(tab)}
                     tabIndex={active ? 0 : -1}
-                    onPointerDown={(event) => {
-                        if (event.button !== 0) return;
-                        // A press on × closes instead.
-                        if ((event.target as Element).closest("[data-tab-close]")) return;
-                        useChatsStore.getState().select(tab);
-                        onPointerDown(event);
-                    }}
-                    onKeyDown={(event) => {
-                        if (event.key === "Enter" || event.key === " ") useChatsStore.getState().select(tab);
-                    }}
-                    onAuxClick={(event) => {
-                        if (event.button === 1 && closable) tabs.close(tab);
-                    }}
-                    // Middle-click would otherwise start autoscroll.
-                    onMouseDown={(event) => event.button === 1 && event.preventDefault()}
-                    className={cn(
-                        "group/tab relative flex h-7 w-48 min-w-24 shrink cursor-default items-center gap-2",
-                        "rounded-md pr-1 pl-2 text-xs outline-none transition-colors duration-100",
-                        "focus-visible:ring-1 focus-visible:ring-muted/50",
-                        active
-                            ? "bg-hover text-text"
-                            : "text-text/70 hover:bg-raised hover:text-text data-[popup-open]:bg-raised"
-                    )}
+                    {...tabPressProps({
+                        select: () => useChatsStore.getState().select(tab),
+                        close: closable ? () => tabs.close(tab) : undefined,
+                        onPointerDown
+                    })}
+                    className={cn(tabClassName(active), "w-48 min-w-24 gap-2")}
                 >
                     <TabIcon tab={tab} harness={chat?.config.harness} />
                     <TabTitle title={title} working={working && !asking} />
@@ -230,11 +216,7 @@ function TabItem({
                             aria-label={`Close ${title}`}
                             tabIndex={-1}
                             onClick={() => tabs.close(tab)}
-                            className={cn(
-                                "inline-flex size-5 shrink-0 items-center justify-center rounded-sm text-muted outline-none",
-                                "transition-[color,background-color,opacity] duration-100 hover:bg-border hover:text-text",
-                                active ? "opacity-100" : "opacity-0 group-hover/tab:opacity-100"
-                            )}
+                            className={tabCloseClassName(active)}
                         >
                             <XIcon className="size-3" />
                         </button>

@@ -3,8 +3,8 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { backend } from "@/lib/backend";
 import { tildify, untildify, useHomeDir } from "@/lib/home";
 import { isTauri } from "@/lib/platform";
-import { Select } from "@/ui";
 import { CommitInput } from "../CommitFields";
+import { OptionSelect, type Option } from "../OptionControls";
 import { SettingRow, SettingsSection, SwitchRow } from "../SettingsSection";
 import { useSetting } from "../store";
 import type { BranchNaming } from "../types";
@@ -14,7 +14,7 @@ function looksAbsolute(path: string): boolean {
     return /^(~([/\\]|$)|\/|[A-Za-z]:[/\\]|\\\\)/.test(path);
 }
 
-const NAMING: { value: BranchNaming; label: string }[] = [
+const NAMING: Option<BranchNaming>[] = [
     { value: "static", label: "Static prefix" },
     { value: "semantic", label: "Semantic prefix" }
 ];
@@ -82,22 +82,7 @@ export function WorktreesPage() {
                     keywords="worktree branch naming name prefix semantic static conventional type git"
                     setting={naming}
                     control={
-                        <Select
-                            items={NAMING}
-                            value={naming.value}
-                            onValueChange={(next: BranchNaming | null) => next && naming.set(next)}
-                        >
-                            <Select.Trigger aria-label="Branch naming">
-                                <Select.Value />
-                            </Select.Trigger>
-                            <Select.Content>
-                                {NAMING.map((option) => (
-                                    <Select.Item key={option.value} value={option.value}>
-                                        {option.label}
-                                    </Select.Item>
-                                ))}
-                            </Select.Content>
-                        </Select>
+                        <OptionSelect options={NAMING} value={naming.value} onChange={naming.set} label="Branch naming" />
                     }
                 />
                 {!semantic && (

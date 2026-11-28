@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import type { LinePosition } from "@/features/editor/documents";
 import { openFileTab } from "@/features/editor/open";
-import { getPanelLayout, useLayoutStore } from "@/layout/store";
+import { showPanel } from "@/layout/store";
 import { ancestorsOf, isUnder, movedPath } from "./tree";
 
 /** What a text search may be told, besides the text. */
@@ -68,7 +68,7 @@ export const files = {
     toggleOption: (option: SearchOption) => useFilesStore.setState((s) => ({ [option]: !s[option] })),
     /** Shows the file panel, set to search the files' text, with the caret in its search field. */
     searchText: () => {
-        if (!getPanelLayout().visible.files) useLayoutStore.getState().toggle("files");
+        showPanel("files");
         useFilesStore.setState((s) => ({ mode: "text", focusSearch: s.focusSearch + 1 }));
     },
     toggleIgnored: () => useFilesStore.setState((s) => ({ showIgnored: !s.showIgnored })),

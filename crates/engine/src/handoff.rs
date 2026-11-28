@@ -20,7 +20,6 @@ use outcode_proto::{
 };
 use outcode_store::{new_id, now_ms};
 
-use crate::titles::collect_text;
 use crate::{Engine, EngineError, Result, State, TextUse};
 
 const SUMMARY_TASK: &str = "Summarize this coding session for another coding agent that will take \
@@ -51,10 +50,7 @@ impl Engine {
     /// Moving back to the agent it came from before another prompt takes
     /// that agent's session back.
     pub async fn handoff(&self, chat_id: &str, config: ChatConfig, mode: HandoffMode) -> Result<Chat> {
-        let source = self
-            .store()
-            .chat(chat_id)?
-            .ok_or_else(|| EngineError::NotFound(chat_id.into()))?;
+        let source = self.chat(chat_id)?;
         // Same agent and model: nothing to hand off (effort and the like
         // switch in place).
         if mode == HandoffMode::SameChat && same_agent(&source.config, &config) {
@@ -69,23 +65,12 @@ impl Engine {
         }
         let files = changed_files(&source, &messages).await;
         let handoff = Handoff {
-            id: new_id(),
             from_chat_id: (mode == HandoffMode::NewChat).then(|| source.id.clone()),
-            from_title: source.title.clone(),
-            from_harness: source.config.harness,
-            from_model: source.config.model.clone(),
-            from_session_id: None,
-            to_harness: config.harness,
-            to_model: config.model.clone(),
             // A new chat's sits at its top.
             after_message_id: (mode == HandoffMode::SameChat)
                 .then(|| messages.last().map(|m| m.id.clone()))
                 .flatten(),
-            status: HandoffStatus::Summarizing,
-            summary: None,
-            files,
-            delivered: false,
-            created_at: now_ms(),
+            ..new_handoff(&source, &config, files)
         };
 
         let mut state = self.state();
@@ -97,7 +82,7 @@ impl Engine {
                 chat.worktree = source.worktree.clone();
                 chat.handoffs.push(handoff);
                 self.store().save_chat(&chat)?;
-                state.watchers.chats(ChatsUpdate::Upsert { chat: chat.clone() });
+                state.watchers.chats(ChatsUpdate::Upsert { chat: Box::new(chat.clone()) });
                 chat
             }
             HandoffMode::SameChat => {
@@ -134,10 +119,7 @@ impl Engine {
     /// carries what came before, like a handoff's. The chat forked from is
     /// left as it was, and may be mid-turn past that message.
     pub async fn fork(&self, chat_id: &str, message_id: &str) -> Result<Chat> {
-        let source = self
-            .store()
-            .chat(chat_id)?
-            .ok_or_else(|| EngineError::NotFound(chat_id.into()))?;
+        let source = self.chat(chat_id)?;
         let mut messages = self.store().messages(chat_id)?;
         let at = messages
             .iter()
@@ -158,20 +140,9 @@ impl Engine {
             }
         };
         let handoff = Handoff {
-            id: new_id(),
             from_chat_id: Some(source.id.clone()),
-            from_title: source.title.clone(),
-            from_harness: source.config.harness,
-            from_model: source.config.model.clone(),
-            from_session_id: None,
-            to_harness: source.config.harness,
-            to_model: source.config.model.clone(),
             after_message_id: copies.last().map(|m| m.id.clone()),
-            status: HandoffStatus::Summarizing,
-            summary: None,
-            files,
-            delivered: false,
-            created_at: now_ms(),
+            ..new_handoff(&source, &source.config, files)
         };
         let handoff_id = handoff.id.clone();
         chat.title = source.title.clone();
@@ -181,7 +152,7 @@ impl Engine {
         self.store().save_chat(&chat)?;
 
         let mut state = self.state();
-        state.watchers.chats(ChatsUpdate::Upsert { chat: chat.clone() });
+        state.watchers.chats(ChatsUpdate::Upsert { chat: Box::new(chat.clone()) });
         self.start_summary(&mut state, &chat.id, handoff_id, &messages);
         Ok(chat)
     }
@@ -203,24 +174,10 @@ impl Engine {
     /// runs are off, or when it fails.
     async fn summarize(&self, transcript: String) -> Option<String> {
         let body = format!("{SUMMARY_TASK}\n\n<transcript>\n{transcript}\n</transcript>");
-        let run = match self.run_text(TextUse::Handoff, body)? {
-            Ok(run) => run,
-            Err(error) => {
-                eprintln!("[engine] handoff summary run: {error}");
-                return None;
-            }
-        };
-        match collect_text(run, SUMMARY_TIMEOUT).await {
-            Ok(text) => {
-                let text = text.trim();
-                // Next to nothing isn't a summary.
-                (text.chars().count() >= 20).then(|| text.to_owned())
-            }
-            Err(error) => {
-                eprintln!("[engine] handoff summary: {error}");
-                None
-            }
-        }
+        let text = self.text(TextUse::Handoff, body, SUMMARY_TIMEOUT, "handoff summary").await?;
+        let text = text.trim();
+        // Next to nothing isn't a summary.
+        (text.chars().count() >= 20).then(|| text.to_owned())
     }
 
     /// Saves the summary (unless the handoff was skipped, replaced or
@@ -242,11 +199,7 @@ impl Engine {
             }
         });
         match saved {
-            Ok(_) => {
-                if let Err(error) = self.next_queued(&mut state, chat_id) {
-                    eprintln!("[engine] queue of {chat_id}: {error}");
-                }
-            }
+            Ok(_) => self.start_next(&mut state, chat_id),
             // Deleted meanwhile.
             Err(error) => eprintln!("[engine] saving {chat_id}'s handoff summary: {error}"),
         }
@@ -258,13 +211,7 @@ impl Engine {
         if state.summarizing.remove(chat_id).is_none() {
             return;
         }
-        let skipped = self.update_locked(state, chat_id, |chat| {
-            for h in &mut chat.handoffs {
-                if h.status == HandoffStatus::Summarizing {
-                    h.status = HandoffStatus::Failed;
-                }
-            }
-        });
+        let skipped = self.update_locked(state, chat_id, fail_summaries);
         if let Err(error) = skipped {
             eprintln!("[engine] skipping {chat_id}'s handoff summary: {error}");
         }
@@ -277,13 +224,7 @@ impl Engine {
         };
         for chat in chats {
             if chat.handoffs.iter().any(|h| h.status == HandoffStatus::Summarizing) {
-                let _ = self.store().update_chat(&chat.id, |chat| {
-                    for h in &mut chat.handoffs {
-                        if h.status == HandoffStatus::Summarizing {
-                            h.status = HandoffStatus::Failed;
-                        }
-                    }
-                });
+                let _ = self.store().update_chat(&chat.id, fail_summaries);
             }
         }
     }
@@ -357,6 +298,35 @@ fn move_on(chat: &mut Chat, mut handoff: Handoff, config: ChatConfig) {
     handoff.from_session_id = chat.session_id.take();
     chat.config = config;
     chat.handoffs.push(handoff);
+}
+
+/// A handoff of `source` to the agent `to` runs on, its summary on the way.
+fn new_handoff(source: &Chat, to: &ChatConfig, files: Vec<HandoffFile>) -> Handoff {
+    Handoff {
+        id: new_id(),
+        from_chat_id: None,
+        from_title: source.title.clone(),
+        from_harness: source.config.harness,
+        from_model: source.config.model.clone(),
+        from_session_id: None,
+        to_harness: to.harness,
+        to_model: to.model.clone(),
+        after_message_id: None,
+        status: HandoffStatus::Summarizing,
+        summary: None,
+        files,
+        delivered: false,
+        created_at: now_ms(),
+    }
+}
+
+/// Summaries still being written won't come.
+fn fail_summaries(chat: &mut Chat) {
+    for h in &mut chat.handoffs {
+        if h.status == HandoffStatus::Summarizing {
+            h.status = HandoffStatus::Failed;
+        }
+    }
 }
 
 /// The same harness on the same model.

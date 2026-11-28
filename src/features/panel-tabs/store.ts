@@ -1,7 +1,8 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
+import { showPanel } from "@/layout/store";
 
-export type PanelTabKind = "file" | "diff" | "terminal" | "output" | "history" | "commit" | "browser";
+type PanelTabKind = "file" | "diff" | "terminal" | "output" | "history" | "commit" | "browser";
 
 /**
  * A tab in the tabs panel: a file, a diff, a terminal, a background shell's
@@ -107,6 +108,17 @@ export const panelTabs = {
         const next = [...tabs];
         next.splice(at < 0 || options.background ? tabs.length : at + 1, 0, { ...tab, id });
         setTabs(next, options.background ? activeId : id);
+        return id;
+    },
+    /**
+     * Shows the first tab `match` finds, else opens `make()` beside the shown
+     * one, bringing the tabs panel up if it's away. The tab's id.
+     */
+    reveal: (match: (tab: PanelTab) => boolean, make: () => Omit<PanelTab, "id">): string => {
+        const open = state().tabs.find(match);
+        if (open) panelTabs.select(open.id);
+        const id = open ? open.id : panelTabs.open(make());
+        showPanel("tabs");
         return id;
     },
     /** Changes a tab's title, detail, dirty mark, or what it shows. */

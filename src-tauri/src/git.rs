@@ -1,14 +1,12 @@
-//! The branch picker's, changes tab's (a turn's changes too) and history tab's git commands, over
-//! `outcode_git`, for a chat's folder.
+//! The branch picker's, changes tab's (a turn's changes too) and history
+//! tab's git commands, over `outcode_git`, for a chat's folder.
 
 use std::collections::HashMap;
 use std::path::Path;
 
 use outcode_proto::{GitChanges, GitCommitDetail, GitFileState, GitHistoryPage, GitRepo};
 
-fn err(error: impl std::fmt::Display) -> String {
-    error.to_string()
-}
+use crate::err;
 
 /// Null when `cwd` isn't in a checkout.
 #[tauri::command]

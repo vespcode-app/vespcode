@@ -3,6 +3,7 @@ import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
 import { useBinding, type ShortcutRef } from "@/keybindings/runtime";
 import { ShortcutKeys } from "@/keybindings/ShortcutKeys";
 import { cn } from "@/lib/cn";
+import { popupArrowClassName, withBase } from "./classNames";
 
 interface TriggerOptions {
     /**
@@ -132,16 +133,16 @@ function TooltipContent({
                 collisionPadding={collisionPadding}
             >
                 <TooltipPrimitive.Popup
-                    className={(state) =>
+                    className={withBase(
                         cn(
                             "relative max-w-xs rounded-md border border-border bg-raised px-2 py-1 text-xs text-text shadow-md shadow-shadow/30",
                             "origin-(--transform-origin) transition-[opacity,scale] duration-150 ease-out",
                             "data-starting-style:scale-95 data-starting-style:opacity-0",
                             "data-ending-style:scale-95 data-ending-style:opacity-0",
                             "data-instant:transition-none",
-                            typeof className === "function" ? className(state) : className,
-                        )
-                    }
+                        ),
+                        className,
+                    )}
                     {...props}
                 >
                     {shortcut ? (
@@ -159,25 +160,8 @@ function TooltipContent({
     );
 }
 
-/**
- * A bordered square rotated 45° and centred on the popup's edge, clipped to the half
- * that sticks out, so its border joins the popup's border seamlessly.
- */
 function TooltipArrow() {
-    return (
-        <TooltipPrimitive.Arrow
-            className={cn(
-                "size-2.5 rotate-45 border border-border bg-raised",
-                "data-[side=top]:-bottom-1.25 data-[side=top]:[clip-path:polygon(100%_0,100%_100%,0_100%)]",
-                "data-[side=bottom]:-top-1.25 data-[side=bottom]:[clip-path:polygon(0_0,100%_0,0_100%)]",
-                "data-[side=left]:-right-1.25 data-[side=left]:[clip-path:polygon(0_0,100%_0,100%_100%)]",
-                "data-[side=right]:-left-1.25 data-[side=right]:[clip-path:polygon(0_0,100%_100%,0_100%)]",
-                // Logical sides (assumes LTR)
-                "data-[side=inline-start]:-right-1.25 data-[side=inline-start]:[clip-path:polygon(0_0,100%_0,100%_100%)]",
-                "data-[side=inline-end]:-left-1.25 data-[side=inline-end]:[clip-path:polygon(0_0,100%_100%,0_100%)]",
-            )}
-        />
-    );
+    return <TooltipPrimitive.Arrow className={cn(popupArrowClassName, "bg-raised")} />;
 }
 
 /** Shares delays across the tooltips inside it; once one is open, neighbours open instantly. */

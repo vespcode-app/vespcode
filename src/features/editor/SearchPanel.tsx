@@ -1,12 +1,5 @@
-import { useState, type KeyboardEvent, type ReactNode } from "react";
-import {
-    ArrowDownIcon,
-    ArrowUpIcon,
-    CaretRightIcon,
-    MagnifyingGlassIcon,
-    TextAaIcon,
-    XIcon
-} from "@phosphor-icons/react";
+import { useState, type KeyboardEvent } from "react";
+import { ArrowDownIcon, ArrowUpIcon, CaretRightIcon, MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react";
 import {
     closeSearchPanel,
     findNext,
@@ -20,7 +13,7 @@ import {
 import type { EditorState, Text } from "@codemirror/state";
 import { EditorView, runScopeHandlers } from "@codemirror/view";
 import { cn } from "@/lib/cn";
-import { IconButton } from "@/ui";
+import { IconButton, SearchToggles, type SearchToggle } from "@/ui";
 
 /** Matches counted past this show as "1000+". */
 const COUNT_LIMIT = 1000;
@@ -125,18 +118,10 @@ export function SearchPanel({ view, state }: { view: EditorView; state: EditorSt
         }
     };
 
-    const option = (key: "caseSensitive" | "wholeWord" | "regexp", label: string, glyph: ReactNode) => (
-        <IconButton
-            label={label}
-            aria-pressed={spec[key]}
-            // Clicking keeps the caret in the field.
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => update({ [key]: !spec[key] })}
-            className={cn("size-5 rounded", spec[key] && "bg-info/15 text-info hover:bg-info/20 hover:text-info")}
-        >
-            {glyph}
-        </IconButton>
-    );
+    const toggle = (option: SearchToggle) => {
+        const key = option === "regex" ? "regexp" : option;
+        update({ [key]: !spec[key] });
+    };
 
     return (
         <div
@@ -168,21 +153,10 @@ export function SearchPanel({ view, state }: { view: EditorView; state: EditorSt
                         autoComplete="off"
                         className={inputClass}
                     />
-                    <span className="-mr-1 flex shrink-0 items-center gap-px">
-                        {option("caseSensitive", "Match case", <TextAaIcon className="size-3.5" />)}
-                        {option(
-                            "wholeWord",
-                            "Match whole word",
-                            <span className="text-[10px] leading-none font-semibold underline underline-offset-2">
-                                ab
-                            </span>
-                        )}
-                        {option(
-                            "regexp",
-                            "Use regular expression",
-                            <span className="font-mono text-[10.5px] leading-none font-semibold">.*</span>
-                        )}
-                    </span>
+                    <SearchToggles
+                        value={{ caseSensitive: spec.caseSensitive, wholeWord: spec.wholeWord, regex: spec.regexp }}
+                        onToggle={toggle}
+                    />
                 </label>
                 <span
                     aria-live="polite"

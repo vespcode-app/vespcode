@@ -31,9 +31,6 @@ export type DotMatrixSpinnerProps = {
     className?: string;
 };
 
-/** Every dot lit, for `pattern`. */
-export const DOT_MATRIX_FULL = ALL_LIT;
-
 /**
  * A 3×3 grid of dots lighting in a new random pattern every `interval`:
  * something is happening, with no idea how long it will take. Holds still

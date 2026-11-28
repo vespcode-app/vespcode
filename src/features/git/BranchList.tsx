@@ -6,7 +6,8 @@ import { agoLabel, timeAgo, useMinuteClock } from "@/lib/time";
 import type { GitBranch, GitRepo } from "@/proto";
 import { Menu, RowMenu } from "@/ui";
 import { cardListClassName, cardRowDetailClassName, rowMetaClassName, sideMenuItemClassName } from "@/ui/chip";
-import { CardSearch, useRows } from "./list";
+import { CardSearch } from "./CardSearch";
+import { useRows } from "./useRows";
 import { git, useFolderBusy, useGitAction } from "./store";
 
 export type BranchDialog = { kind: "new"; from: string } | { kind: "delete"; branch: GitBranch };

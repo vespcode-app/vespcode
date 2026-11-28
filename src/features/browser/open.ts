@@ -1,4 +1,5 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { errorMessage } from "@/lib/errors";
 import { isTauri } from "@/lib/platform";
 import { toast } from "@/ui";
 import { browserApi } from "./api";
@@ -10,12 +11,12 @@ import { browserApi } from "./api";
  */
 export function openBrowser(url?: string) {
     browserApi.open(url).catch((error) => {
-        toast.error({ title: "Couldn't open a browser tab", description: error instanceof Error ? error.message : String(error) });
+        toast.error({ title: "Couldn't open a browser tab", description: errorMessage(error) });
     });
 }
 
 /** Whether `href` is served from this machine: a dev server, most likely. */
-export function isLocalUrl(href: string): boolean {
+function isLocalUrl(href: string): boolean {
     try {
         const url = new URL(href);
         if (!/^https?:$/.test(url.protocol)) return false;

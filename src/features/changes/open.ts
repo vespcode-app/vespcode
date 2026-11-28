@@ -1,25 +1,20 @@
 import { useChatsStore, workDir } from "@/features/chats/store";
 import { panelTabs, usePanelTabsStore } from "@/features/panel-tabs/store";
-import { getPanelLayout, useLayoutStore } from "@/layout/store";
-import { getHomeDir, tildify } from "@/lib/home";
+import { tildifyHome } from "@/lib/home";
 
-let home: string | null = null;
-void getHomeDir().then((dir) => (home = dir));
+type ChatsState = ReturnType<typeof useChatsStore.getState>;
 
-/** The open chat's folder, or the new-chat view's pick; null when there's neither. */
-export function currentFolder(): string | null {
-    const { chats, activeChatId, newChatCwd } = useChatsStore.getState();
+/** The open chat's folder (its worktree, if any), or the new-chat view's pick; null when there's neither. */
+function folderOf({ chats, activeChatId, newChatCwd }: ChatsState): string | null {
     const chat = chats.find((c) => c.id === activeChatId);
     return (chat ? workDir(chat) : newChatCwd) || null;
 }
 
+/** The open chat's folder, or the new-chat view's pick; null when there's neither. */
+export const currentFolder = () => folderOf(useChatsStore.getState());
+
 /** `currentFolder()`, for render. */
-export function useCurrentFolder(): string | null {
-    return useChatsStore((s) => {
-        const chat = s.chats.find((c) => c.id === s.activeChatId);
-        return (chat ? workDir(chat) : s.newChatCwd) || null;
-    });
-}
+export const useCurrentFolder = () => useChatsStore(folderOf);
 
 /**
  * Shows `cwd`'s uncommitted changes in a diff tab, the one already showing
@@ -28,18 +23,10 @@ export function useCurrentFolder(): string | null {
  */
 export function openChangesTab(cwd: string | null = currentFolder()): string | null {
     if (!cwd) return null;
-    const open = usePanelTabsStore
-        .getState()
-        .tabs.find((t) => t.kind === "diff" && t.diff?.cwd === cwd && !t.diff.chatId);
-    let id: string;
-    if (open) {
-        id = open.id;
-        panelTabs.select(id);
-    } else {
-        id = panelTabs.open({ kind: "diff", title: "Changes", detail: tildify(cwd, home), diff: { cwd } });
-    }
-    if (!getPanelLayout().visible.tabs) useLayoutStore.getState().toggle("tabs");
-    return id;
+    return panelTabs.reveal(
+        (t) => t.kind === "diff" && t.diff?.cwd === cwd && !t.diff.chatId,
+        () => ({ kind: "diff", title: "Changes", detail: tildifyHome(cwd), diff: { cwd } })
+    );
 }
 
 /**
@@ -48,15 +35,10 @@ export function openChangesTab(cwd: string | null = currentFolder()): string | n
  */
 export function openTurnChangesTab(chatId: string, cwd: string): string {
     const open = usePanelTabsStore.getState().tabs.find((t) => t.kind === "diff" && t.diff?.chatId === chatId);
-    let id: string;
-    if (open) {
-        id = open.id;
-        // A handed-off chat may have moved folders since.
-        if (open.diff?.cwd !== cwd) panelTabs.update(id, { detail: tildify(cwd, home), diff: { cwd, chatId } });
-        panelTabs.select(id);
-    } else {
-        id = panelTabs.open({ kind: "diff", title: "Last turn", detail: tildify(cwd, home), diff: { cwd, chatId } });
-    }
-    if (!getPanelLayout().visible.tabs) useLayoutStore.getState().toggle("tabs");
-    return id;
+    // A handed-off chat may have moved folders since.
+    if (open && open.diff?.cwd !== cwd) panelTabs.update(open.id, { detail: tildifyHome(cwd), diff: { cwd, chatId } });
+    return panelTabs.reveal(
+        (t) => t.id === open?.id,
+        () => ({ kind: "diff", title: "Last turn", detail: tildifyHome(cwd), diff: { cwd, chatId } })
+    );
 }

@@ -1,13 +1,14 @@
 //! Chat titles: as a chat's first prompt is sent, a throwaway text run names
 //! it from that prompt, alongside the turn (`Hooks::text_model`: no tools, no
-//! project, the text generation model). If that's off or yields nothing, the prompt's
-//! first words stand in. A rename by the user always wins.
+//! project, the text generation model). If that's off or yields nothing, the
+//! prompt's first words stand in. A rename by the user always wins.
 
+use std::collections::HashSet;
 use std::time::Duration;
 
-use outcode_harness::Run;
-use outcode_proto::{AgentEvent, ChatsUpdate, DoneStatus};
+use outcode_proto::ChatsUpdate;
 
+use crate::text_runs::{about_request, collect_text};
 use crate::{Engine, TextUse};
 
 /// The task a title run is given, before the prompt it names.
@@ -17,14 +18,12 @@ const TITLE_TASK: &str = "Write a title for this session. Return only a concise 
 /// Waits before the second and third attempts.
 const RETRY_DELAYS: [Duration; 2] = [Duration::from_millis(250), Duration::from_secs(1)];
 const ATTEMPT_TIMEOUT: Duration = Duration::from_secs(30);
-/// How long a finished title run gets to exit.
-const EXIT_GRACE: Duration = Duration::from_secs(5);
 
 impl Engine {
     /// Names the chat in the background from `prompt`, unless it has a
     /// title or one is on its way. Called with the state locked, as a turn
     /// starts.
-    pub(crate) fn maybe_title(&self, titling: &mut std::collections::HashSet<String>, chat_id: &str, prompt: &str) {
+    pub(crate) fn maybe_title(&self, titling: &mut HashSet<String>, chat_id: &str, prompt: &str) {
         if !titling.insert(chat_id.to_owned()) {
             return;
         }
@@ -47,7 +46,7 @@ impl Engine {
                     chat.title = Some(title);
                 }
             }) {
-                Ok(chat) => state.watchers.chats(ChatsUpdate::Upsert { chat }),
+                Ok(chat) => state.watchers.chats(ChatsUpdate::Upsert { chat: Box::new(chat) }),
                 // Deleted meanwhile.
                 Err(error) => eprintln!("[engine] titling {chat_id}: {error}"),
             }
@@ -57,10 +56,7 @@ impl Engine {
     /// The text generation model's title, cleaned; `None` while titles are off or
     /// when every attempt failed.
     async fn generate_title(&self, prompt: &str) -> Option<String> {
-        let body = format!(
-            "{TITLE_TASK}\n\nSession request (JSON string):\n{}",
-            serde_json::to_string(prompt).unwrap_or_default()
-        );
+        let body = about_request(TITLE_TASK, prompt);
         for attempt in 0..=RETRY_DELAYS.len() {
             match self.run_text(TextUse::Title, body.clone())? {
                 Ok(run) => match collect_text(run, ATTEMPT_TIMEOUT).await {
@@ -87,33 +83,6 @@ impl Engine {
     }
 }
 
-/// The run's text up to its `Done`. A tool call fails it: a text run must
-/// never act.
-pub(crate) async fn collect_text(run: Run, timeout: Duration) -> Result<String, String> {
-    let Run { mut events, handle } = run;
-    let result = tokio::time::timeout(timeout, async {
-        let mut text = String::new();
-        while let Some(event) = events.recv().await {
-            match event {
-                AgentEvent::TextDelta { text: delta } => text.push_str(&delta),
-                AgentEvent::ToolCall { .. } => return Err("it tried to use a tool".to_owned()),
-                AgentEvent::Error { message } => return Err(message),
-                AgentEvent::Done {
-                    status: DoneStatus::Completed,
-                } => return Ok(text),
-                AgentEvent::Done { status } => return Err(format!("ended {status:?}")),
-                _ => {}
-            }
-        }
-        Err("the run ended before its turn did".to_owned())
-    })
-    .await
-    .unwrap_or_else(|_| Err("timed out".to_owned()));
-    handle.close();
-    let _ = tokio::time::timeout(EXIT_GRACE, async { while events.recv().await.is_some() {} }).await;
-    result
-}
-
 /// First line, without quotes, heading marks or a closing period, at most
 /// 60 characters.
 fn clean_title(raw: &str) -> String {
@@ -127,7 +96,7 @@ fn clean_title(raw: &str) -> String {
 }
 
 /// The prompt's first seven words, at most 48 characters.
-pub(crate) fn fallback_title(prompt: &str) -> String {
+fn fallback_title(prompt: &str) -> String {
     prompt
         .split_whitespace()
         .take(7)

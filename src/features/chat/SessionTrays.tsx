@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { ArrowUpIcon, PauseIcon, PaperclipIcon, XIcon } from "@phosphor-icons/react";
 import type { QueuedPrompt } from "@/proto";
 import { cn } from "@/lib/cn";
@@ -8,7 +9,7 @@ const rowButton = cn(
     "transition-colors hover:bg-hover hover:text-text focus-visible:bg-hover"
 );
 
-function RowButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
+function RowButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
     return (
         <Tooltip>
             <Tooltip.Trigger
@@ -24,7 +25,7 @@ function RowButton({ label, onClick, children }: { label: string; onClick: () =>
 }
 
 /** The tray's frame: a slim card above the composer. */
-function Tray({ title, children }: { title: React.ReactNode; children: React.ReactNode }) {
+function Tray({ title, children }: { title: ReactNode; children: ReactNode }) {
     return (
         <div className="mb-2 overflow-hidden rounded-xl border border-border bg-surface/80 transition-[opacity,translate] duration-200 ease-out starting:translate-y-1 starting:opacity-0">
             <div className="flex items-center gap-1.5 px-3 pt-1.5 text-[11px] font-medium tracking-wide text-muted uppercase">
@@ -76,10 +77,10 @@ export function QueuedTray({
                     <span className="min-w-0 flex-1 truncate text-[13px] text-text/90">
                         {item.prompt || <span className="text-muted">Attached files</span>}
                     </span>
-                    {(item.attachments?.length ?? 0) > 0 && (
+                    {!!item.attachments?.length && (
                         <span className="flex shrink-0 items-center gap-0.5 text-xs text-muted">
                             <PaperclipIcon className="size-3" />
-                            {item.attachments!.length}
+                            {item.attachments.length}
                         </span>
                     )}
                     <RowButton label="Send now" onClick={() => onSendNow(item.id)}>

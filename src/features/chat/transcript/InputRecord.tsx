@@ -8,7 +8,6 @@ import {
     ShieldCheckIcon
 } from "@phosphor-icons/react";
 import type { InputRequest, InputResponse } from "@/proto";
-import { cn } from "@/lib/cn";
 import type { InputPart } from "../fold";
 import { ChatCwd } from "./context";
 import { Markdown } from "./Markdown";
@@ -107,17 +106,13 @@ export function InputRecord({ part }: { part: InputPart }) {
     if (pending) {
         return <RecordLine icon={waiting} state="Plan ready" />;
     }
-    return <PlanRecord plan={request.plan} pending={pending} response={response} />;
+    return <PlanRecord plan={request.plan} response={response} />;
 }
 
-function PlanRecord({ plan, pending, response }: { plan: string; pending: boolean; response?: InputResponse }) {
+/** An answered plan: the plan, and what became of it. */
+function PlanRecord({ plan, response }: { plan: string; response?: InputResponse }) {
     const outcome = response?.kind === "plan" ? response : undefined;
-    const footer = pending ? (
-        <span className="flex items-center gap-1.5">
-            {waiting}
-            <span className="shimmer">Waiting for approval</span>
-        </span>
-    ) : outcome?.approve ? (
+    const footer = outcome?.approve ? (
         <span className="flex items-center gap-1.5 text-success">
             <CheckCircleIcon className="size-3.5" />
             Approved — implementing
@@ -133,7 +128,7 @@ function PlanRecord({ plan, pending, response }: { plan: string; pending: boolea
         "Not answered"
     );
     return (
-        <div className={cn("overflow-hidden rounded-xl border bg-surface", pending ? "border-accent/40" : "border-border")}>
+        <div className="overflow-hidden rounded-xl border border-border bg-surface">
             <div className="flex items-center gap-1.5 border-b border-border px-3 py-1.5 text-xs font-medium text-muted">
                 <ClipboardTextIcon className="size-3.5" />
                 Plan

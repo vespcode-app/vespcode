@@ -1,5 +1,5 @@
 import "@xterm/xterm/css/xterm.css";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { FitAddon } from "@xterm/addon-fit";
 import { Unicode11Addon } from "@xterm/addon-unicode11";
 import { Terminal } from "@xterm/xterm";
@@ -7,8 +7,6 @@ import { TerminalIcon } from "@phosphor-icons/react";
 import { chatsApi } from "@/features/chats/api";
 import { taskStartedAt, useChatsStore } from "@/features/chats/store";
 import { panelTabs } from "@/features/panel-tabs/store";
-import { useSettingsStore } from "@/features/settings/store";
-import { findTheme, useThemesStore } from "@/features/theme/store";
 import { isAppShortcut, isShortcutOf } from "@/keybindings";
 import { useLayoutStore } from "@/layout/store";
 import { copyText } from "@/lib/clipboard";
@@ -17,7 +15,7 @@ import { isMac } from "@/lib/platform";
 import { formatElapsed, useNow } from "@/lib/time";
 import { Button, DotMatrixSpinner, toast } from "@/ui";
 import { watchTaskOutput } from "./api";
-import { terminalOptions } from "./options";
+import { useTerminalOptions } from "./options";
 
 /**
  * Tab `id`: a background shell's output, live. The agent's CLI writes it to
@@ -42,14 +40,7 @@ export function TaskOutputView({
     const shown = useRef<{ term: Terminal; fit: FitAddon } | null>(null);
     const running = useChatsStore((s) => !!s.sessions[chatId]?.tasks.some((t) => t.id === taskId));
 
-    const settings = useSettingsStore((s) => s.settings.terminal);
-    const codeFont = useSettingsStore((s) => s.settings.appearance.codeFontFamily);
-    const themeName = useSettingsStore((s) => s.settings.appearance.theme);
-    const userThemes = useThemesStore((s) => s.user);
-    const options = useMemo(
-        () => terminalOptions(settings, codeFont, findTheme(themeName, userThemes)),
-        [settings, codeFont, themeName, userThemes]
-    );
+    const options = useTerminalOptions();
 
     useEffect(() => {
         const el = host.current;

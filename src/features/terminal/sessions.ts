@@ -407,12 +407,6 @@ export function attachSession(id: string, parent: HTMLElement) {
     };
 }
 
-/** Focuses tab `id`'s terminal, if it's on screen. */
-export function focusSession(id: string) {
-    const session = sessions.get(id);
-    if (session?.host.isConnected) session.term.focus();
-}
-
 /** The tab ids with a terminal. */
 export const sessionIds = () => [...sessions.keys()];
 

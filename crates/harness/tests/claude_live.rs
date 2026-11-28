@@ -11,7 +11,6 @@ fn start_in(cwd: &str, prompt: &str) -> Run {
     let request = RunRequest {
         cwd: cwd.into(),
         prompt: prompt.into(),
-
         ..Default::default()
     };
     claude::run(request, None).expect("claude starts")

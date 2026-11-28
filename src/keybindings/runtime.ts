@@ -13,9 +13,6 @@ type ShortcutHandler = () => boolean | void;
 /** Per action, every mounted handler; the latest one runs. */
 const handlers = new Map<ActionId, ShortcutHandler[]>();
 
-/** Marks the element whose focus `composer`-scoped actions need. */
-export const COMPOSER_SCOPE = { "data-shortcut-scope": "composer" } as const;
-
 /**
  * Runs `handler` on the action's shortcut while the calling component is
  * mounted. The handler may change every render; the latest one runs.
@@ -35,27 +32,13 @@ export function useShortcut(id: ActionId, handler: ShortcutHandler) {
     }, [id]);
 }
 
-/**
- * Runs an action as its shortcut would (the latest mounted handler), for the
- * command palette. False when nothing handles it now.
- */
-export function runAction(id: ActionId): boolean {
-    const run = handlers.get(id)?.at(-1);
-    return !!run && run() !== false;
-}
-
 /** Whether something handles `id` now. */
-export const canRunAction = (id: ActionId) => !!handlers.get(id)?.length;
+const canRunAction = (id: ActionId) => !!handlers.get(id)?.length;
 
 /** The pressed combo in `canonical` spelling; null for a lone modifier or an unknown key. */
 function comboOf(event: KeyboardEvent): string | null {
     const pressed = shortcutFromEvent(event);
     return pressed ? stringifyShortcut(pressed) : null;
-}
-
-function inScope(target: EventTarget | null, scope: "global" | "composer") {
-    if (scope === "global") return true;
-    return target instanceof Element && !!target.closest("[data-shortcut-scope='composer']");
 }
 
 /**
@@ -75,7 +58,6 @@ export function useKeybindingsRuntime() {
             for (const action of ACTIONS) {
                 if (canonical(settings.keyboard[action.id]) !== combo) continue;
                 if (isOpen && action.id !== "openSettings" && !action.always) continue;
-                if (!inScope(event.target, action.scope)) continue;
                 const run = handlers.get(action.id)?.at(-1);
                 if (!run) continue;
                 // Held down, a toggle swallows the repeats without flickering.
@@ -91,8 +73,8 @@ export function useKeybindingsRuntime() {
 }
 
 /**
- * Whether `event` is the shortcut of a global action something handles now,
- * so a widget that eats keys (the terminal) can let it through to the app.
+ * Whether `event` is the shortcut of an action something handles now, so a
+ * widget that eats keys (the terminal) can let it through to the app.
  */
 export function isAppShortcut(event: KeyboardEvent) {
     const combo = comboOf(event);
@@ -100,7 +82,6 @@ export function isAppShortcut(event: KeyboardEvent) {
     const { keyboard } = useSettingsStore.getState().settings;
     return ACTIONS.some(
         (action) =>
-            action.scope === "global" &&
             (isMac || !action.shellKeeps) &&
             canonical(keyboard[action.id]) === combo &&
             canRunAction(action.id)

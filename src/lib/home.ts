@@ -5,12 +5,16 @@ import { isTauri, platform } from "./platform";
 let home: Promise<string | null> | null = null;
 
 /** The user's home folder, asked once; null under plain `bun run dev`. */
-export function getHomeDir(): Promise<string | null> {
+function getHomeDir(): Promise<string | null> {
     home ??= isTauri
         ? homeDir().then((dir) => dir.replace(/[/\\]+$/, ""), () => null)
         : Promise.resolve(null);
     return home;
 }
+
+let known: string | null = null;
+// Asked at startup, so `tildifyHome` has it by the time anything is shown.
+void getHomeDir().then((dir) => (known = dir));
 
 /** The home folder, for render: null until known. */
 export function useHomeDir(): string | null {
@@ -36,6 +40,9 @@ export function tildify(path: string, homeDir: string | null): string {
     }
     return path;
 }
+
+/** `tildify` against the home folder, outside React; `path` as is until the folder is known. */
+export const tildifyHome = (path: string) => tildify(path, known);
 
 /** `tildify` undone: a leading `~` back to the home folder. */
 export function untildify(path: string, homeDir: string | null): string {

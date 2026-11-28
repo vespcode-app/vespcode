@@ -1,6 +1,7 @@
 import { Radio as RadioPrimitive } from "@base-ui/react/radio";
 import { RadioGroup as RadioGroupPrimitive } from "@base-ui/react/radio-group";
 import { cn } from "@/lib/cn";
+import { withBase } from "./classNames";
 
 const sizes = {
     xs: { root: "size-3", dot: "size-1" },
@@ -24,7 +25,7 @@ export function Radio<Value>({ size = "md", className, ...props }: RadioProps<Va
     return (
         <RadioPrimitive.Root
             data-slot="radio"
-            className={(state) =>
+            className={withBase(
                 cn(
                     "inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full border border-border bg-transparent",
                     "transition-[background-color,border-color] duration-150 ease-out",
@@ -35,9 +36,9 @@ export function Radio<Value>({ size = "md", className, ...props }: RadioProps<Va
                     "data-readonly:cursor-default data-readonly:hover:border-border data-readonly:data-checked:hover:border-accent",
                     "data-disabled:cursor-not-allowed data-disabled:opacity-50 data-disabled:hover:border-border data-disabled:data-checked:hover:border-accent",
                     sizes[size].root,
-                    typeof className === "function" ? className(state) : className,
-                )
-            }
+                ),
+                className,
+            )}
             {...props}
         >
             <RadioPrimitive.Indicator
@@ -57,9 +58,7 @@ function RadioGroup<Value>({ className, ...props }: RadioGroupPrimitive.Props<Va
     return (
         <RadioGroupPrimitive
             data-slot="radio-group"
-            className={(state) =>
-                cn("flex flex-col gap-2", typeof className === "function" ? className(state) : className)
-            }
+            className={withBase("flex flex-col gap-2", className)}
             {...props}
         />
     );

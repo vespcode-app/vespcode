@@ -18,6 +18,14 @@ export function parsePatch(patch: string): Changed[] {
     });
 }
 
+/** The lines `files` add and remove, all told. */
+export function lineTotals(files: Changed[]): { additions: number; deletions: number } {
+    return {
+        additions: files.reduce((sum, f) => sum + f.additions, 0),
+        deletions: files.reduce((sum, f) => sum + f.deletions, 0)
+    };
+}
+
 /** Which files are collapsed, by name: all start collapsed, and a file that comes back keeps its state. */
 export function useCollapsedFiles(files: Changed[]) {
     const [expanded, setExpanded] = useState<Record<string, boolean>>({});
