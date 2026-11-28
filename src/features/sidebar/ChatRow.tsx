@@ -2,7 +2,10 @@ import { useState } from "react";
 import {
     ArchiveIcon,
     ArrowCounterClockwiseIcon,
+    ArrowsInLineVerticalIcon,
+    ArrowsOutLineVerticalIcon,
     ArrowsSplitIcon,
+    CaretRightIcon,
     ChatsIcon,
     DotsThreeIcon,
     PencilSimpleIcon,
@@ -20,7 +23,7 @@ import { ContextMenu, Menu, Tooltip } from "@/ui";
 import { ChatCard } from "./ChatCard";
 import { useChatRename, useKeepFocus } from "./rename";
 import { ROW_ACTION, rowClassName, warn } from "./rows";
-import { STATUS, type ChatStatus } from "./status";
+import { STATUS, type ChatStatus, type LiveStatus } from "./status";
 import { useSidebarStore } from "./store";
 
 /** A chat forked from another's reply: that chat's messages are copied in (`Handoff`). */
@@ -37,19 +40,35 @@ export const CARD_DWELL = 300;
  * The "⋯" button (on hover, over the status) and a right-click open the
  * same menu: Rename (in place), Pin, Archive, Delete. Resting on it shows
  * its card (`ChatCard`) beside the sidebar; a click or a menu hides it.
- * `nested` indents a chat an agent started under its parent's row.
+ * `nested` indents a chat an agent started under its parent's row. A chat
+ * with such chats under it (`kids`) hides or shows them from a caret over
+ * its mark (on hover) or its menu; hidden, a "+N" after the title counts
+ * them, with a dot for what they're doing.
  */
 export function ChatRow({
     chat,
     status,
     onDelete,
-    nested = false
+    nested = false,
+    kids = 0,
+    folded = false,
+    tucked = 0,
+    tuckedStatuses = []
 }: {
     chat: Chat;
     status: ChatStatus;
     onDelete: (chat: Chat) => void;
     nested?: boolean;
+    /** How many chats sit under it; with any, it can hide them. */
+    kids?: number;
+    /** Whether the user hid those. */
+    folded?: boolean;
+    /** How many that hides, and what they're doing, most urgent first. */
+    tucked?: number;
+    tuckedStatuses?: LiveStatus[];
 }) {
+    const toggleFolded = useSidebarStore((s) => s.toggleFolded);
+    const fold = kids > 0 ? { folded, toggle: () => toggleFolded(chat.id) } : undefined;
     const active = useChatsStore((s) => s.activeChatId === chat.id);
     const renaming = useSidebarStore((s) => s.renaming === chat.id);
     const setRenaming = useSidebarStore((s) => s.setRenaming);
@@ -64,7 +83,9 @@ export function ChatRow({
         setRenaming(chat.id);
     };
 
-    const items = <ChatMenuItems chat={chat} onRename={startRename} onDelete={() => onDelete(chat)} />;
+    const items = (
+        <ChatMenuItems chat={chat} onRename={startRename} onDelete={() => onDelete(chat)} fold={fold} />
+    );
 
     return (
         <Tooltip disabled={renaming || menuOpen || contextOpen} disableHoverablePopup>
@@ -89,7 +110,13 @@ export function ChatRow({
                                 "group-has-[[data-popup-open]]/chat:bg-raised"
                             )}
                         >
-                            <span className="flex w-4 shrink-0 justify-center">
+                            <span
+                                className={cn(
+                                    "flex w-4 shrink-0 justify-center",
+                                    // The fold's caret takes its place.
+                                    fold && "group-hover/chat:invisible group-has-[[data-fold]:focus-visible]/chat:invisible"
+                                )}
+                            >
                                 <HarnessMark harness={chat.config.harness} className="size-3 shrink-0" />
                             </span>
                             <span className="flex min-w-0 flex-1 items-center gap-1.5">
@@ -119,6 +146,22 @@ export function ChatRow({
                                         className="size-2.5 shrink-0 text-muted/75"
                                     />
                                 )}
+                                {tucked > 0 && (
+                                    <span
+                                        title={`${tucked} hidden ${tucked === 1 ? "chat" : "chats"}`}
+                                        className="flex shrink-0 items-center gap-1 text-[11px] text-muted/75 tabular-nums"
+                                    >
+                                        +{tucked}
+                                        {tuckedStatuses.map((s) => (
+                                            <span
+                                                key={s}
+                                                role="img"
+                                                aria-label={STATUS[s].label}
+                                                className={cn("size-1.5 rounded-full", STATUS[s].className)}
+                                            />
+                                        ))}
+                                    </span>
+                                )}
                             </span>
                             <span
                                 className={cn(
@@ -128,6 +171,26 @@ export function ChatRow({
                             >
                                 <RowStatus chat={chat} status={status} />
                             </span>
+                        </button>
+                    )}
+
+                    {!renaming && fold && (
+                        <button
+                            type="button"
+                            data-fold
+                            onClick={fold.toggle}
+                            aria-expanded={!folded}
+                            aria-label={`${folded ? "Show" : "Hide"} the chats ${title} started`}
+                            className={cn(
+                                ROW_ACTION,
+                                // Over the provider's mark.
+                                "left-1.5 group-hover/chat:opacity-100"
+                            )}
+                        >
+                            <CaretRightIcon
+                                weight="bold"
+                                className={cn("size-2.5 transition-transform duration-150", !folded && "rotate-90")}
+                            />
                         </button>
                     )}
 
@@ -208,11 +271,14 @@ function RowStatus({ chat, status }: { chat: Chat; status: ChatStatus }) {
 export function ChatMenuItems({
     chat,
     onRename,
-    onDelete
+    onDelete,
+    fold
 }: {
     chat: Chat;
     onRename: () => void;
     onDelete: () => void;
+    /** In the sidebar, for a chat with chats under it: hides or shows them. */
+    fold?: { folded: boolean; toggle: () => void };
 }) {
     const pinned = chat.pinnedAt != null;
     // A new chat carries this one on, with a summary of it.
@@ -232,6 +298,12 @@ export function ChatMenuItems({
                 <Menu.Item onClick={() => chats.setPinned(chat.id, !pinned).catch(warn)}>
                     {pinned ? <PushPinSlashIcon /> : <PushPinIcon />}
                     {pinned ? "Unpin" : "Pin"}
+                </Menu.Item>
+            )}
+            {fold && (
+                <Menu.Item onClick={fold.toggle}>
+                    {fold.folded ? <ArrowsOutLineVerticalIcon /> : <ArrowsInLineVerticalIcon />}
+                    {fold.folded ? "Show started chats" : "Hide started chats"}
                 </Menu.Item>
             )}
             <Menu.Item onClick={() => chats.setArchived(chat.id, !chat.archived).catch(warn)}>

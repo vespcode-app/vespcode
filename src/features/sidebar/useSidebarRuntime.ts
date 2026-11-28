@@ -16,7 +16,7 @@ export function useSidebarRuntime() {
                     if (left) sidebar.markSeen(left.id, activity(left));
                 }
                 if (s.loaded && s.chats !== before.chats) {
-                    sidebar.pruneSeen(new Set(s.chats.map((c) => c.id)));
+                    sidebar.prune(new Set(s.chats.map((c) => c.id)));
                 }
             }),
         []

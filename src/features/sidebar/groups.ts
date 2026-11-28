@@ -71,8 +71,8 @@ export function activeFilter(filter: LiveStatus | null, counts: Counts): LiveSta
  * The sidebar's groups. A chat has one place and keeps it whatever it's
  * doing: Archived if archived, else its folder's project (none while that
  * project is deleted). In a project, pinned chats come first, in pin order,
- * then the rest, most recently active first; a chat an agent started sits
- * right under its parent.
+ * then the rest, most recently active first; the chats an agent started sit
+ * right under the chat it all began with.
  */
 export function useSidebarGroups(): SidebarGroups {
     const chats = useChatsStore((s) => s.chats);
@@ -117,25 +117,35 @@ function pinnedFirst(list: Chat[]): Chat[] {
 }
 
 /**
- * `list` with the chats an agent started (`parentChatId`) right after their
- * parent, when it's in the same list; the rest keep their order.
+ * The chat each of `list`'s agent-started chats (`parentChatId`) sits under,
+ * by id: the one its line of parents began with, as far up as `list` has them.
  */
-function nest(list: Chat[]): Chat[] {
-    const ids = new Set(list.map((c) => c.id));
-    const nested = (chat: Chat) => chat.parentChatId != null && ids.has(chat.parentChatId);
-    const children = new Map<string, Chat[]>();
+export function rootsOf(list: Chat[]): Map<string, string> {
+    const byId = new Map(list.map((c) => [c.id, c]));
+    const roots = new Map<string, string>();
     for (const chat of list) {
-        if (!nested(chat)) continue;
-        const parentId = chat.parentChatId!;
-        children.set(parentId, [...(children.get(parentId) ?? []), chat]);
+        let root = chat;
+        // Parents can't loop; the count only keeps bad data from hanging the page.
+        for (let steps = 0; steps < list.length; steps++) {
+            const parent = root.parentChatId != null ? byId.get(root.parentChatId) : undefined;
+            if (!parent) break;
+            root = parent;
+        }
+        if (root !== chat) roots.set(chat.id, root.id);
     }
-    if (!children.size) return list;
-    return list.flatMap((chat) => (nested(chat) ? [] : [chat, ...(children.get(chat.id) ?? [])]));
+    return roots;
 }
 
-/** Whether `chat` shows nested under its parent in `list` (`nest`). */
-export function isNested(chat: Chat, list: Chat[]): boolean {
-    return chat.parentChatId != null && list.some((c) => c.id === chat.parentChatId);
+/** `list` with the chats under another (`rootsOf`) right after it; the rest keep their order. */
+function nest(list: Chat[]): Chat[] {
+    const roots = rootsOf(list);
+    if (!roots.size) return list;
+    const under = new Map<string, Chat[]>();
+    for (const chat of list) {
+        const root = roots.get(chat.id);
+        if (root) under.set(root, [...(under.get(root) ?? []), chat]);
+    }
+    return list.flatMap((chat) => (roots.has(chat.id) ? [] : [chat, ...(under.get(chat.id) ?? [])]));
 }
 
 /** How many of `chats` have each status. */

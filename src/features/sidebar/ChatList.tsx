@@ -17,8 +17,8 @@ import { useProjectDrag } from "./drag";
 import {
     activeFilter,
     countStatuses,
-    isNested,
     present,
+    rootsOf,
     useSidebarGroups,
     useStatuses,
     type SidebarGroups,
@@ -34,7 +34,19 @@ import { ARCHIVED, isCollapsed, projectKey, useSidebarStore } from "./store";
 /** Chats a group lists before "Show more". */
 const GROUP_LIMIT = 6;
 
-type Row = (chat: Chat, index: number, list: Chat[]) => ReactNode;
+/** A row's place among the chats agents started (`rootsOf`). */
+type Family = {
+    /** Under the chat above it. */
+    nested: boolean;
+    /** How many chats sit under it; none in a narrowed list, which doesn't fold. */
+    kids: number;
+    /** Whether the user hid those. */
+    folded: boolean;
+    /** The ones that hides: all but the open chat. */
+    tucked: Chat[];
+};
+
+type Row = (chat: Chat, family: Family) => ReactNode;
 
 /**
  * Every project's chats, then Archived. A chat stays in its project whatever
@@ -48,13 +60,17 @@ export function ChatList() {
     const loaded = useChatsStore((s) => s.loaded);
     const [deleting, setDeleting] = useState<Chat | null>(null);
 
-    const row: Row = (chat, _, list) => (
+    const row: Row = (chat, { nested, kids, folded, tucked }) => (
         <ChatRow
             key={chat.id}
             chat={chat}
             status={statuses.of.get(chat.id) ?? "idle"}
             onDelete={setDeleting}
-            nested={isNested(chat, list)}
+            nested={nested}
+            kids={kids}
+            folded={folded}
+            tucked={tucked.length}
+            tuckedStatuses={present(countStatuses(tucked, statuses.of))}
         />
     );
 
@@ -248,7 +264,8 @@ function Draft() {
 /**
  * A foldable group of chats under an icon and a name (a project, or
  * Archived), with an optional hover `action` on the right. Lists the first
- * few; the open chat and chats that aren't idle always show. Folded, its
+ * few; the open chat and chats that aren't idle always show. A chat with
+ * chats its agent started can hide those (`Family`). Folded, its
  * header says what's inside: what its chats are doing, else how many it has.
  * With `menu`, the header's "⋯" (on hover, left of `action`) and a
  * right-click open it.
@@ -305,11 +322,36 @@ function Group({
         (s) => !forceOpen && draftPath !== undefined && s.activeChatId === null && s.newChatCwd === draftPath
     );
 
+    // Chats under one the user folded stay out of the list, but for the open chat.
+    const folded = useSidebarStore((s) => s.folded);
+    const roots = rootsOf(list);
+    const under = new Map<string, Chat[]>();
+    for (const chat of list) {
+        const root = roots.get(chat.id);
+        if (root) under.set(root, [...(under.get(root) ?? []), chat]);
+    }
+    const tucked = (chat: Chat) => {
+        const root = roots.get(chat.id);
+        return !forceOpen && root !== undefined && !!folded[root] && chat.id !== openId;
+    };
+    const listed = list.filter((chat) => !tucked(chat));
+
     const all = expanded || forceOpen;
     const visible = all
-        ? list
-        : list.filter((chat, index) => index < GROUP_LIMIT || chat.id === openId || statuses.has(chat.id));
-    const hidden = list.length - visible.length;
+        ? listed
+        : listed.filter((chat, index) => index < GROUP_LIMIT || chat.id === openId || statuses.has(chat.id));
+    const hidden = listed.length - visible.length;
+    const shown = new Set(visible.map((chat) => chat.id));
+    const family = (chat: Chat): Family => {
+        const root = roots.get(chat.id);
+        const kids = forceOpen ? [] : (under.get(chat.id) ?? []);
+        return {
+            nested: root !== undefined && shown.has(root),
+            kids: kids.length,
+            folded: !!folded[chat.id],
+            tucked: kids.filter(tucked)
+        };
+    };
     // Folded, the name shimmers for the working chats it hides.
     const working = collapsed && list.some((chat) => statuses.get(chat.id) === "working");
 
@@ -397,8 +439,8 @@ function Group({
                 <div className="flex flex-col gap-px">
                     {draft && <Draft />}
                     {list.length === 0 && !draft && <p className="py-1 pl-8 text-[11px] text-muted/75">No chats</p>}
-                    {visible.map(row)}
-                    {(hidden > 0 || (expanded && list.length > GROUP_LIMIT)) && !forceOpen && (
+                    {visible.map((chat) => row(chat, family(chat)))}
+                    {(hidden > 0 || (expanded && listed.length > GROUP_LIMIT)) && !forceOpen && (
                         <button
                             type="button"
                             onClick={() => setExpanded((e) => !e)}

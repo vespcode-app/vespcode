@@ -9,6 +9,8 @@ export const projectKey = (path: string) => `project:${path}`;
 type SidebarState = {
     /** Groups the user folded or unfolded, by key; the rest use their default. */
     collapsed: Record<string, boolean>;
+    /** Chats whose started chats are hidden under them, by id. */
+    folded: Record<string, true>;
     /** The chat whose title is being edited in place. */
     renaming: string | null;
     /** The search field's text; filters the list while not blank. */
@@ -20,12 +22,13 @@ type SidebarState = {
     /** When this device started tracking `seen`: a chat never opened counts as seen up to here. */
     since: number;
     toggle: (key: string) => void;
+    toggleFolded: (chatId: string) => void;
     setRenaming: (chatId: string | null) => void;
     setQuery: (query: string) => void;
     setFilter: (filter: LiveStatus | null) => void;
     markSeen: (chatId: string, at: number) => void;
     /** Forgets chats that are gone. */
-    pruneSeen: (ids: Set<string>) => void;
+    prune: (ids: Set<string>) => void;
 };
 
 /** Archived starts folded; everything else starts open. */
@@ -42,11 +45,12 @@ export function isUnread(chat: Chat, seen: Record<string, number>, since: number
     return chat.lastMessageAt != null && chat.lastMessageAt > (seen[chat.id] ?? since);
 }
 
-/** Fold and seen state persist per device (localStorage); renaming, search and the filter don't. */
+/** Fold, hidden-chats and seen state persist per device (localStorage); renaming, search and the filter don't. */
 export const useSidebarStore = create<SidebarState>()(
     persist(
         (set) => ({
             collapsed: {},
+            folded: {},
             renaming: null,
             query: "",
             filter: null,
@@ -56,21 +60,30 @@ export const useSidebarStore = create<SidebarState>()(
                 set((s) => ({
                     collapsed: { ...s.collapsed, [key]: !isCollapsed(s.collapsed, key) }
                 })),
+            toggleFolded: (chatId) =>
+                set((s) => {
+                    const { [chatId]: was, ...rest } = s.folded;
+                    return { folded: was ? rest : { ...rest, [chatId]: true } };
+                }),
             setRenaming: (chatId) => set({ renaming: chatId }),
             setQuery: (query) => set({ query }),
             setFilter: (filter) => set({ filter }),
             markSeen: (chatId, at) =>
                 set((s) => (s.seen[chatId] === at ? s : { seen: { ...s.seen, [chatId]: at } })),
-            pruneSeen: (ids) =>
+            prune: (ids) =>
                 set((s) => {
-                    const kept = Object.entries(s.seen).filter(([id]) => ids.has(id));
-                    return kept.length === Object.keys(s.seen).length ? s : { seen: Object.fromEntries(kept) };
+                    const seen = Object.entries(s.seen).filter(([id]) => ids.has(id));
+                    const folded = Object.entries(s.folded).filter(([id]) => ids.has(id));
+                    return seen.length === Object.keys(s.seen).length &&
+                        folded.length === Object.keys(s.folded).length
+                        ? s
+                        : { seen: Object.fromEntries(seen), folded: Object.fromEntries(folded) };
                 })
         }),
         {
             name: "vespcode.sidebar",
             storage: createJSONStorage(() => localStorage),
-            partialize: (s) => ({ collapsed: s.collapsed, seen: s.seen, since: s.since })
+            partialize: (s) => ({ collapsed: s.collapsed, folded: s.folded, seen: s.seen, since: s.since })
         }
     )
 );
