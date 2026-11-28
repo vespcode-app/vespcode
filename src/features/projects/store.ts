@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { useChatsStore } from "@/features/chats/store";
+import { useComposerStore } from "@/features/composer/store";
 import { baseName } from "@/lib/paths";
 
 /** A folder the user works in. Chats run in one; a project can have none yet. */
@@ -142,11 +143,12 @@ export function useProjectNames(): (path: string) => string {
 /** Same actions outside React. */
 export const projects = {
     add: (path: string) => useProjectsStore.getState().add(path),
-    /** Takes the project off the lists, and out of the new-chat view if it was picked there. */
+    /** Takes the project off the lists, out of the new-chat view if it was picked there, and its new-chat drafts with it. */
     remove: (path: string) => {
         useProjectsStore.getState().remove(path);
         const chats = useChatsStore.getState();
         if (chats.newChatCwd === path) chats.setNewChatCwd(null);
+        useComposerStore.getState().discardFolderDrafts(path);
     },
     name: (path: string) => nameOf(useProjectsStore.getState().names, path),
     rename: (path: string, name: string) => useProjectsStore.getState().rename(path, name),

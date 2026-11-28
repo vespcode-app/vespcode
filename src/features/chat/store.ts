@@ -2,7 +2,7 @@ import { create } from "zustand";
 import type { Attachment, InputResponse, Message, MessagesUpdate } from "@/proto";
 import { chatsApi, type Unwatch } from "@/features/chats/api";
 import { useChatsStore } from "@/features/chats/store";
-import { useComposerStore } from "@/features/composer/store";
+import { composer, useComposerStore } from "@/features/composer/store";
 import { git } from "@/features/git/store";
 import { settings } from "@/features/settings";
 import { tabs } from "@/features/tabs/store";
@@ -137,10 +137,9 @@ export async function send(prompt: string, attachments: Attachment[] = []) {
             chatId = (await createChat(cwd, text, attachments)).id;
         } catch (error) {
             // The prompt goes back in the box, unless something new is there.
-            const draft = useComposerStore.getState();
-            if (!draft.drafts.new && !draft.attachments.new?.length) {
-                draft.setDraft(null, prompt);
-                draft.setAttachments(null, attachments);
+            if (composer.isEmpty(null)) {
+                composer.setDraft(null, prompt);
+                useComposerStore.getState().setAttachments(null, attachments);
             }
             // A worktree's setup card says why.
             if (useSetups.getState().draft?.error) return;

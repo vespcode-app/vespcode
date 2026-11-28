@@ -8,6 +8,7 @@ import {
     CaretRightIcon,
     ChatsIcon,
     DotsThreeIcon,
+    NotePencilIcon,
     PencilSimpleIcon,
     PushPinIcon,
     PushPinSlashIcon,
@@ -16,6 +17,7 @@ import {
 } from "@phosphor-icons/react";
 import { activity, chats, chatTitle, useChatsStore, useWorking } from "@/features/chats";
 import { handOff, handoffBlocked } from "@/features/chat/handoff";
+import { useHasDraft } from "@/features/composer/store";
 import { HarnessMark } from "@/features/models";
 import { tabs } from "@/features/tabs/store";
 import { cn } from "@/lib/cn";
@@ -255,9 +257,14 @@ export function ChatRow({
     );
 }
 
-/** A row's right end: what the chat is doing, else when it was last active. */
+/**
+ * A row's right end: what the chat is doing, else when it was last active;
+ * a pencil in that place while an unsent prompt waits in its composer.
+ */
 function RowStatus({ chat, status }: { chat: Chat; status: ChatStatus }) {
     const now = useMinuteClock();
+    const drafted = useHasDraft(chat.id);
+    const shown = useChatsStore((s) => s.activeChatId === chat.id);
     if (status === "asking") {
         return (
             <>
@@ -275,9 +282,13 @@ function RowStatus({ chat, status }: { chat: Chat; status: ChatStatus }) {
                     className={cn("size-1.5 rounded-full", STATUS.unread.className)}
                 />
             )}
-            <span className={cn("tabular-nums", status === "unread" ? "text-text/85" : "text-muted/75")}>
-                {timeAgo(activity(chat), now)}
-            </span>
+            {drafted && !shown ? (
+                <NotePencilIcon role="img" aria-label="Draft" className="size-3 text-muted" />
+            ) : (
+                <span className={cn("tabular-nums", status === "unread" ? "text-text/85" : "text-muted/75")}>
+                    {timeAgo(activity(chat), now)}
+                </span>
+            )}
         </>
     );
 }

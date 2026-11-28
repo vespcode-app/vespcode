@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import type { Chat, ChatsUpdate, Session } from "@/proto";
+import { composer, useComposerStore } from "@/features/composer/store";
 import { chatsApi } from "./api";
 
 type ChatsState = {
@@ -146,11 +147,28 @@ export const chats = {
         const state = useChatsStore.getState();
         state.openSubagentPath(state.subagent.slice(0, depth));
     },
-    /** Opens the new-chat view, in `cwd` when given. */
+    /**
+     * Opens the new-chat view on a blank prompt, in `cwd` when given. An
+     * unsent one that was there is kept as a draft, which the sidebar lists.
+     */
     startNew: (cwd?: string) => {
         const state = useChatsStore.getState();
+        useComposerStore.getState().parkNewDraft(state.newChatCwd);
         if (cwd) state.setNewChatCwd(cwd);
         state.select(null);
+        composer.focus();
+    },
+    /** Opens a new-chat draft in the new-chat view, in the folder it was left in. */
+    openDraft: (key: string) => {
+        const state = useChatsStore.getState();
+        const drafts = useComposerStore.getState();
+        const parked = drafts.parked[key];
+        if (parked) {
+            drafts.openDraft(key, state.newChatCwd);
+            state.setNewChatCwd(parked.cwd);
+        }
+        state.select(null);
+        composer.focus();
     },
     rename: (chatId: string, title: string | null) => chatsApi.rename(chatId, title),
     setPinned: (chatId: string, pinned: boolean) => chatsApi.setPinned(chatId, pinned),

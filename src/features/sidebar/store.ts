@@ -4,6 +4,7 @@ import type { Chat } from "@/proto";
 import type { LiveStatus } from "./status";
 
 export const ARCHIVED = "archived";
+export const DRAFTS = "drafts";
 export const projectKey = (path: string) => `project:${path}`;
 
 type SidebarState = {

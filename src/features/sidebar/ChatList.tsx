@@ -14,6 +14,8 @@ import { ContextMenu, Menu, Tooltip } from "@/ui";
 import { CARD_DWELL, ChatRow } from "./ChatRow";
 import { DeleteChatDialog } from "./DeleteChatDialog";
 import { useProjectDrag } from "./drag";
+import { DraftRow } from "./DraftRow";
+import { useNewChatDrafts, type NewChatDraft } from "./drafts";
 import {
     activeFilter,
     countStatuses,
@@ -26,13 +28,16 @@ import {
 } from "./groups";
 import { ProjectMenuItems, ProjectRenameField } from "./ProjectMenu";
 import { useKeepFocus } from "./rename";
-import { ROW_ACTION, rowClassName } from "./rows";
+import { ROW_ACTION } from "./rows";
 import { STATUS, type LiveStatus } from "./status";
 import { StatusMark } from "./StatusMark";
-import { ARCHIVED, isCollapsed, projectKey, useSidebarStore } from "./store";
+import { ARCHIVED, DRAFTS, isCollapsed, projectKey, useSidebarStore } from "./store";
 
 /** Chats a group lists before "Show more". */
 const GROUP_LIMIT = 6;
+
+const NO_CHATS: Chat[] = [];
+const NO_DRAFTS: NewChatDraft[] = [];
 
 /** A row's place among the chats agents started (`rootsOf`). */
 type Family = {
@@ -50,9 +55,11 @@ type Row = (chat: Chat, family: Family) => ReactNode;
 
 /**
  * Every project's chats, then Archived. A chat stays in its project whatever
- * it's doing; its row says what that is. A search or a status filter
- * (`StatusFilter`) narrows the list. Projects are dragged by their header
- * into the order the user wants (not while the list is narrowed).
+ * it's doing; its row says what that is. New chats' unsent prompts lead
+ * their project's list (`DraftRow`); ones with no project sit in Drafts, on
+ * top. A search or a status filter (`StatusFilter`) narrows the list, drafts
+ * left out. Projects are dragged by their header into the order the user
+ * wants (not while the list is narrowed).
  */
 export function ChatList() {
     const groups = useSidebarGroups();
@@ -86,12 +93,20 @@ export function ChatList() {
     const shown = found ?? groups;
     const empty = !shown.projects.length && !shown.archived.length;
 
+    // A draft leads its folder's project; with none listed, it's in Drafts.
+    const drafts = useNewChatDrafts();
+    const listed = new Set(groups.projects.map((project) => project.path));
+    const draftsIn = (path: string) => drafts.filter((draft) => draft.cwd === path);
+    const loose = drafts.filter(
+        (draft) => (draft.text || draft.files > 0) && !(draft.cwd && listed.has(draft.cwd))
+    );
+
     const paths = groups.projects.map((project) => project.path);
     const list = useRef<HTMLDivElement>(null);
     const [dragged, setDragged] = useState<string | null>(null);
     const press = useProjectDrag(list, paths, projects.reorder, setDragged);
 
-    if (!narrowed && loaded && empty) {
+    if (!narrowed && loaded && empty && !loose.length) {
         return (
             <p className="px-2 py-6 text-center text-xs text-muted/75">
                 No chats yet. Pick a folder and send a prompt to start one.
@@ -109,11 +124,24 @@ export function ChatList() {
                 </p>
             ) : (
                 <div ref={list} className="flex flex-col gap-2.5">
+                    {!narrowed && loose.length > 0 && (
+                        <Group
+                            foldKey={DRAFTS}
+                            icon={<NotePencilIcon className="size-4 shrink-0 text-muted/75" />}
+                            name="Drafts"
+                            list={NO_CHATS}
+                            drafts={loose}
+                            statuses={statuses.of}
+                            row={row}
+                            quiet
+                        />
+                    )}
                     {shown.projects.map((project) => (
                         <ProjectGroup
                             key={project.path}
                             path={project.path}
                             list={project.chats}
+                            drafts={narrowed ? NO_DRAFTS : draftsIn(project.path)}
                             statuses={statuses.of}
                             row={row}
                             narrowed={narrowed}
@@ -188,6 +216,7 @@ function Icon({ path }: { path: string }) {
 function ProjectGroup({
     path,
     list,
+    drafts,
     statuses,
     row,
     narrowed,
@@ -196,6 +225,7 @@ function ProjectGroup({
 }: {
     path: string;
     list: Chat[];
+    drafts: NewChatDraft[];
     statuses: Statuses["of"];
     row: Row;
     narrowed: boolean;
@@ -214,6 +244,7 @@ function ProjectGroup({
             name={name}
             field={renaming && <ProjectRenameField path={path} onDone={() => setRenaming(false)} />}
             list={list}
+            drafts={drafts}
             statuses={statuses}
             row={row}
             forceOpen={narrowed}
@@ -228,7 +259,6 @@ function ProjectGroup({
             }
             finalFocus={finalFocus}
             action={<NewChat path={path} name={name} />}
-            draftPath={path}
             dimmed={dragged}
             onPress={onPress}
         />
@@ -249,22 +279,11 @@ function NewChat({ path, name }: { path: string; name: string }) {
     );
 }
 
-/** The chat being started in a project, where it will land: the open row until it's sent. */
-function Draft() {
-    return (
-        <div aria-current="page" className={rowClassName(true)}>
-            <span className="flex w-4 shrink-0 justify-center">
-                <NotePencilIcon className="size-3 shrink-0 text-muted" />
-            </span>
-            <span className="min-w-0 truncate text-muted">New chat</span>
-        </div>
-    );
-}
-
 /**
- * A foldable group of chats under an icon and a name (a project, or
- * Archived), with an optional hover `action` on the right. Lists the first
- * few; the open chat and chats that aren't idle always show. A chat with
+ * A foldable group of chats under an icon and a name (a project, Drafts or
+ * Archived), with an optional hover `action` on the right. Lists its
+ * new-chat drafts, then the first few chats; the open chat and chats that
+ * aren't idle always show. A chat with
  * chats its agent started can hide those (`Family`). Folded, its
  * header says what's inside: what its chats are doing, else how many it has.
  * With `menu`, the header's "⋯" (on hover, left of `action`) and a
@@ -277,13 +296,13 @@ function Group({
     name,
     field,
     list,
+    drafts = NO_DRAFTS,
     statuses,
     row,
     quiet = false,
     menu,
     finalFocus,
     action,
-    draftPath,
     forceOpen = false,
     dimmed = false,
     onPress
@@ -296,6 +315,8 @@ function Group({
     /** The name being edited: shown in place of the header's button. */
     field?: ReactNode;
     list: Chat[];
+    /** New chats' unsent prompts, listed above the chats, all of them. */
+    drafts?: NewChatDraft[];
     statuses: Statuses["of"];
     row: Row;
     /** A muted name, for a group that isn't a project. */
@@ -308,8 +329,6 @@ function Group({
     /** Stepped back, while it's being dragged. */
     dimmed?: boolean;
     onPress?: (event: PointerEvent<HTMLElement>) => void;
-    /** The project's folder: its list leads with the chat being started there. */
-    draftPath?: string;
     /** A narrowed list: unfolded, every chat listed. */
     forceOpen?: boolean;
 }) {
@@ -318,9 +337,6 @@ function Group({
     const collapsed = saved && !forceOpen;
     const [expanded, setExpanded] = useState(false);
     const openId = useChatsStore((s) => s.activeChatId);
-    const draft = useChatsStore(
-        (s) => !forceOpen && draftPath !== undefined && s.activeChatId === null && s.newChatCwd === draftPath
-    );
 
     // Chats under one the user folded stay out of the list, but for the open chat.
     const folded = useSidebarStore((s) => s.folded);
@@ -437,8 +453,10 @@ function Group({
 
             {!collapsed && (
                 <div className="flex flex-col gap-px">
-                    {draft && <Draft />}
-                    {list.length === 0 && !draft && <p className="py-1 pl-8 text-[11px] text-muted/75">No chats</p>}
+                    {drafts.map((draft) => (
+                        <DraftRow key={draft.key} draft={draft} />
+                    ))}
+                    {list.length === 0 && drafts.length === 0 && <p className="py-1 pl-8 text-[11px] text-muted/75">No chats</p>}
                     {visible.map((chat) => row(chat, family(chat)))}
                     {(hidden > 0 || (expanded && listed.length > GROUP_LIMIT)) && !forceOpen && (
                         <button
