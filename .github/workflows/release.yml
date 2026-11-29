@@ -1,6 +1,7 @@
-# Builds VespCode for a pushed `v*` tag (`bun run release <version>`) and
-# publishes it as a GitHub release, with the signed Windows installer, the
-# macOS .dmg / updater bundle, and the `latest.json` the in-app updater reads.
+# Builds VespCode for a pushed `v*` tag (`bun run release <version>`) and,
+# once every platform has built, publishes it as a GitHub release with the
+# signed Windows installer, the macOS .dmg / updater bundle, and the
+# `latest.json` the in-app updater reads. A failed build publishes nothing.
 #
 # Secrets: TAURI_SIGNING_PRIVATE_KEY, TAURI_SIGNING_PRIVATE_KEY_PASSWORD.
 
@@ -12,6 +13,10 @@ on:
 
 permissions:
   contents: write
+
+env:
+  TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+  TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
 
 jobs:
   windows:
@@ -27,39 +32,21 @@ jobs:
 
       - run: bun install --frozen-lockfile
 
-      # The version's section of CHANGELOG.md, as the release's body.
-      - id: notes
-        shell: bash
-        run: |
-          {
-            echo 'body<<NOTES_EOF'
-            bun run scripts/changelog.ts notes "$GITHUB_REF_NAME"
-            echo 'NOTES_EOF'
-          } >> "$GITHUB_OUTPUT"
+      - run: bunx tauri build --bundles nsis
 
-      - uses: tauri-apps/tauri-action@v0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      - uses: actions/upload-artifact@v4
         with:
-          tauriScript: bunx tauri
-          args: --bundles nsis
-          tagName: ${{ github.ref_name }}
-          releaseName: VespCode ${{ github.ref_name }}
-          releaseBody: ${{ steps.notes.outputs.body }}
-          releaseDraft: false
-          # A tag like v0.1.0-beta.1 is a pre-release: GitHub's "latest" (the
-          # stable channel) skips it; the pre-release channel picks it up.
-          prerelease: ${{ contains(github.ref_name, '-') }}
+          name: windows
+          if-no-files-found: error
+          path: |
+            target/release/bundle/nsis/*-setup.exe
+            target/release/bundle/nsis/*-setup.exe.sig
 
   # One universal (Apple Silicon + Intel) build: the .dmg to download and the
-  # signed .app.tar.gz the updater installs, added to the release the Windows
-  # job made. Runs after it so the two never race on merging `latest.json`.
-  # Ad-hoc signed (`tauri.macos.conf.json`), not notarized: a downloaded copy
-  # has to be opened once via System Settings › Privacy & Security.
+  # signed .app.tar.gz the updater installs. Ad-hoc signed
+  # (`tauri.macos.conf.json`), not notarized: a downloaded copy has to be
+  # opened once via System Settings › Privacy & Security.
   macos:
-    needs: windows
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -74,25 +61,74 @@ jobs:
 
       - run: bun install --frozen-lockfile
 
-      # Same notes, so merging `latest.json` keeps them.
-      - id: notes
-        run: |
-          {
-            echo 'body<<NOTES_EOF'
-            bun run scripts/changelog.ts notes "$GITHUB_REF_NAME"
-            echo 'NOTES_EOF'
-          } >> "$GITHUB_OUTPUT"
+      - run: bunx tauri build --target universal-apple-darwin --bundles app,dmg
 
-      - uses: tauri-apps/tauri-action@v0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      - uses: actions/upload-artifact@v4
         with:
-          tauriScript: bunx tauri
-          args: --target universal-apple-darwin --bundles app,dmg
-          tagName: ${{ github.ref_name }}
-          releaseName: VespCode ${{ github.ref_name }}
-          releaseBody: ${{ steps.notes.outputs.body }}
-          releaseDraft: false
-          prerelease: ${{ contains(github.ref_name, '-') }}
+          name: macos
+          if-no-files-found: error
+          path: |
+            target/universal-apple-darwin/release/bundle/dmg/*.dmg
+            target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz
+            target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz.sig
+
+  release:
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      # Flat, with the names earlier releases used.
+      - name: Collect assets
+        run: |
+          mkdir dist
+          find artifacts -type f -exec mv {} dist/ \;
+          cd dist
+          mv VespCode.app.tar.gz VespCode_universal.app.tar.gz
+          mv VespCode.app.tar.gz.sig VespCode_universal.app.tar.gz.sig
+          ls -l
+
+      # The version's section of CHANGELOG.md, as the release's body and the
+      # updater's notes.
+      - run: bun run scripts/changelog.ts notes "$GITHUB_REF_NAME" > notes.md
+
+      - name: Write latest.json
+        run: |
+          base="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME"
+          exe=$(cd dist && ls *-setup.exe)
+          win=$(jq -n --arg s "$(cat "dist/$exe.sig")" --arg u "$base/$exe" '{signature: $s, url: $u}')
+          mac=$(jq -n --arg s "$(cat dist/VespCode_universal.app.tar.gz.sig)" --arg u "$base/VespCode_universal.app.tar.gz" '{signature: $s, url: $u}')
+          jq -n \
+            --arg version "${GITHUB_REF_NAME#v}" \
+            --rawfile notes notes.md \
+            --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --argjson win "$win" \
+            --argjson mac "$mac" \
+            '{version: $version, notes: $notes, pub_date: $date, platforms: {
+              "windows-x86_64": $win, "windows-x86_64-nsis": $win,
+              "darwin-aarch64": $mac, "darwin-aarch64-app": $mac,
+              "darwin-x86_64": $mac, "darwin-x86_64-app": $mac
+            }}' > dist/latest.json
+          cat dist/latest.json
+
+      # Uploaded as a draft, then published, so the release never shows up
+      # half-uploaded. A tag like v0.1.0-beta.1 is a pre-release: GitHub's
+      # "latest" (the stable channel) skips it; the pre-release channel picks
+      # it up.
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then kind=--prerelease; else kind=--latest; fi
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --draft \
+            --title "VespCode $GITHUB_REF_NAME" \
+            --notes-file notes.md \
+            --verify-tag
+          gh release edit "$GITHUB_REF_NAME" --draft=false "$kind"
