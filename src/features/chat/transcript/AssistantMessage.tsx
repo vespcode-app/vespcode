@@ -17,7 +17,7 @@ import { isShowing } from "./showing";
 import { subagentState } from "./subagents";
 import { ThoughtIcon } from "./ThoughtIcon";
 import { TurnChanges } from "./TurnChanges";
-import { isRunning } from "./tools";
+import { isPlumbing, isRunning } from "./tools";
 
 const formatDuration = (ms: number) => formatElapsed(ms, { round: true });
 
@@ -58,7 +58,9 @@ function ActivityRow({ label }: { label: string }) {
  * streaming, a thought, a call or compaction under way.
  */
 function tailIsLive(parts: MessagePart[]): boolean {
-    const tail = parts.findLast((p) => !((p.kind === "text" || p.kind === "reasoning") && !p.text.trim()));
+    const tail = parts.findLast(
+        (p) => !((p.kind === "text" || p.kind === "reasoning") && !p.text.trim()) && !isPlumbing(p)
+    );
     switch (tail?.kind) {
         case "text":
         case "reasoning":
@@ -113,7 +115,7 @@ function workedLabel(message: Message, hasWork: boolean): string | null {
 }
 
 const isWork = (part: MessagePart) =>
-    (part.kind === "tool" && !isShowing(part)) || (part.kind === "reasoning" && !!part.text.trim());
+    (part.kind === "tool" && !isShowing(part) && !isPlumbing(part)) || (part.kind === "reasoning" && !!part.text.trim());
 
 /** What stays in view when a turn's work folds: what it asked, showed, or woke for. */
 const isKept = (part: MessagePart) =>

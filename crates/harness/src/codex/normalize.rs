@@ -337,6 +337,8 @@ impl Normalizer {
             }
             "imageView" => one(ToolCall::ReadFile {
                 path: str_field(item, "path").unwrap_or_default().to_owned(),
+                offset: None,
+                limit: None,
             }),
             _ => Vec::new(),
         }
@@ -419,11 +421,11 @@ pub(super) fn command_call(item: &Value) -> ToolCall {
             .map_or_else(|| unwrap_shell(raw), str::to_owned),
         _ => unwrap_shell(raw),
     };
-    let exec = || ToolCall::Exec { command: shown.clone() };
+    let exec = || ToolCall::Exec { command: shown.clone(), description: None };
     match actions {
         [action] => match str_field(action, "type") {
             Some("read") => match str_field(action, "path") {
-                Some(path) if !path.is_empty() => ToolCall::ReadFile { path: path.to_owned() },
+                Some(path) if !path.is_empty() => ToolCall::ReadFile { path: path.to_owned(), offset: None, limit: None },
                 _ => exec(),
             },
             Some("search") => match str_field(action, "query") {
@@ -595,7 +597,7 @@ mod tests {
             "commandActions": [{"type": "read", "command": "Get-Content -LiteralPath a.txt", "name": "a.txt", "path": "C:\\w\\a.txt"}],
         });
         let started = n.notification("item/started", &json!({"threadId": "T", "item": item}));
-        let read = ToolCall::ReadFile { path: "C:\\w\\a.txt".into() };
+        let read = ToolCall::ReadFile { path: "C:\\w\\a.txt".into(), offset: None, limit: None };
         assert_eq!(started, [AgentEvent::ToolCall { id: "x1".into(), call: read.clone() }]);
         assert_eq!(n.call("x1"), Some(&read));
 

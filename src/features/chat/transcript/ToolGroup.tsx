@@ -6,11 +6,14 @@ import {
     CheckIcon,
     CircleIcon,
     CircleNotchIcon,
+    FileIcon as FileGlyph,
     PencilSimpleIcon
 } from "@phosphor-icons/react";
 import type { JsonValue } from "@/proto/serde_json/JsonValue";
 import { cn } from "@/lib/cn";
 import { baseName } from "@/lib/paths";
+import { formatElapsed, useNow } from "@/lib/time";
+import { useChatsStore } from "@/features/chats/store";
 import { useSettingsStore } from "@/features/settings";
 import { FileIcon } from "@/ui";
 import { ChatCwd } from "./context";
@@ -21,20 +24,28 @@ import { Shown } from "./Shown";
 import { ThoughtIcon } from "./ThoughtIcon";
 import {
     blockClassName,
+    descriptionClassName,
     lineBodyClassName,
     lineClassName,
+    noteClassName,
     panelTransition,
+    quietTargetClassName,
     targetClassName,
     verbClassName
 } from "./line";
 import {
-    chipContent,
+    chatIdOf,
     editedFiles,
+    failureOf,
     iconOf,
+    isDenied,
     isRunning,
     isOwnServer,
-    lineLabel,
+    itemKey,
+    latestOf,
+    lineContent,
     pathOf,
+    readRange,
     shortPath,
     skillOf,
     summarize,
@@ -107,7 +118,7 @@ export function ToolGroup({
                         <Item
                             // A run keeps its first call's key, so the row
                             // stays put (and keeps its fold) as it grows.
-                            key={item.kind === "edits" ? item.parts[0]!.id : item.part.id}
+                            key={itemKey(item)}
                             item={item}
                             streaming={streaming}
                         />
@@ -193,6 +204,38 @@ function ThoughtBody({ text, live }: { text: string; live: boolean }) {
     );
 }
 
+/** Calls quicker than this don't say how long they took. */
+const SLOW_MS = 3000;
+
+/** How long a call has been going, ticking. */
+function LiveDuration({ since }: { since: number }) {
+    const ms = useNow() - since;
+    return ms >= SLOW_MS ? <span className={noteClassName}>{formatElapsed(ms)}</span> : null;
+}
+
+/** How long a slow call took, or has been going while it runs. A subagent's row says its own. */
+function Duration({ part, running }: { part: ToolPart; running: boolean }) {
+    if (part.startedAt === undefined || part.call.kind === "subagent") return null;
+    if (running) return <LiveDuration since={part.startedAt} />;
+    if (part.endedAt === undefined) return null;
+    const ms = part.endedAt - part.startedAt;
+    return ms >= SLOW_MS ? <span className={noteClassName}>{formatElapsed(ms, { round: true })}</span> : null;
+}
+
+/** Each distinct file (and range) a run of reads covered, in order. */
+function readFiles(parts: ToolPart[]) {
+    const seen = new Set<string>();
+    return parts.flatMap((part) => {
+        const path = pathOf(part.call);
+        if (!path) return [];
+        const range = readRange(part.call);
+        const key = `${path.replace(/\\/g, "/").toLowerCase()}|${range ?? ""}`;
+        if (seen.has(key)) return [];
+        seen.add(key);
+        return [{ key, path, range }];
+    });
+}
+
 function Item({ item, streaming }: { item: GroupItem; streaming: boolean }) {
     const cwd = use(ChatCwd);
     // Everything starts folded (a live thought's preview is on its line)
@@ -201,16 +244,25 @@ function Item({ item, streaming }: { item: GroupItem; streaming: boolean }) {
         item.kind === "thought" ? s.settings.chat.reasoningExpanded : s.settings.chat.toolOutputExpanded
     );
     const [open, setOpen] = useState(startOpen);
-    const call = item.kind === "call" ? item.part.call : undefined;
+    // A call's line shows its latest run when it ran more than once.
+    const shown = item.kind === "call" ? latestOf(item) : undefined;
+    const call = shown?.call;
+    const chatId = call && chatIdOf(call);
+    const chatName = useChatsStore((s) =>
+        chatId ? s.chats.find((c) => c.id === chatId)?.title?.trim() || undefined : undefined
+    );
 
-    const failed = item.kind === "call" && item.part.isError;
+    const denied = !!shown && isDenied(shown);
+    const failed = !!shown && shown.isError && !denied;
     const running =
-        (item.kind === "call" && isRunning(item.part, streaming)) ||
-        (item.kind === "edits" && item.parts.some((p) => isRunning(p, streaming)));
+        (!!shown && isRunning(shown, streaming)) ||
+        ((item.kind === "edits" || item.kind === "reads") && item.parts.some((p) => isRunning(p, streaming)));
     const live = running || (item.kind === "thought" && item.live);
 
     let label: string;
+    let quiet = false;
     let target: ReactNode = null;
+    const notes: string[] = [];
     if (item.kind === "thought") {
         label = item.live ? "Thinking" : "Thought";
         const preview = thoughtPreview(item.part.text, item.live);
@@ -230,44 +282,75 @@ function Item({ item, streaming }: { item: GroupItem; streaming: boolean }) {
                 ))}
             </span>
         );
+    } else if (item.kind === "reads") {
+        label = running ? "Reading" : "Read";
+        target = (
+            <span className="flex min-w-0 items-center gap-3 overflow-hidden">
+                {readFiles(item.parts).map(({ key, path, range }) => (
+                    <span key={key} className="flex min-w-0 items-center gap-1.5">
+                        <FileName path={path} />
+                        {range && <span className={noteClassName}>{range}</span>}
+                    </span>
+                ))}
+            </span>
+        );
     } else {
-        const content = chipContent(item.part.call, cwd, item.part.output);
-        label = lineLabel(content.label, running);
-        const path = pathOf(item.part.call);
+        // Repeats say it as the first run did ("(second run)" isn't news), with the latest outcome.
+        const content = lineContent({ ...shown!, call: item.part.call }, running, cwd, chatName);
+        label = content.label;
+        quiet = !!content.quiet;
+        const path = pathOf(call!);
         if (path) {
-            const change = changeOf(item.part);
+            const change = changeOf(shown!);
             target = (
                 <>
                     <FileName path={path} />
-                    {!failed && <Counts added={change?.additions ?? 0} removed={change?.deletions ?? 0} />}
+                    {!shown!.isError && <Counts added={change?.additions ?? 0} removed={change?.deletions ?? 0} />}
                 </>
             );
+            const range = readRange(call!);
+            if (range) notes.push(range);
         } else if (content.detail) {
-            target = <span className={targetClassName}>{content.detail}</span>;
+            target = <span className={quiet ? quietTargetClassName : targetClassName}>{content.detail}</span>;
         }
+        if (content.note) notes.push(content.note);
+        if (item.repeats) notes.push(`×${item.repeats.length + 1}`);
     }
 
     const body =
         item.kind === "thought" ? (
             item.part.text.trim() && <ThoughtBody text={item.part.text} live={item.live} />
-        ) : item.kind === "edits" ? (
-            // Every change on its own line.
+        ) : item.kind === "edits" || item.kind === "reads" ? (
+            // Every change or read on its own line.
             <div className="flex flex-col pb-1">
                 {item.parts.map((part) => (
                     <Item key={part.id} item={{ kind: "call", part }} streaming={streaming} />
                 ))}
             </div>
         ) : (
-            <CallBody part={item.part} />
+            <CallBody part={shown!} />
         );
 
-    const icon = call ? iconOf(call) : item.kind === "edits" ? PencilSimpleIcon : ThoughtIcon;
+    const icon = call
+        ? iconOf(call)
+        : item.kind === "edits"
+          ? PencilSimpleIcon
+          : item.kind === "reads"
+            ? FileGlyph
+            : ThoughtIcon;
     const line = (
         <>
             <LineIcon icon={icon} />
-            <span className={cn(verbClassName, live && "shimmer")}>{label}</span>
+            <span className={cn(quiet ? descriptionClassName : verbClassName, live && "shimmer")}>{label}</span>
             {target}
-            {failed && <span className="shrink-0 text-xs text-danger">failed</span>}
+            {notes.length > 0 && <span className={noteClassName}>{notes.join(" · ")}</span>}
+            {shown && <Duration part={shown} running={running} />}
+            {failed && <span className="shrink-0 text-xs text-danger">{failureOf(shown)}</span>}
+            {denied && (
+                <span className="shrink-0 rounded-[5px] border border-border bg-raised px-1.5 text-xs leading-4 text-muted">
+                    denied
+                </span>
+            )}
         </>
     );
 

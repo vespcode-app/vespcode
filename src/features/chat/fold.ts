@@ -180,13 +180,21 @@ export function pendingInput(parts: MessagePart[]): InputPart | undefined {
 }
 
 /**
- * Stamps when a subagent was spawned and when it finished on its spawn
- * part, `now` being when `event` came. Mirrors `stamp_event` in
- * `crates/proto/src/fold.rs`; call it after `foldEvent` with the same event.
+ * Stamps when a call started and when its result came on its part (a
+ * subagent's end being its `Done`, not its spawn's result), `now` being when
+ * `event` came. Mirrors `stamp_event` in `crates/proto/src/fold.rs`; call it
+ * after `foldEvent` with the same event.
  */
 export function stampEvent(parts: MessagePart[], event: AgentEvent, now: number): MessagePart[] {
-    if (event.type === "toolCall" && event.call.kind === "subagent") {
-        return updateSpawn(parts, event.id, (p) => (p.startedAt === undefined ? { ...p, startedAt: now } : p)) ?? parts;
+    if (event.type === "toolCall") {
+        return updateTool(parts, event.id, (p) => (p.startedAt === undefined ? { ...p, startedAt: now } : p)) ?? parts;
+    }
+    if (event.type === "toolResult") {
+        return (
+            updateTool(parts, event.id, (p) =>
+                p.call.kind === "subagent" || p.endedAt !== undefined ? p : { ...p, endedAt: now }
+            ) ?? parts
+        );
     }
     if (event.type !== "subagent") return parts;
     if (event.event.type === "done") {
@@ -197,15 +205,29 @@ export function stampEvent(parts: MessagePart[], event: AgentEvent, now: number)
 
 /** `parts` with the spawn `id` (nested ones included) changed by `change`; undefined when there's none. */
 function updateSpawn(parts: MessagePart[], id: string, change: (part: ToolPart) => ToolPart): MessagePart[] | undefined {
+    return updatePart(parts, id, change, (p) => p.call.kind === "subagent");
+}
+
+/** `parts` with the call `id` (in subagents' threads included) changed by `change`; undefined when there's none. */
+function updateTool(parts: MessagePart[], id: string, change: (part: ToolPart) => ToolPart): MessagePart[] | undefined {
+    return updatePart(parts, id, change, () => true);
+}
+
+function updatePart(
+    parts: MessagePart[],
+    id: string,
+    change: (part: ToolPart) => ToolPart,
+    matches: (part: ToolPart) => boolean
+): MessagePart[] | undefined {
     for (let i = 0; i < parts.length; i++) {
         const part = parts[i]!;
         if (part.kind !== "tool") continue;
-        if (part.id === id && part.call.kind === "subagent") {
+        if (part.id === id && matches(part)) {
             const next = change(part);
             return next === part ? parts : replace(parts, i, next);
         }
         if (part.thread?.length) {
-            const thread = updateSpawn(part.thread, id, change);
+            const thread = updatePart(part.thread, id, change, matches);
             if (thread) return thread === part.thread ? parts : replace(parts, i, { ...part, thread });
         }
     }

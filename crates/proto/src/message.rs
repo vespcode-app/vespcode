@@ -68,9 +68,9 @@ pub enum MessagePart {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         #[ts(as = "Option<Vec<MessagePart>>", optional)]
         thread: Vec<MessagePart>,
-        /// Subagent spawns only: epoch millis it was spawned and its `Done`
-        /// came, stamped by [`crate::stamp_event`] (folding has no clock),
-        /// so how long it took outlives the run.
+        /// Epoch millis the call started and its result came (a subagent's:
+        /// its `Done`), stamped by [`crate::stamp_event`] (folding has no
+        /// clock), so how long it took outlives the run.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         started_at: Option<i64>,
         #[serde(default, skip_serializing_if = "Option::is_none")]

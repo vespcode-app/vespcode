@@ -610,6 +610,7 @@ mod tests {
                 id: "t1".into(),
                 call: ToolCall::Exec {
                     command: "ls".into(),
+                    description: None,
                 },
             },
             AgentEvent::Done {

@@ -506,6 +506,10 @@ fn opt_str_field(input: &Value, key: &str) -> Option<String> {
     input.get(key).and_then(Value::as_str).map(str::to_owned)
 }
 
+fn u32_field(input: &Value, key: &str) -> Option<u32> {
+    input.get(key).and_then(Value::as_u64).and_then(|n| u32::try_from(n).ok())
+}
+
 fn raw_input(input: &Value) -> Option<Value> {
     (!input.is_null()).then(|| input.clone())
 }
@@ -516,9 +520,12 @@ pub(super) fn decode_tool_use(name: &str, input: &Value) -> ToolCall {
         // On Windows the CLI offers `PowerShell` beside (or instead of) `Bash`.
         "Bash" | "PowerShell" => ToolCall::Exec {
             command: str_field(input, "command"),
+            description: opt_str_field(input, "description").filter(|d| !d.trim().is_empty()),
         },
         "Read" => ToolCall::ReadFile {
             path: str_field(input, "file_path"),
+            offset: u32_field(input, "offset"),
+            limit: u32_field(input, "limit"),
         },
         "Write" => ToolCall::WriteFile {
             path: str_field(input, "file_path"),
@@ -730,7 +737,7 @@ mod tests {
             vec![
                 AgentEvent::ToolCall {
                     id: "toolu_1".into(),
-                    call: ToolCall::Exec { command: "ls".into() },
+                    call: ToolCall::Exec { command: "ls".into(), description: None },
                 },
                 AgentEvent::ToolResult {
                     id: "toolu_1".into(),
@@ -959,6 +966,21 @@ mod tests {
 
     #[test]
     fn decodes_claudes_tools() {
+        assert_eq!(
+            decode_tool_use("Bash", &json!({ "command": "ls", "description": "List files" })),
+            ToolCall::Exec {
+                command: "ls".into(),
+                description: Some("List files".into()),
+            }
+        );
+        assert_eq!(
+            decode_tool_use("Read", &json!({ "file_path": "/a.rs", "offset": 500, "limit": 80 })),
+            ToolCall::ReadFile {
+                path: "/a.rs".into(),
+                offset: Some(500),
+                limit: Some(80),
+            }
+        );
         assert_eq!(
             decode_tool_use("Edit", &json!({ "file_path": "/a.rs", "old_string": "x", "new_string": "y" })),
             ToolCall::EditFile {

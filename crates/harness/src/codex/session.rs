@@ -812,6 +812,7 @@ impl Session {
             "item/commandExecution/requestApproval" => {
                 let call = self.normalizer.call(item).cloned().unwrap_or_else(|| ToolCall::Exec {
                     command: unwrap_shell(params["command"].as_str().unwrap_or_default()),
+                    description: None,
                 });
                 let request = InputRequest::Approval {
                     title: "Run command".into(),

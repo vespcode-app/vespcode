@@ -98,9 +98,18 @@ pub enum AccessMode {
 pub enum ToolCall {
     Exec {
         command: String,
+        /// What the command is for, in the agent's words ("List the
+        /// transcript files"), when its CLI asks for one.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        description: Option<String>,
     },
     ReadFile {
         path: String,
+        /// The first line read (1-based) and how many, for a partial read.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        offset: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        limit: Option<u32>,
     },
     WriteFile {
         path: String,

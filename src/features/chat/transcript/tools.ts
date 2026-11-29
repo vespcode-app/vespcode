@@ -37,9 +37,21 @@ type ReasoningPart = Extract<MessagePart, { kind: "reasoning" }>;
  * or more, any files), or a thought riding along with them.
  */
 export type GroupItem =
-    | { kind: "call"; part: ToolPart }
+    /** `repeats`: the same call again, back to back (polling a chat, say), on this one line. */
+    | { kind: "call"; part: ToolPart; repeats?: ToolPart[] }
     | { kind: "edits"; parts: ToolPart[] }
+    | { kind: "reads"; parts: ToolPart[] }
     | { kind: "thought"; part: ReasoningPart; live: boolean };
+
+/** The first part of an item: what keys its row, so the row stays put as it grows. */
+export function itemKey(item: GroupItem): string {
+    return item.kind === "edits" || item.kind === "reads" ? item.parts[0]!.id : item.part.id;
+}
+
+/** A call item's latest run: what its line shows. */
+export function latestOf(item: Extract<GroupItem, { kind: "call" }>): ToolPart {
+    return item.repeats?.at(-1) ?? item.part;
+}
 
 /** The file a call changes, when it's a write or an edit. */
 function changedPath(call: ToolCall): string | undefined {
@@ -62,20 +74,43 @@ export function editedFiles(parts: ToolPart[]): string[] {
     return [...files.values()];
 }
 
+const isChange = (part: ToolPart) => !part.isError && changedPath(part.call) !== undefined;
+const isRead = (part: ToolPart) => !part.isError && part.call.kind === "readFile";
+
+/** A call as compared for repeats: a command's description is the agent's wording, not the call. */
+function repeatKey(call: ToolCall): string {
+    return JSON.stringify(call.kind === "exec" ? { ...call, description: undefined } : call);
+}
+
+/** The same call made again with the same outcome so far. */
+function isRepeat(a: ToolPart, b: ToolPart): boolean {
+    return a.isError === b.isError && a.call.kind !== "todo" && repeatKey(a.call) === repeatKey(b.call);
+}
+
 /**
  * Adds a call to a group, folding it into the line before when both change
- * files: consecutive only, so rows never move while a turn streams. A failed
- * change stands on its own and ends the run.
+ * files, both read files, or it's the same call again: consecutive only, so
+ * rows never move while a turn streams. A failed change or read stands on
+ * its own and ends the run.
  */
 export function pushCall(items: GroupItem[], part: ToolPart) {
-    const change = !part.isError && changedPath(part.call) !== undefined;
     const prev = items.at(-1);
-    if (change && prev?.kind === "edits") {
-        prev.parts.push(part);
-        return;
+    for (const [kind, test] of [
+        ["edits", isChange],
+        ["reads", isRead]
+    ] as const) {
+        if (!test(part)) continue;
+        if (prev?.kind === kind) {
+            prev.parts.push(part);
+            return;
+        }
+        if (prev?.kind === "call" && !prev.repeats && test(prev.part)) {
+            items[items.length - 1] = { kind, parts: [prev.part, part] };
+            return;
+        }
     }
-    if (change && prev?.kind === "call" && !prev.part.isError && changedPath(prev.part.call) !== undefined) {
-        items[items.length - 1] = { kind: "edits", parts: [prev.part, part] };
+    if (prev?.kind === "call" && isRepeat(latestOf(prev), part)) {
+        prev.repeats = [...(prev.repeats ?? []), part];
         return;
     }
     items.push({ kind: "call", part });
@@ -349,6 +384,182 @@ export function chipContent(
     }
 }
 
+/** A leading `cd <dir> &&` (or `;`): it only says where the rest runs. */
+const LEADING_CD = /^\s*cd\s+(?:"[^"]*"|'[^']*'|[^\s;&|]+)\s*(?:&&|;)\s*/;
+
+/** A command as a line shows it: without a leading `cd` into where it runs. */
+export function commandShown(command: string): string {
+    const rest = command.replace(LEADING_CD, "");
+    return rest.trim() ? rest : command;
+}
+
+/** VespCode's own tools as a line says them: `[running, done]` verbs, and the input key naming what they acted on. */
+const OWN_TOOLS: Record<string, { tenses: [string, string]; arg?: string }> = {
+    browser_open: { tenses: ["Opening tab", "Opened tab"], arg: "url" },
+    browser_navigate: { tenses: ["Going to", "Went to"], arg: "url" },
+    browser_back: { tenses: ["Going back", "Went back"] },
+    browser_forward: { tenses: ["Going forward", "Went forward"] },
+    browser_reload: { tenses: ["Reloading page", "Reloaded page"] },
+    browser_close: { tenses: ["Closing tab", "Closed tab"] },
+    browser_resize: { tenses: ["Resizing tab", "Resized tab"] },
+    browser_tabs: { tenses: ["Listing tabs", "Listed tabs"] },
+    browser_status: { tenses: ["Checking tab", "Checked tab"] },
+    browser_snapshot: { tenses: ["Reading page", "Read page"] },
+    browser_screenshot: { tenses: ["Taking screenshot", "Took screenshot"] },
+    browser_click: { tenses: ["Clicking", "Clicked"], arg: "target" },
+    browser_hover: { tenses: ["Hovering", "Hovered"], arg: "target" },
+    browser_type: { tenses: ["Typing", "Typed"], arg: "text" },
+    browser_press_key: { tenses: ["Pressing", "Pressed"], arg: "key" },
+    browser_wait_for: { tenses: ["Waiting for", "Waited for"], arg: "text" },
+    browser_logs: { tenses: ["Reading logs", "Read logs"] },
+    browser_run: { tenses: ["Running script", "Ran script"] },
+    browser_upload: { tenses: ["Uploading", "Uploaded"] },
+    start_chat: { tenses: ["Starting chat", "Started chat"], arg: "title" },
+    message_chat: { tenses: ["Messaging", "Messaged"] },
+    wait_chat: { tenses: ["Waiting on", "Waited on"] },
+    stop_chat: { tenses: ["Stopping", "Stopped"] },
+    list_chats: { tenses: ["Listing chats", "Listed chats"] },
+    list_agents: { tenses: ["Listing agents", "Listed agents"] },
+    whoami: { tenses: ["Looking up this chat", "Looked up this chat"] },
+    request_secret: { tenses: ["Asking for secret", "Asked for secret"], arg: "name" },
+    preview_html: { tenses: ["Checking page", "Checked page"] }
+};
+
+/** The chat one of VespCode's chat tools acts on. */
+export function chatIdOf(call: ToolCall): string | undefined {
+    return call.kind === "mcp" && isOwnServer(call.server) ? stringField(call.input, "chatId") : undefined;
+}
+
+/** A browser tool's own account of what it did: `{ did: "Clicked button “Sign in”" }`. */
+function didOf(output: string | undefined): string | undefined {
+    if (!output?.trimStart().startsWith("{")) return undefined;
+    try {
+        const did = (JSON.parse(output) as { did?: unknown } | null)?.did;
+        return typeof did === "string" && did.trim() ? did : undefined;
+    } catch {
+        return undefined;
+    }
+}
+
+/** What the agent was told when the user turned a call down, per CLI. */
+const DENIED = [
+    /The user did not allow this/,
+    /The user declined this/,
+    /The user doesn't want to proceed/,
+    /tool use was rejected/i
+];
+
+/** A call the user turned down rather than one that failed. */
+export function isDenied(part: ToolPart): boolean {
+    return part.isError && !!part.output && DENIED.some((re) => re.test(part.output!));
+}
+
+/** Why a call failed, in a word or two from its output; "failed" when it doesn't say. */
+export function failureOf(part: ToolPart): string {
+    const out = part.output ?? "";
+    const exit = /\bexit(?:ed with)? code:?\s*(-?\d+)/i.exec(out);
+    if (part.call.kind === "exec" && exit) return `exit ${exit[1]}`;
+    if (/String to replace not found/i.test(out)) return "no match";
+    if (/matches of the string to replace/i.test(out)) return "several matches";
+    if (/has not been read yet/i.test(out)) return "not read first";
+    if (/does not exist|no such file|ENOENT|cannot find (?:the )?(?:file|path)/i.test(out)) return "not found";
+    if (/timed out/i.test(out)) return "timed out";
+    if (/permission denied|EACCES|EPERM|access is denied/i.test(out)) return "no permission";
+    if (exit) return `exit ${exit[1]}`;
+    return "failed";
+}
+
+/** What a search or listing found, from Claude's result text: "3 files", "no matches". */
+function hitsOf(call: ToolCall, output: string | undefined): string | undefined {
+    if (!output) return undefined;
+    if (call.kind === "search") {
+        const found = /^Found (\d+) (file|line|match|occurrence)/m.exec(output);
+        if (found) return plural(Number(found[1]), found[2]!, found[2] === "match" ? "matches" : `${found[2]}s`);
+        if (/^No (?:files|matches) found/m.test(output)) return "no matches";
+        const lines = output.split("\n").filter((l) => l.trim() && !l.startsWith("(") && l !== "--");
+        // Match lines, `path:12:text` (context lines use `-`): how many, and in how many files.
+        const hits = lines.flatMap((l) => {
+            const m = /^(.+?):(\d+):/.exec(l);
+            return m ? [m[1]!] : [];
+        });
+        if (hits.length) {
+            const files = new Set(hits).size;
+            const matches = plural(hits.length, "match", "matches");
+            return files > 1 ? `${matches} in ${plural(files, "file", "files")}` : matches;
+        }
+        return lines.length ? plural(lines.length, "file", "files") : undefined;
+    }
+    if (call.kind === "glob") {
+        if (/^No files found/m.test(output)) return "no files";
+        const n = output.split("\n").filter((l) => l.trim() && !l.startsWith("(")).length;
+        return n ? plural(n, "file", "files") : undefined;
+    }
+    return undefined;
+}
+
+/** The lines a partial read covered: `L500–579`. */
+export function readRange(call: ToolCall): string | undefined {
+    if (call.kind !== "readFile" || (call.offset === undefined && call.limit === undefined)) return undefined;
+    const from = call.offset ?? 1;
+    return call.limit !== undefined ? `L${from}–${from + call.limit - 1}` : `from L${from}`;
+}
+
+/** A browser element reference (`e12`) means nothing on its own. */
+const isRef = (target: string) => /^e\d+$/.test(target.trim());
+
+/**
+ * A call's line in a tool group: its label in the line's tense, what it acted
+ * on, whether that's the quieter half (a command after its description), and
+ * a trailing note (hits, a range). `chatName` names a chat by id.
+ */
+export function lineContent(
+    part: ToolPart,
+    running: boolean,
+    cwd?: string,
+    chatName?: string
+): { label: string; detail: string; quiet?: boolean; note?: string } {
+    const { call, output } = part;
+    if (call.kind === "exec") {
+        const command = singleLine(commandShown(call.command));
+        const description = call.description?.trim();
+        if (description) return { label: sentenceCase(singleLine(description)), detail: command, quiet: true };
+        return { label: lineLabel("Run", running), detail: command };
+    }
+    if (call.kind === "search") {
+        const where = call.path && shortPath(call.path, cwd);
+        const inCwd = !!cwd && !!call.path && pathKey(call.path).replace(/\/+$/, "") === pathKey(cwd).replace(/\/+$/, "");
+        const detail = singleLine(`“${call.pattern}”${where && !inCwd ? ` in ${where}` : ""}`);
+        return { label: lineLabel("Search", running), detail, note: part.isError ? undefined : hitsOf(call, output) };
+    }
+    if (call.kind === "glob") {
+        return {
+            label: lineLabel("Glob", running),
+            detail: call.pattern,
+            note: part.isError ? undefined : hitsOf(call, output)
+        };
+    }
+    if (call.kind === "mcp" && isOwnServer(call.server)) {
+        const own = OWN_TOOLS[call.tool];
+        const did = !part.isError ? didOf(output) : undefined;
+        if (did) {
+            const space = did.indexOf(" ");
+            return space < 0 ? { label: did, detail: "" } : { label: did.slice(0, space), detail: did.slice(space + 1) };
+        }
+        const arg = own?.arg ? (stringField(call.input, own.arg) ?? "") : mainArg(call.input);
+        const named = chatIdOf(call) ? chatName && `“${chatName}”` : undefined;
+        const detail = named ?? (isRef(arg) ? "" : singleLine(arg));
+        if (own) return { label: own.tenses[running ? 0 : 1], detail };
+        return { label: sentenceCase(toolWords(call.tool)), detail };
+    }
+    const { label, detail } = chipContent(call, cwd, output);
+    return { label: lineLabel(label, running), detail };
+}
+
+/** Loading deferred tools: how a CLI works, not what the agent did. */
+export function isPlumbing(part: MessagePart): boolean {
+    return part.kind === "tool" && !!toolSearch(part.call);
+}
+
 /** `chipContent` labels as a line says them: while running, then once done. */
 const TENSES: Record<string, [running: string, done: string]> = {
     Run: ["Running", "Ran"],
@@ -380,24 +591,28 @@ type Tally = { n: number; live: boolean };
 
 /**
  * The group header: "Thought process · Ran 3 commands · edited 2 files ·
- * 1 failed". Thoughts first, then calls by kind in a fixed order, changed
- * files counted once each (written when only ever written, else edited),
- * failures last. A kind with a call still running says so: "running 2
+ * 1 failed · 1 denied". Thoughts first, then calls by kind in a fixed order,
+ * changed and read files counted once each (written when only ever written,
+ * else edited), the browser as one segment, failures and calls the user
+ * turned down last. A kind with a call still running says so: "running 2
  * commands", "thinking". Only the leading letter is capitalized.
  */
 export function summarize(items: GroupItem[], streaming: boolean): SummarySegment[] {
     const tally = () => ({ n: 0, live: false });
     const thoughts = tally();
     const commands = tally();
-    const reads = tally();
     const searches = tally();
     const fetches = tally();
     const todos = tally();
     const agents = tally();
+    const browser = tally();
     const other = tally();
     let failed = 0;
+    let denied = 0;
     // Changed files by key: whether an edit touched it, and whether a change to it still runs.
     const files = new Map<string, { edited: boolean; live: boolean }>();
+    // Read files by key: whether a read of it still runs.
+    const read = new Map<string, boolean>();
     const count = (t: Tally, live: boolean) => {
         t.n++;
         t.live ||= live;
@@ -411,30 +626,26 @@ export function summarize(items: GroupItem[], streaming: boolean): SummarySegmen
         file.live ||= isRunning(part, streaming);
         files.set(key, file);
     };
-
-    for (const item of items) {
-        if (item.kind === "thought") {
-            count(thoughts, item.live);
-            continue;
-        }
-        if (item.kind === "edits") {
-            item.parts.forEach(change);
-            continue;
-        }
-        const { call, isError } = item.part;
-        const live = isRunning(item.part, streaming);
-        if (isError) failed++;
+    const add = (part: ToolPart) => {
+        const { call } = part;
+        const live = isRunning(part, streaming);
+        if (isDenied(part)) denied++;
+        else if (part.isError) failed++;
         switch (call.kind) {
             case "exec":
                 count(commands, live);
                 break;
             case "writeFile":
             case "editFile":
-                change(item.part);
+                change(part);
                 break;
-            case "readFile":
-                count(reads, live);
+            case "readFile": {
+                // A failed read read nothing: "1 failed" already counts it.
+                if (part.isError) break;
+                const key = pathKey(call.path);
+                read.set(key, (read.get(key) ?? false) || live);
                 break;
+            }
             case "search":
             case "glob":
             case "webSearch":
@@ -449,18 +660,29 @@ export function summarize(items: GroupItem[], streaming: boolean): SummarySegmen
             case "subagent":
                 count(agents, live);
                 break;
+            case "mcp":
+                count(isOwnServer(call.server) && call.tool.startsWith("browser_") ? browser : other, live);
+                break;
             default:
                 count(other, live);
         }
+    };
+
+    for (const item of items) {
+        if (item.kind === "thought") count(thoughts, item.live);
+        else if (item.kind === "call") [item.part, ...(item.repeats ?? [])].forEach(add);
+        else item.parts.forEach(add);
     }
 
-    const edited = { n: 0, live: false };
-    const written = { n: 0, live: false };
+    const edited = tally();
+    const written = tally();
     for (const file of files.values()) count(file.edited ? edited : written, file.live);
+    const reads = tally();
+    for (const live of read.values()) count(reads, live);
 
     const segments: SummarySegment[] = [];
     // `[running, done]` verbs before the count.
-    const add = (t: Tally, [running, done]: [string, string], noun?: [string, string]) => {
+    const say = (t: Tally, [running, done]: [string, string], noun?: [string, string]) => {
         if (!t.n) return;
         const verb = t.live ? running : done;
         segments.push({ text: noun ? `${verb} ${plural(t.n, ...noun)}` : verb });
@@ -470,19 +692,22 @@ export function summarize(items: GroupItem[], streaming: boolean): SummarySegmen
             text: thoughts.live ? "thinking" : thoughts.n === 1 ? "thought process" : `thought ${thoughts.n} times`
         });
     }
-    add(commands, ["running", "ran"], ["command", "commands"]);
-    add(edited, ["editing", "edited"], ["file", "files"]);
-    add(written, ["writing", "wrote"], ["file", "files"]);
-    add(reads, ["reading", "read"], ["file", "files"]);
+    say(commands, ["running", "ran"], ["command", "commands"]);
+    say(edited, ["editing", "edited"], ["file", "files"]);
+    say(written, ["writing", "wrote"], ["file", "files"]);
+    say(reads, ["reading", "read"], ["file", "files"]);
     // "Searching" alone while live: "searching 2 times" reads wrong.
     if (searches.live) segments.push({ text: "searching" });
-    else add(searches, ["searching", "searched"], ["time", "times"]);
-    add(fetches, ["fetching", "fetched"], ["page", "pages"]);
-    add(todos, ["updating todos", "updated todos"]);
-    add(agents, ["running", "ran"], ["agent", "agents"]);
-    add(other, ["calling", "called"], ["tool", "tools"]);
+    else if (searches.n === 1) segments.push({ text: "searched once" });
+    else say(searches, ["searching", "searched"], ["time", "times"]);
+    say(fetches, ["fetching", "fetched"], ["page", "pages"]);
+    say(todos, ["updating todos", "updated todos"]);
+    say(agents, ["running", "ran"], ["agent", "agents"]);
+    say(browser, ["using the browser", "used the browser"]);
+    say(other, ["calling", "called"], ["tool", "tools"]);
     if (segments.length === 0) segments.push({ text: plural(items.length, "tool", "tools") });
     if (failed) segments.push({ text: `${failed} failed`, danger: true });
+    if (denied) segments.push({ text: `${denied} denied` });
 
     const first = segments[0]!;
     first.text = first.text.charAt(0).toUpperCase() + first.text.slice(1);

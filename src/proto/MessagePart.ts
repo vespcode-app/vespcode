@@ -29,8 +29,8 @@ subagent?: SubagentStatus,
  */
 thread?: Array<MessagePart>, 
 /**
- * Subagent spawns only: epoch millis it was spawned and its `Done`
- * came, stamped by [`crate::stamp_event`] (folding has no clock),
- * so how long it took outlives the run.
+ * Epoch millis the call started and its result came (a subagent's:
+ * its `Done`), stamped by [`crate::stamp_event`] (folding has no
+ * clock), so how long it took outlives the run.
  */
 startedAt?: number, endedAt?: number, } | { "kind": "input", id: string, requestId: string, request: InputRequest, resolved: boolean, response?: InputResponse, } | { "kind": "compaction", id: string, status: CompactionStatus, auto: boolean, beforeTokens?: number, afterTokens?: number, error?: string, } | { "kind": "wake", id: string, finished: Array<FinishedTask>, } | { "kind": "error", id: string, message: string, };

@@ -246,11 +246,11 @@ fn decode(update: &Value, earlier: Option<&ToolCall>) -> ToolCall {
     let raw = || has_input.then(|| input.clone());
     match (kind, name.as_str()) {
         ("execute", _) | (_, "run_command") => match field(input, &["CommandLine", "command", "Command", "cmd"]) {
-            Some(command) => ToolCall::Exec { command },
+            Some(command) => ToolCall::Exec { command, description: None },
             None => ToolCall::Unknown { name, input: raw() },
         },
         ("read", _) | (_, "read_file" | "view_file") => match path(update, input) {
-            Some(path) => ToolCall::ReadFile { path },
+            Some(path) => ToolCall::ReadFile { path, offset: None, limit: None },
             None => ToolCall::Unknown { name, input: raw() },
         },
         ("edit" | "delete" | "move", _) | (_, "write_file" | "edit_file") => {
@@ -421,7 +421,7 @@ mod tests {
             "locations": [{ "path": "E:\\w\\a.txt" }], "rawInput": { "Path": "E:\\w\\a.txt" } });
         assert_eq!(
             n.update(&read),
-            [AgentEvent::ToolCall { id: "c1".into(), call: ToolCall::ReadFile { path: "E:\\w\\a.txt".into() } }]
+            [AgentEvent::ToolCall { id: "c1".into(), call: ToolCall::ReadFile { path: "E:\\w\\a.txt".into(), offset: None, limit: None } }]
         );
         let mut done = read.clone();
         done["sessionUpdate"] = json!("tool_call_update");
@@ -445,7 +445,7 @@ mod tests {
 
         let exec = json!({ "sessionUpdate": "tool_call", "toolCallId": "c3", "name": "run_command", "kind": "execute",
             "status": "in_progress", "rawInput": { "CommandLine": "ls", "Cwd": "E:\\w" } });
-        assert_eq!(n.update(&exec)[0], AgentEvent::ToolCall { id: "c3".into(), call: ToolCall::Exec { command: "ls".into() } });
+        assert_eq!(n.update(&exec)[0], AgentEvent::ToolCall { id: "c3".into(), call: ToolCall::Exec { command: "ls".into(), description: None } });
         let failed = json!({ "sessionUpdate": "tool_call_update", "toolCallId": "c3", "status": "failed",
             "content": [{ "type": "content", "content": { "type": "text", "text": "boom" } }] });
         assert_eq!(
@@ -517,7 +517,7 @@ mod tests {
             n.update(&exec),
             [AgentEvent::Subagent {
                 parent_tool_id: "call_1".into(),
-                event: Box::new(AgentEvent::ToolCall { id: child.into(), call: ToolCall::Exec { command: "Get-ChildItem".into() } }),
+                event: Box::new(AgentEvent::ToolCall { id: child.into(), call: ToolCall::Exec { command: "Get-ChildItem".into(), description: None } }),
             }]
         );
         let done = json!({ "sessionUpdate": "tool_call_update", "toolCallId": child, "status": "completed",

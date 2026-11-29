@@ -6,7 +6,16 @@ import type { JsonValue } from "./serde_json/JsonValue";
  * A decoded tool invocation, reduced to the fields each kind renders.
  * Anything a driver can't map lands in `Unknown` with its raw input.
  */
-export type ToolCall = { "kind": "exec", command: string, } | { "kind": "readFile", path: string, } | { "kind": "writeFile", path: string, content?: string, } | { "kind": "editFile", path: string, oldString?: string, newString?: string, } | { "kind": "search", pattern: string, path?: string, } | { "kind": "glob", pattern: string, } | { "kind": "webFetch", url: string, prompt?: string, } | { "kind": "webSearch", query: string, } | { "kind": "todo", items: Array<TodoItem>, } | { "kind": "subagent", description: string, model?: string, 
+export type ToolCall = { "kind": "exec", command: string, 
+/**
+ * What the command is for, in the agent's words ("List the
+ * transcript files"), when its CLI asks for one.
+ */
+description?: string, } | { "kind": "readFile", path: string, 
+/**
+ * The first line read (1-based) and how many, for a partial read.
+ */
+offset?: number, limit?: number, } | { "kind": "writeFile", path: string, content?: string, } | { "kind": "editFile", path: string, oldString?: string, newString?: string, } | { "kind": "search", pattern: string, path?: string, } | { "kind": "glob", pattern: string, } | { "kind": "webFetch", url: string, prompt?: string, } | { "kind": "webSearch", query: string, } | { "kind": "todo", items: Array<TodoItem>, } | { "kind": "subagent", description: string, model?: string, 
 /**
  * The task it was given, in full.
  */

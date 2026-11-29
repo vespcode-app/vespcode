@@ -1,7 +1,7 @@
 import type { MessagePart } from "@/proto";
 import type { ToolCalls } from "@/features/settings";
 import { isShowing } from "./showing";
-import { pushCall, type GroupItem, type ToolPart } from "./tools";
+import { isPlumbing, pushCall, type GroupItem, type ToolPart } from "./tools";
 
 /** Tools whose call is the question or plan an `input` part already shows. */
 const ASKING_TOOLS = new Set(["AskUserQuestion", "ExitPlanMode"]);
@@ -41,6 +41,8 @@ export function toBlocks(parts: MessagePart[], streaming: boolean, show: ToolCal
         if (part.kind === "text" && index < lastWork) return;
         // Asking the user and presenting a plan show as what was asked.
         if (part.kind === "tool" && part.call.kind === "unknown" && ASKING_TOOLS.has(part.call.name)) return;
+        // Loading tools is how the CLI works, not what the agent did.
+        if (isPlumbing(part)) return;
         // What VespCode's own tools show stands on its own, where it was called.
         if (part.kind === "tool" && isShowing(part)) {
             open = undefined;

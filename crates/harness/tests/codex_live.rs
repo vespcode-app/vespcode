@@ -139,7 +139,7 @@ async fn supervised_asks_and_a_refusal_stops_the_command() {
         match next(&mut run).await {
             AgentEvent::InputRequested { request_id, request } => {
                 assert!(
-                    matches!(&request, InputRequest::Approval { title, call: Some(ToolCall::Exec { command }), .. }
+                    matches!(&request, InputRequest::Approval { title, call: Some(ToolCall::Exec { command, .. }), .. }
                         if title == "Run command" && command.contains("git init")),
                     "{request:?}"
                 );

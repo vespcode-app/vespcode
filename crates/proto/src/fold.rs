@@ -244,17 +244,36 @@ fn find_spawn<'a>(parts: &'a mut [MessagePart], id: &str) -> Option<&'a mut Mess
     })
 }
 
-/// Stamps when a subagent was spawned and when it finished on its spawn
-/// part, `now` being when `event` came. Call it after [`fold_event`] with the
-/// same event; folding itself has no clock.
+/// The tool part `id`, nested in subagents' threads included.
+fn find_nested_tool<'a>(parts: &'a mut [MessagePart], id: &str) -> Option<&'a mut MessagePart> {
+    let at = parts
+        .iter()
+        .position(|p| matches!(p, MessagePart::Tool { id: pid, .. } if pid == id));
+    if let Some(at) = at {
+        return Some(&mut parts[at]);
+    }
+    parts.iter_mut().find_map(|p| match p {
+        MessagePart::Tool { thread, .. } if !thread.is_empty() => find_nested_tool(thread, id),
+        _ => None,
+    })
+}
+
+/// Stamps when a call started and when its result came on its part (a
+/// subagent's end being its `Done`, not its spawn's result), `now` being when
+/// `event` came. Call it after [`fold_event`] with the same event; folding
+/// itself has no clock.
 pub fn stamp_event(parts: &mut [MessagePart], event: &AgentEvent, now: i64) {
     match event {
-        AgentEvent::ToolCall {
-            id,
-            call: ToolCall::Subagent { .. },
-        } => {
-            if let Some(MessagePart::Tool { started_at, .. }) = find_spawn(parts, id) {
+        AgentEvent::ToolCall { id, .. } => {
+            if let Some(MessagePart::Tool { started_at, .. }) = find_nested_tool(parts, id) {
                 started_at.get_or_insert(now);
+            }
+        }
+        AgentEvent::ToolResult { id, .. } => {
+            if let Some(MessagePart::Tool { call, ended_at, .. }) = find_nested_tool(parts, id)
+                && !matches!(call, ToolCall::Subagent { .. })
+            {
+                ended_at.get_or_insert(now);
             }
         }
         AgentEvent::Subagent { parent_tool_id, event } => match event.as_ref() {
@@ -320,6 +339,7 @@ mod tests {
             id: id.into(),
             call: ToolCall::Exec {
                 command: command.into(),
+                description: None,
             },
         }
     }
@@ -519,6 +539,25 @@ mod tests {
         };
         let mut parts = Vec::new();
         for (event, at) in [(&spawn, 10), (&done, 25)] {
+            fold_event(&mut parts, event);
+            stamp_event(&mut parts, event, at);
+        }
+        assert!(matches!(
+            &parts[0],
+            MessagePart::Tool { started_at: Some(10), ended_at: Some(25), .. }
+        ));
+    }
+
+    #[test]
+    fn calls_are_stamped_with_their_start_and_result() {
+        let call = exec("c", "ls");
+        let result = AgentEvent::ToolResult {
+            id: "c".into(),
+            is_error: false,
+            output: None,
+        };
+        let mut parts = Vec::new();
+        for (event, at) in [(&call, 10), (&result, 25)] {
             fold_event(&mut parts, event);
             stamp_event(&mut parts, event, at);
         }

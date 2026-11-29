@@ -530,7 +530,7 @@ fn item(message: &Message) -> Option<Item> {
             MessagePart::Tool { call, is_error, .. } => {
                 let failed = if *is_error { " (failed)" } else { "" };
                 let line = match call {
-                    ToolCall::Exec { command } => Some(format!("[ran `{}`{failed}]", one_line(command))),
+                    ToolCall::Exec { command, .. } => Some(format!("[ran `{}`{failed}]", one_line(command))),
                     ToolCall::WriteFile { path, .. } => Some(format!("[wrote {path}{failed}]")),
                     ToolCall::EditFile { path, .. } => Some(format!("[edited {path}{failed}]")),
                     ToolCall::Subagent { description, .. } => {

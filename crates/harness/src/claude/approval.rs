@@ -198,7 +198,7 @@ mod tests {
         assert_eq!(asks("Edit", json!({ "file_path": "a.rs" }), AutoAcceptEdits), None);
         assert!(matches!(
             asks("Bash", json!({ "command": "rm -rf build" }), AutoAcceptEdits),
-            Some(InputRequest::Approval { title, call: Some(ToolCall::Exec { command }), .. })
+            Some(InputRequest::Approval { title, call: Some(ToolCall::Exec { command, .. }), .. })
                 if title == "Run command" && command == "rm -rf build"
         ));
         assert!(matches!(

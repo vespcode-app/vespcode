@@ -212,7 +212,7 @@ fn tool_script(turn: &vespcode_harness::mock::Turn) -> Vec<Step> {
     let call = |id: &str| {
         Step::Emit(AgentEvent::ToolCall {
             id: id.into(),
-            call: vespcode_proto::ToolCall::Exec { command: "ls".into() },
+            call: vespcode_proto::ToolCall::Exec { command: "ls".into(), description: None },
         })
     };
     let result = |id: &str| {

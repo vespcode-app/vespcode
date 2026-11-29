@@ -31,7 +31,7 @@ async fn tool_call_comes_back_normalized_with_its_result() {
     let mut text = String::new();
     loop {
         match run.events.recv().await.expect("event") {
-            AgentEvent::ToolCall { id, call: ToolCall::ReadFile { path } } => {
+            AgentEvent::ToolCall { id, call: ToolCall::ReadFile { path, .. } } => {
                 assert!(path.ends_with("note.txt"), "{path}");
                 read = Some(id);
             }
@@ -230,7 +230,7 @@ async fn supervised_asks_before_a_command_and_runs_it_once_allowed() {
         match run.events.recv().await.expect("event") {
             AgentEvent::InputRequested { request_id, request } => {
                 assert!(
-                    matches!(&request, InputRequest::Approval { call: Some(ToolCall::Exec { command }), .. } if command.contains("vespcode-approved-42")),
+                    matches!(&request, InputRequest::Approval { call: Some(ToolCall::Exec { command, .. }), .. } if command.contains("vespcode-approved-42")),
                     "{request:?}"
                 );
                 asked = true;
