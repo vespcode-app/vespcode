@@ -21,6 +21,7 @@ export function ChatsPage() {
             <SendingSection />
             <TranscriptSection />
             <DiffsSection />
+            <ArchivingSection />
             <TitlesSection />
             <TextGenerationSection />
         </>
@@ -93,6 +94,46 @@ function TitlesSection() {
                 description="Titled from its first prompt; off, its first words name it"
                 keywords="title auto name chat rename generate"
                 setting={autoTitle}
+            />
+        </SettingsSection>
+    );
+}
+
+const ARCHIVE_AFTER: Option<string>[] = [
+    { value: "0", label: "Never" },
+    { value: "1", label: "After 1 day" },
+    { value: "3", label: "After 3 days" },
+    { value: "7", label: "After 1 week" },
+    { value: "14", label: "After 2 weeks" },
+    { value: "30", label: "After 30 days" },
+    { value: "90", label: "After 90 days" }
+];
+
+/** The presets, plus a hand-set number of days (`settings.json`) as its own entry. */
+function archiveOptions(days: number): Option<string>[] {
+    if (ARCHIVE_AFTER.some((o) => o.value === String(days))) return ARCHIVE_AFTER;
+    const custom = { value: String(days), label: `After ${days} day${days === 1 ? "" : "s"}` };
+    return [...ARCHIVE_AFTER, custom].sort((a, b) => Number(a.value) - Number(b.value));
+}
+
+function ArchivingSection() {
+    const days = useSetting("chat", "autoArchiveDays");
+
+    return (
+        <SettingsSection title="Archiving">
+            <SettingRow
+                label="Archive idle chats"
+                description="Pinned and open chats stay"
+                keywords="archive auto idle old inactive stale chats days clean up tidy"
+                setting={days}
+                control={
+                    <OptionSelect
+                        options={archiveOptions(days.value)}
+                        value={String(days.value)}
+                        onChange={(value) => days.set(Number(value))}
+                        label="Archive idle chats"
+                    />
+                }
             />
         </SettingsSection>
     );

@@ -239,6 +239,7 @@ pub struct KeyboardSettings {
     pub new_browser_tab: String,
     pub show_changes: String,
     pub show_history: String,
+    pub archive_chat: String,
     pub refresh: String,
 }
 
@@ -271,6 +272,7 @@ impl Default for KeyboardSettings {
             new_browser_tab: "Mod+Shift+B".into(),
             show_changes: "Mod+Shift+G".into(),
             show_history: "Mod+Shift+H".into(),
+            archive_chat: "Mod+Shift+A".into(),
             refresh: "Mod+R".into(),
         }
     }
@@ -370,6 +372,10 @@ pub struct ChatSettings {
     /// After each completed turn the agent guesses the next prompt, shown in
     /// the empty composer for Tab to take. Applies from a chat's next run.
     pub prompt_suggestions: bool,
+    /// Days without a prompt or reply before a chat is archived, while the
+    /// app is open (`src/features/sidebar/useArchiveRuntime.ts`); 0 never.
+    /// Pinned chats, running ones and ones open in a tab are left alone.
+    pub auto_archive_days: u32,
 }
 
 /// What sending a prompt does while the chat's turn runs.
@@ -426,6 +432,7 @@ impl Default for ChatSettings {
             transcript_width: TranscriptWidth::Default,
             busy_send: BusySend::Queue,
             prompt_suggestions: true,
+            auto_archive_days: 7,
         }
     }
 }
@@ -706,6 +713,7 @@ impl Settings {
         *model = non_empty(model, &ChatSettings::default().default_model);
         let idle = &mut settings.chat.idle_timeout_minutes;
         *idle = (*idle).clamp(1, 24 * 60);
+        settings.chat.auto_archive_days = settings.chat.auto_archive_days.min(365);
         let model = &mut settings.chat.text_generation_model;
         *model = model.trim().into();
         let worktrees = &mut settings.worktrees;

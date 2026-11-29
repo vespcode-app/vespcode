@@ -6,7 +6,7 @@ import { useEditorRuntime } from "@/features/editor";
 import { useFilesRuntime } from "@/features/files";
 import { useNotificationsRuntime } from "@/features/notifications";
 import { SettingsModal, useSettingsRuntime } from "@/features/settings";
-import { useSidebarRuntime } from "@/features/sidebar";
+import { useArchiveRuntime, useSidebarRuntime } from "@/features/sidebar";
 import { useTerminalRuntime } from "@/features/terminal";
 import { useFontRuntime } from "@/features/fonts/useFontRuntime";
 import { useThemeRuntime } from "@/features/theme/useThemeRuntime";
@@ -47,6 +47,7 @@ export function App() {
     useIdleCompactionRuntime();
     useNotificationsRuntime();
     useSidebarRuntime();
+    useArchiveRuntime();
     useTerminalRuntime();
     useBrowserRuntime();
     useEditorRuntime();

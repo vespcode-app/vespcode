@@ -65,6 +65,7 @@ export type KeyboardSettings = {
     newBrowserTab: string;
     showChanges: string;
     showHistory: string;
+    archiveChat: string;
     refresh: string;
 };
 
@@ -134,6 +135,8 @@ export type ChatSettings = {
     busySend: BusySend;
     /** After each completed turn the agent guesses the next prompt, shown in the empty composer for Tab to take. */
     promptSuggestions: boolean;
+    /** Days without a prompt or reply before a chat is archived, while the app is open (0–365); 0 never. Pinned, running and tab-open chats are left alone. */
+    autoArchiveDays: number;
 };
 
 /** How a new worktree's branch is named: `<prefix>/<slug>`, or `<type>/<slug>` by the text generation model. */
@@ -290,6 +293,7 @@ export const DEFAULT_SETTINGS: Settings = {
         newBrowserTab: "Mod+Shift+B",
         showChanges: "Mod+Shift+G",
         showHistory: "Mod+Shift+H",
+        archiveChat: "Mod+Shift+A",
         refresh: "Mod+R"
     },
     claude: {
@@ -321,7 +325,8 @@ export const DEFAULT_SETTINGS: Settings = {
         compactTranscript: false,
         transcriptWidth: "default",
         busySend: "queue",
-        promptSuggestions: true
+        promptSuggestions: true,
+        autoArchiveDays: 7
     },
     worktrees: {
         location: "",

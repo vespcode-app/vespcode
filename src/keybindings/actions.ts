@@ -121,6 +121,13 @@ export const ACTIONS: readonly Action[] = [
         keywords: "forward next history navigate chat"
     },
     {
+        id: "archiveChat",
+        category: "general",
+        label: "Archive chat",
+        description: "Archives the open chat, or brings it back if it's archived",
+        keywords: "archive unarchive chat hide put away restore"
+    },
+    {
         id: "refresh",
         category: "general",
         label: "Refresh",
