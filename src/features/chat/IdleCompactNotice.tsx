@@ -2,7 +2,6 @@ import { ArrowsInLineVerticalIcon, StackIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/cn";
 import { formatTokens } from "@/lib/format";
 import { timeAgo } from "@/lib/time";
-import { Tooltip } from "@/ui";
 
 /**
  * A line above the composer, back in a big Claude chat after its prompt
@@ -38,24 +37,15 @@ export function IdleCompactNotice({
             )}
         >
             <Icon className={cn("size-4 shrink-0", compactFirst ? "text-muted" : "text-warning")} />
-            <Tooltip>
-                <Tooltip.Trigger
-                    render={
-                        <span className="flex min-w-0 flex-1 items-baseline gap-2">
-                            <span className="truncate text-text">
-                                {compactFirst ? "Next prompt compacts first" : `Next prompt re-reads all ${size}`}
-                            </span>
-                            {/* Room permitting: what's at stake. */}
-                            <span className="hidden shrink-0 text-xs text-muted tabular-nums @md:inline">
-                                {compactFirst ? `${size} tokens` : "uncached"} · idle {timeAgo(idleSince, now)}
-                            </span>
-                        </span>
-                    }
-                />
-                <Tooltip.Content side="top" className="max-w-72">
-                    Cache expired: history costs full price
-                </Tooltip.Content>
-            </Tooltip>
+            <span className="flex min-w-0 flex-1 items-baseline gap-2">
+                <span className="truncate text-text">
+                    {compactFirst ? "Next prompt compacts first" : `Next prompt re-reads all ${size}`}
+                </span>
+                {/* Room permitting: what's at stake. */}
+                <span className="hidden shrink-0 text-xs text-muted tabular-nums @md:inline">
+                    {compactFirst ? `${size} tokens` : "uncached"} · idle {timeAgo(idleSince, now)}
+                </span>
+            </span>
             <button
                 type="button"
                 onClick={() => onChange(!compactFirst)}
