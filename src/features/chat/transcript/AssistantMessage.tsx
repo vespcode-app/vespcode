@@ -1,4 +1,4 @@
-import { use, useState, type ReactNode } from "react";
+import { use, useEffect, useState, type ReactNode } from "react";
 import { Collapsible } from "@base-ui/react/collapsible";
 import { ArrowsSplitIcon, CaretRightIcon, CheckIcon, CopyIcon } from "@phosphor-icons/react";
 import type { Message, MessagePart } from "@/proto";
@@ -55,7 +55,9 @@ function ActivityRow({ label }: { label: string }) {
 
 /**
  * Whether a running turn's tail already shows it's alive: the reply
- * streaming, a thought, a call or compaction under way.
+ * streaming, a thought, a call or compaction under way. A call counts as
+ * under way while any of the calls made with it is: parallel calls finish
+ * in any order.
  */
 function tailIsLive(parts: MessagePart[]): boolean {
     const tail = parts.findLast(
@@ -66,12 +68,32 @@ function tailIsLive(parts: MessagePart[]): boolean {
         case "reasoning":
             return true;
         case "tool":
-            return isRunning(tail, true);
+            return isRunning(tail, true) || parts.some((p) => p.kind === "tool" && !p.resolved && !isPlumbing(p));
         case "compaction":
             return tail.status === "running";
         default:
             return false;
     }
+}
+
+/** How long a running turn's tail must sit idle before "Thinking" shows under it. */
+const IDLE_MS = 500;
+
+/**
+ * Whether the turn has been idle for `IDLE_MS`, at the same tail: the gap
+ * between one call ending and the next starting is usually a few
+ * milliseconds, and a "Thinking" row in each would blink in and out.
+ */
+function useSettledIdle(idle: boolean, parts: MessagePart[]): boolean {
+    const tail = parts.at(-1);
+    const at = `${parts.length}:${tail?.id ?? ""}:${tail?.kind === "tool" ? String(tail.resolved) : ""}`;
+    const [settledAt, setSettledAt] = useState<string>();
+    useEffect(() => {
+        if (!idle) return;
+        const timer = setTimeout(() => setSettledAt(at), IDLE_MS);
+        return () => clearTimeout(timer);
+    }, [idle, at]);
+    return idle && settledAt === at;
 }
 
 /** Forks the chat from this reply into a new one. */
@@ -179,11 +201,15 @@ export function AssistantMessage({
     const firstOther = parts.findIndex((p) => !isKept(p));
     const leadCount = firstOther < 0 ? parts.length : firstOther;
 
+    const waiting = streaming && !!pendingInput(parts);
+    // "Final reply only" shows none of the work, so nothing there is live but the reply.
+    const finalOnly = show === "final-only";
+    const idle = useSettledIdle(
+        streaming && !waiting && (finalOnly ? parts.at(-1)?.kind !== "text" : !tailIsLive(parts)),
+        parts
+    );
+
     if (streaming) {
-        const waiting = !!pendingInput(parts);
-        // "Final reply only" shows none of the work, so nothing there is live but the reply.
-        const finalOnly = show === "final-only";
-        const idle = !waiting && (finalOnly ? parts.at(-1)?.kind !== "text" : !tailIsLive(parts));
         const rest = parts.slice(leadCount);
         // After a group, the wait is a row in it; else it stands under the turn.
         const inGroup = idle && endsInGroup(rest, show);
