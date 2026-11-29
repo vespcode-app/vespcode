@@ -22,10 +22,11 @@ function tooltip(state: Exclude<UpdateState, { phase: "none" }>): string {
 }
 
 /**
- * The top bar's update icon, shown while a newer release is out. A click asks
- * first (`UpdateDialog`); nothing downloads until that's confirmed.
+ * The dock's update icon, shown while a newer release is out. A click asks
+ * first (`UpdateDialog`); nothing downloads until that's confirmed. `side` is
+ * where its tooltip opens.
  */
-export function UpdateButton() {
+export function UpdateButton({ side }: { side: "left" | "right" }) {
     const state = useUpdaterStore((s) => s.state);
     const [confirming, setConfirming] = useState(false);
     if (state.phase === "none") return null;
@@ -39,21 +40,23 @@ export function UpdateButton() {
             <IconButton
                 label={failed ? "Retry update" : "Update available"}
                 tooltip={tooltip(state)}
+                side={side}
                 onClick={() => {
                     if (!working) setConfirming(true);
                 }}
                 aria-disabled={working}
                 className={cn(
+                    "size-8",
                     failed ? "text-danger hover:text-danger" : "text-accent hover:text-accent",
                     working && "cursor-default"
                 )}
             >
                 {working ? (
-                    <Ring fraction={state.phase === "installing" ? 1 : progress} />
+                    <Ring fraction={state.phase === "installing" ? 1 : progress} className="size-5" />
                 ) : failed ? (
-                    <WarningCircleIcon className="size-4" />
+                    <WarningCircleIcon className="size-5" />
                 ) : (
-                    <ArrowCircleUpIcon className="size-4" weight="fill" />
+                    <ArrowCircleUpIcon className="size-5" weight="fill" />
                 )}
             </IconButton>
             <UpdateDialog open={confirming} onClose={() => setConfirming(false)} />

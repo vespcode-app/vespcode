@@ -3,7 +3,7 @@ import { install, useUpdaterStore } from "./store";
 
 /**
  * Asks before installing: the restart stops any running agents. Confirming
- * starts the install and closes; its progress shows on the top bar's icon.
+ * starts the install and closes; its progress shows on the dock's icon.
  */
 export function UpdateDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
     const state = useUpdaterStore((s) => s.state);

@@ -1,7 +1,6 @@
 import { ArrowLeftIcon, ArrowRightIcon, SidebarSimpleIcon } from "@phosphor-icons/react";
 import { useEffect } from "react";
 import { tabs, TabStrip, useCanGo } from "@/features/tabs";
-import { UpdateButton } from "@/features/updater";
 import { useShortcut, type ActionId } from "@/keybindings";
 import { isMac } from "@/lib/platform";
 import { FolderTreeIcon, IconButton } from "@/ui";
@@ -31,8 +30,8 @@ const TOGGLES: Record<Panel, { label: string; shortcut: ActionId }> = {
 /**
  * The frameless window's title strip, the frame's top edge (the dock is its
  * side): draggable, each panel's toggle at the end of the side the panel is
- * on, the open chats' tabs between, the update icon and, on Windows/Linux,
- * the window controls at its end.
+ * on, the open chats' tabs between and, on Windows/Linux, the window
+ * controls at its end.
  */
 export function TopBar() {
     const trafficLights = useTrafficLights();
@@ -68,7 +67,6 @@ export function TopBar() {
                 style={{ paddingRight: isMac && !dockLeft ? OVER_DOCK : 8 }}
                 className="flex h-full shrink-0 items-center gap-0.5 pl-2"
             >
-                <UpdateButton />
                 {placement.right.map((panel) => (
                     <PanelToggle key={panel} panel={panel} side="right" />
                 ))}
