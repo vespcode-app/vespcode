@@ -4,7 +4,8 @@ import { HarnessMark } from "@/features/models/HarnessMark";
 import type { Provider } from "@/features/providers/makeProvider";
 import { cn } from "@/lib/cn";
 import { agoLabel, useMinuteClock } from "@/lib/time";
-import { IconButton } from "@/ui";
+import { holdLoading } from "@/lib/devLoading";
+import { IconButton, Skeleton } from "@/ui";
 import { PLAN_LABELS, resetsIn, TONE_BG, usageTone } from "./usage";
 
 /** A provider's plan usage at a glance: one bar per window, when each resets, and when it was read. */
@@ -17,8 +18,10 @@ export function UsageCard({
     provider: Provider;
     signedOutHint: string;
 }) {
-    const windows = provider.useUsage((s) => s.windows);
-    const error = provider.useUsage((s) => s.error);
+    const read = provider.useUsage((s) => s.windows);
+    const failed = provider.useUsage((s) => s.error);
+    const windows = holdLoading("usage") ? undefined : read;
+    const error = holdLoading("usage") ? undefined : failed;
     const loading = provider.useUsage((s) => s.loading);
     const checkedAt = provider.useUsage((s) => s.checkedAt);
     const plan = provider.useProvider((s) => s.status?.account?.plan);
@@ -45,12 +48,26 @@ export function UsageCard({
                         <UsageBar key={window.label} window={window} now={now} />
                     ))}
                 </div>
-            ) : (
+            ) : windows === undefined ? (
                 !error && (
-                    <p className="text-xs text-muted">
-                        {windows === null ? signedOutHint : "Checking…"}
-                    </p>
+                    // The bars to come: a label and a percentage over each, its reset under it.
+                    <Skeleton.Group label="Checking usage" className="flex flex-col gap-3 border-t border-border pt-3">
+                        {[88, 64].map((width) => (
+                            <div key={width} className="flex flex-col gap-1.5">
+                                <div className="flex h-4 items-center justify-between">
+                                    <Skeleton className="h-3 rounded-sm" style={{ width }} />
+                                    <Skeleton className="h-3 w-6 rounded-sm" />
+                                </div>
+                                <Skeleton className="h-1.5 rounded-full" />
+                                <div className="flex h-4 items-center">
+                                    <Skeleton className="h-2.5 w-24 rounded-sm" />
+                                </div>
+                            </div>
+                        ))}
+                    </Skeleton.Group>
                 )
+            ) : (
+                !error && <p className="text-xs text-muted">{signedOutHint}</p>
             )}
 
             {error ? (

@@ -4,7 +4,7 @@ import { copyText } from "@/lib/clipboard";
 import { cn } from "@/lib/cn";
 import { timeAgo } from "@/lib/time";
 import type { GitHistoryCommit, GitHistoryRef } from "@/proto";
-import { ContextMenu, Tooltip } from "@/ui";
+import { ContextMenu, Skeleton, Tooltip } from "@/ui";
 import {
     HEAD_RING_PADDING,
     laneX,
@@ -161,6 +161,43 @@ export function HistoryRow({
             </ContextMenu.Content>
         </ContextMenu>
     );
+}
+
+/** The placeholder rows' subjects, as widths (%). */
+const SKELETON_SUBJECTS = [62, 44, 78, 51, 36, 69, 57, 41, 73, 48, 65, 33];
+
+/** Commits still being read: `rows` placeholder rows, laid out as `HistoryRow` is. */
+export function HistoryRowsSkeleton({ rows, geometry }: { rows: number; geometry: Geometry }) {
+    return Array.from({ length: rows }, (_, at) => (
+        <div key={at} style={{ height: ROW_HEIGHT }} className="flex items-center">
+            <div className="relative h-full shrink-0" style={{ width: geometry.width }}>
+                <Skeleton
+                    className="absolute top-1/2 -translate-y-1/2 rounded-full"
+                    style={{ left: laneX(geometry, 0) - NODE_RADIUS, width: NODE_RADIUS * 2, height: NODE_RADIUS * 2 }}
+                />
+            </div>
+            <div className="min-w-0 flex-1 pr-2">
+                <Skeleton
+                    className="h-3 rounded-sm"
+                    style={{ width: `${SKELETON_SUBJECTS[at % SKELETON_SUBJECTS.length]}%` }}
+                />
+            </div>
+            <div className="flex shrink-0 items-center gap-2 pr-3">
+                <span className="flex items-center gap-1.5">
+                    <Skeleton className="size-5 rounded-full" />
+                    <span className="hidden w-24 @[36rem]:block">
+                        <Skeleton className="h-3 w-16 rounded-sm" />
+                    </span>
+                </span>
+                <span className="hidden w-14 @[44rem]:block">
+                    <Skeleton className="h-3 w-12 rounded-sm" />
+                </span>
+                <span className="flex w-8 justify-end">
+                    <Skeleton className="h-3 w-5 rounded-sm" />
+                </span>
+            </div>
+        </div>
+    ));
 }
 
 function segmentPath(s: GraphSegment, g: Geometry) {

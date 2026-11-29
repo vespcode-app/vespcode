@@ -57,4 +57,27 @@ function SkeletonText({ lines = 3, animation, className, ...props }: SkeletonTex
     );
 }
 
+export interface SkeletonGroupProps extends ComponentProps<"div"> {
+    /** What a screen reader announces, e.g. "Reading history". */
+    label: string;
+}
+
+/**
+ * The region a view's skeletons stand in: announced as busy under `label`.
+ * It fades in after a beat, so something that loads at once never flashes one.
+ */
+function SkeletonGroup({ label, className, ...props }: SkeletonGroupProps) {
+    return (
+        <div
+            data-slot="skeleton-group"
+            role="status"
+            aria-busy
+            aria-label={label}
+            className={cn("animate-skeleton-in motion-reduce:animate-none", className)}
+            {...props}
+        />
+    );
+}
+
 Skeleton.Text = SkeletonText;
+Skeleton.Group = SkeletonGroup;

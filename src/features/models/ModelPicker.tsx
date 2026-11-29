@@ -2,6 +2,8 @@ import { useState } from "react";
 import { LightningIcon } from "@phosphor-icons/react";
 import type { ChatConfig, HandoffMode, HarnessId, Model } from "@/proto";
 import { cn } from "@/lib/cn";
+import { holdLoading } from "@/lib/devLoading";
+import { Skeleton } from "@/ui/Skeleton";
 import { Popover } from "@base-ui/react/popover";
 import { pickerTriggerClassName, popupClassName } from "@/ui/chip";
 import {
@@ -90,12 +92,17 @@ export function ModelPicker({
         setSide((s) => (s === next ? null : next));
     };
 
-    if (!catalog || !model) {
+    if (holdLoading("models") || !catalog) {
+        // The chip to come: a mark and a model's name.
         return (
-            <span className="h-8 truncate px-2.5 text-sm leading-8 text-muted/75 select-none">
-                {catalog ? "No models" : "Loading…"}
+            <span role="status" aria-label="Loading models" className="flex h-8 items-center gap-1.5 px-2.5">
+                <Skeleton className="size-3.5 rounded-sm" />
+                <Skeleton className="h-3 w-24 rounded-sm" />
             </span>
         );
+    }
+    if (!model) {
+        return <span className="h-8 truncate px-2.5 text-sm leading-8 text-muted/75 select-none">No models</span>;
     }
 
     return (

@@ -1,13 +1,14 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowClockwiseIcon, ClockCounterClockwiseIcon, MagnifyingGlassIcon, WarningIcon } from "@phosphor-icons/react";
-import { Centered, Notice } from "@/features/changes/DiffFiles";
+import { Notice } from "@/features/changes/DiffFiles";
 import { useFolderBusy, useGitRepo } from "@/features/git/store";
 import { closeTabOnShortcut } from "@/features/panel-tabs/keys";
 import { usePanelTabsStore } from "@/features/panel-tabs/store";
+import { holdLoading } from "@/lib/devLoading";
 import { useMinuteClock } from "@/lib/time";
 import { onWindowFocus } from "@/lib/windowFocus";
 import type { GitHistoryCommit, GitHistoryRef } from "@/proto";
-import { Button, DotMatrixSpinner } from "@/ui";
+import { Button, Skeleton } from "@/ui";
 import {
     branchRefKey,
     collapseBranchRuns,
@@ -19,7 +20,7 @@ import {
     ROW_HEIGHT,
     SUBJECT_MIN_WIDTH
 } from "./graph";
-import { HistoryRow } from "./HistoryRow";
+import { HistoryRow, HistoryRowsSkeleton } from "./HistoryRow";
 import { HistorySearchRow, HistoryToolbar } from "./HistoryToolbar";
 import { openCommitTab } from "./open";
 import { fetchAll, loadHistory, loadOlder, setSearchQuery, useHistoryEntry } from "./store";
@@ -30,6 +31,11 @@ const NO_HIDDEN = new Map<string, number>();
 const OVERSCAN = 8;
 /** The next page loads once the drawn rows come this close to the end. */
 const LOAD_AHEAD = 20;
+/** Placeholder rows while the first page is read: more than a tab shows. */
+const SKELETON_ROWS = 40;
+/** Placeholder rows under the list while an older page is read. */
+const TAIL_ROWS = 3;
+const TAIL_HEIGHT = TAIL_ROWS * ROW_HEIGHT;
 
 /** A callback ref, the element it's on (once mounted, which may be late) and its size. */
 function useSize<T extends HTMLElement>() {
@@ -181,23 +187,28 @@ export function HistoryTab({ id, cwd }: { id: string; cwd: string }) {
         pane?.focus();
     };
 
+    // Rows enough to fill the pane, while the first ones are read.
+    const skeleton = (label: string) => (
+        <Skeleton.Group label={label} className="min-h-0 flex-1 overflow-hidden">
+            <HistoryRowsSkeleton rows={SKELETON_ROWS} geometry={geometry} />
+        </Skeleton.Group>
+    );
+
     let body: ReactNode;
-    if (repo === null || data === null) {
+    if (holdLoading("history")) {
+        body = skeleton("Reading history");
+    } else if (repo === null || data === null) {
         body = <Notice icon={<ClockCounterClockwiseIcon className="size-5" />}>Not in a git repository.</Notice>;
     } else if (data === undefined) {
         body = entry.error ? (
             <Notice icon={<WarningIcon className="size-5 text-warning" />}>{entry.error}</Notice>
         ) : (
-            <Centered>
-                <DotMatrixSpinner label="Reading history" />
-            </Centered>
+            skeleton("Reading history")
         );
     } else if (view.commits.length === 0) {
         body =
             searching && entry.search.loading ? (
-                <Centered>
-                    <DotMatrixSpinner label="Searching" />
-                </Centered>
+                skeleton("Searching")
             ) : (
                 <Notice
                     icon={
@@ -258,24 +269,31 @@ export function HistoryTab({ id, cwd }: { id: string; cwd: string }) {
                 }}
                 className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain"
             >
-                <div style={{ height: view.commits.length * ROW_HEIGHT + (hasMore || error ? 44 : 0) }}>
+                <div style={{ height: view.commits.length * ROW_HEIGHT + (error ? 44 : hasMore ? TAIL_HEIGHT : 0) }}>
                     <div className="absolute inset-x-0" style={{ top: start * ROW_HEIGHT }}>
                         {rows}
                     </div>
-                    {(hasMore || error) && (
+                    {error ? (
                         <div
                             className="absolute inset-x-0 flex h-11 items-center justify-center"
                             style={{ top: view.commits.length * ROW_HEIGHT }}
                         >
-                            {error ? (
-                                <Button variant="ghost" size="xs" onClick={() => loadOlder(cwd)} className="text-muted">
-                                    <ArrowClockwiseIcon />
-                                    Couldn't read more. Retry
-                                </Button>
-                            ) : (
-                                <DotMatrixSpinner label="Reading older commits" />
-                            )}
+                            <Button variant="ghost" size="xs" onClick={() => loadOlder(cwd)} className="text-muted">
+                                <ArrowClockwiseIcon />
+                                Couldn't read more. Retry
+                            </Button>
                         </div>
+                    ) : (
+                        hasMore && (
+                            // The page being read, as the rows it will be.
+                            <Skeleton.Group
+                                label="Reading older commits"
+                                className="absolute inset-x-0"
+                                style={{ top: view.commits.length * ROW_HEIGHT }}
+                            >
+                                <HistoryRowsSkeleton rows={TAIL_ROWS} geometry={geometry} />
+                            </Skeleton.Group>
+                        )
                     )}
                 </div>
             </div>

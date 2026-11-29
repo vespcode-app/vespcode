@@ -2,6 +2,8 @@ import { useEffect } from "react";
 import { Combobox } from "@base-ui/react/combobox";
 import { CaretUpDownIcon, CheckIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/cn";
+import { holdLoading } from "@/lib/devLoading";
+import { Skeleton } from "@/ui";
 import { cssFontFamily, fontChoices, useFontsStore } from "./store";
 
 /** `name`'s face, falling back to `fallback` (an empty name is the fallback itself). */
@@ -37,7 +39,8 @@ export function FontPicker({
         void load();
     }, [load]);
 
-    const choices = fontChoices(installed ?? [], value, empty === undefined ? undefined : [""]);
+    const loading = holdLoading("fonts") || installed === null;
+    const choices = fontChoices((loading ? null : installed) ?? [], value, empty === undefined ? undefined : [""]);
     const nameOf = (name: string) => name || (empty ?? "");
 
     return (
@@ -83,7 +86,7 @@ export function FontPicker({
                             />
                         </label>
                         <Combobox.Empty className="px-3 py-2 text-sm text-muted empty:hidden">
-                            {installed === null ? "Loading fonts…" : "No fonts found"}
+                            {loading ? null : "No fonts found"}
                         </Combobox.Empty>
                         <Combobox.List className="min-h-0 flex-1 scroll-py-1 overflow-y-auto overscroll-contain p-1 empty:hidden">
                             {(name: string) => (
@@ -106,6 +109,16 @@ export function FontPicker({
                                 </Combobox.Item>
                             )}
                         </Combobox.List>
+                        {loading && (
+                            // The installed families to come, under the defaults.
+                            <Skeleton.Group label="Loading fonts" className="shrink-0 px-1 pb-1">
+                                {[96, 132, 74, 112].map((width) => (
+                                    <div key={width} className="flex h-8 items-center pl-2">
+                                        <Skeleton className="h-3 rounded-sm" style={{ width }} />
+                                    </div>
+                                ))}
+                            </Skeleton.Group>
+                        )}
                     </Combobox.Popup>
                 </Combobox.Positioner>
             </Combobox.Portal>

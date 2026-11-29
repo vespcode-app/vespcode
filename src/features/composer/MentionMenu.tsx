@@ -1,16 +1,28 @@
-import { FileIcon } from "@/ui";
+import { holdLoading } from "@/lib/devLoading";
+import { FileIcon, Skeleton } from "@/ui";
 import type { MentionMenuState } from "./mentions";
 import { SuggestionMenu, SuggestionRow } from "./SuggestionMenu";
 
 /** The `@` menu above the composer: the matching files and folders, each with its parent folder. */
 export function MentionMenu({ menu }: { menu: MentionMenuState }) {
-    const { matches, highlighted, setHighlighted, pick } = menu;
+    const { highlighted, setHighlighted, pick } = menu;
+    const loading = holdLoading("mentions") || menu.loading;
+    const matches = loading ? [] : menu.matches;
     return (
         <SuggestionMenu label="Files" highlighted={highlighted}>
-            {matches.length === 0 && (
-                <div className="px-2.5 py-1.5 text-xs text-muted">
-                    {menu.loading ? "Listing files…" : "No matching files"}
-                </div>
+            {loading ? (
+                // The rows to come: an icon, a name and its folder each.
+                <Skeleton.Group label="Listing files">
+                    {[72, 104, 58, 88].map((width) => (
+                        <div key={width} className="flex h-8 items-center gap-2 px-2.5">
+                            <Skeleton className="size-3.5 rounded-sm" />
+                            <Skeleton className="h-3 rounded-sm" style={{ width }} />
+                            <Skeleton className="h-2.5 rounded-sm" style={{ width: 160 - width }} />
+                        </div>
+                    ))}
+                </Skeleton.Group>
+            ) : (
+                matches.length === 0 && <div className="px-2.5 py-1.5 text-xs text-muted">No matching files</div>
             )}
             {matches.map((entry, index) => {
                 const slash = entry.path.lastIndexOf("/");

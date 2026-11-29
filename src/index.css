@@ -98,6 +98,15 @@
         }
     }
 
+    /* A skeleton group shows after a beat: a fast load never flashes one. */
+    --animate-skeleton-in: skeleton-in 200ms ease-out 150ms both;
+
+    @keyframes skeleton-in {
+        from {
+            opacity: 0;
+        }
+    }
+
     @keyframes skeleton-pulse {
         50% {
             opacity: 0.45;

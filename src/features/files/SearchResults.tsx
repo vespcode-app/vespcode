@@ -1,9 +1,10 @@
 import { Fragment, useState, type RefObject } from "react";
 import type { TextMatch, WorkspaceEntry } from "@/proto";
 import { cn } from "@/lib/cn";
+import { holdLoading } from "@/lib/devLoading";
 import { fuzzyPositions } from "@/lib/fuzzy";
 import { ContextMenu, FileIcon } from "@/ui";
-import { EntryMenu, FolderCaret, GitBadge, Note } from "./EntryParts";
+import { EntryMenu, FolderCaret, GitBadge, Note, RowsSkeleton } from "./EntryParts";
 import { MARK_TEXT, rowClass, type GitMarks } from "./rows";
 import { files, useFilesStore } from "./store";
 import type { useTextSearch } from "./textSearch";
@@ -113,8 +114,10 @@ export function TextResults({
     const { pending, result, error } = search;
     /** The files whose lines are folded away, by path. */
     const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
-    if (error && !pending) return <Note>{error}</Note>;
-    if (!result || (pending && result.files.length === 0)) return <Note>Searching…</Note>;
+    if (error && !pending && !holdLoading("files")) return <Note>{error}</Note>;
+    if (holdLoading("files") || !result || (pending && result.files.length === 0)) {
+        return <RowsSkeleton label="Searching" flat />;
+    }
     if (result.files.length === 0) return <Note>No results</Note>;
 
     const toggle = (path: string) =>

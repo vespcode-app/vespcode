@@ -4,8 +4,9 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { PLAN_LABELS, resetsIn, TONE_BG, USAGE_FRESH_MS, usageTone } from "@/features/claude/usage";
 import { availableUpdate, type Provider } from "@/features/providers/makeProvider";
 import { cn } from "@/lib/cn";
+import { holdLoading } from "@/lib/devLoading";
 import { isTauri } from "@/lib/platform";
-import { Button, Input, Tooltip } from "@/ui";
+import { Button, Input, Skeleton, Tooltip } from "@/ui";
 import { SettingRow, SettingsSection, SwitchRow } from "../SettingsSection";
 import { useSetting } from "../store";
 
@@ -141,8 +142,10 @@ export function UsageSection({
     signedOutHint: string;
     dock: "claude" | "codex" | "antigravity";
 }) {
-    const usage = provider.useUsage((s) => s.windows);
-    const error = provider.useUsage((s) => s.error);
+    const read = provider.useUsage((s) => s.windows);
+    const failed = provider.useUsage((s) => s.error);
+    const usage = holdLoading("usage") ? undefined : read;
+    const error = holdLoading("usage") ? undefined : failed;
     const loading = provider.useUsage((s) => s.loading);
     const { refreshUsage } = provider;
     useEffect(() => {
@@ -166,15 +169,41 @@ export function UsageSection({
                 </Tooltip>
             }
         >
-            {error || usage === null || usage === undefined ? (
+            {error || usage === null ? (
                 <SettingRow
                     label="Usage"
                     keywords="usage limits rate plan session weekly"
-                    description={
-                        error ?? (usage === null ? signedOutHint : "Checking…")
-                    }
+                    description={error ?? signedOutHint}
                     control={null}
                 />
+            ) : usage === undefined ? (
+                // The windows to come, a row each.
+                [96, 72].map((width) => (
+                    <SettingRow
+                        key={width}
+                        label="Usage"
+                        keywords="usage limits rate plan session weekly"
+                        labelContent={
+                            <span role="status" aria-label="Checking usage" className="flex h-5 items-center">
+                                <Skeleton className="h-3 rounded-sm" style={{ width }} />
+                            </span>
+                        }
+                        description={
+                            <span className="flex h-4 items-center">
+                                <Skeleton className="h-2.5 w-28 rounded-sm" />
+                            </span>
+                        }
+                        controlClassName="w-56 gap-2.5"
+                        control={
+                            <>
+                                <Skeleton className="h-1.5 flex-1 rounded-full" />
+                                <span className="flex w-9 justify-end">
+                                    <Skeleton className="h-3 w-6 rounded-sm" />
+                                </span>
+                            </>
+                        }
+                    />
+                ))
             ) : (
                 usage.map((window) => {
                     const percent = Math.round(window.used * 100);

@@ -7,7 +7,7 @@ import { openFileTab } from "@/features/editor/open";
 import { useSettingsStore } from "@/features/settings/store";
 import { cn } from "@/lib/cn";
 import { splitPath } from "@/lib/paths";
-import { FileIcon, IconButton, Tooltip } from "@/ui";
+import { FileIcon, IconButton, Skeleton, Tooltip } from "@/ui";
 import type { Changed } from "./patchFiles";
 
 /*
@@ -127,6 +127,40 @@ export function FileSection({
                     <FileDiff fileDiff={diff} options={options} />
                 ))}
         </section>
+    );
+}
+
+/** Each placeholder file's lines, as widths (%). */
+const SKELETON_FILES = [
+    [46, 68, 34, 72, 55, 28, 61],
+    [58, 37, 66, 44],
+    [40, 63, 51, 30, 70]
+];
+
+/** A patch still being read: a few files' headers over lines; `children` (a commit's header) lead. */
+export function DiffSkeleton({ label, children }: { label: string; children?: ReactNode }) {
+    return (
+        <Skeleton.Group label={label} className="min-h-0 flex-1 overflow-hidden">
+            {children}
+            {SKELETON_FILES.map((lines, at) => (
+                <section key={at} className="border-b border-border">
+                    <div className="flex h-8 items-center gap-1.5 border-b border-border pr-3 pl-2">
+                        <Skeleton className="size-3 rounded-sm" />
+                        <Skeleton className="size-3.5 rounded-sm" />
+                        <Skeleton className="h-3 rounded-sm" style={{ width: [128, 196, 152][at % 3] }} />
+                        <Skeleton className="ml-auto h-3 w-10 rounded-sm" />
+                    </div>
+                    <div className="flex flex-col gap-2 px-3 py-2.5">
+                        {lines.map((width, line) => (
+                            <div key={line} className="flex items-center gap-3">
+                                <Skeleton className="h-3 w-5 rounded-sm" />
+                                <Skeleton className="h-3 rounded-sm" style={{ width: `${width}%` }} />
+                            </div>
+                        ))}
+                    </div>
+                </section>
+            ))}
+        </Skeleton.Group>
     );
 }
 

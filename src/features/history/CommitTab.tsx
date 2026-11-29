@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Virtualizer } from "@pierre/diffs/react";
 import { ClockCounterClockwiseIcon, GitCommitIcon, WarningIcon } from "@phosphor-icons/react";
-import { Centered, FileSection, LineCounts, Notice } from "@/features/changes/DiffFiles";
+import { DiffSkeleton, FileSection, LineCounts, Notice } from "@/features/changes/DiffFiles";
 import { lineTotals, parsePatch, useCollapsedFiles, type Changed } from "@/features/changes/patchFiles";
 import { closeTabOnShortcut } from "@/features/panel-tabs/keys";
 import { panelTabs } from "@/features/panel-tabs/store";
 import { cn } from "@/lib/cn";
+import { holdLoading } from "@/lib/devLoading";
 import { errorMessage } from "@/lib/errors";
 import { agoLabel, useMinuteClock } from "@/lib/time";
 import type { GitCommitDetail } from "@/proto";
-import { CollapseAllIcon, DotMatrixSpinner, IconButton, Tooltip } from "@/ui";
+import { CollapseAllIcon, IconButton, Skeleton, Tooltip } from "@/ui";
 import { historyApi } from "./api";
 import { commitTabLabels, openCommitTab, openHistoryTab } from "./open";
 import { formatFull, parseTime } from "./display";
@@ -59,13 +60,22 @@ export function CommitTab({ id, cwd, sha }: { id: string; cwd: string; sha: stri
     const { isCollapsed, allCollapsed, toggle, toggleAll } = useCollapsedFiles(files);
 
     let body: ReactNode;
-    if (state.error) {
+    if (state.error && !holdLoading("commit")) {
         body = <Notice icon={<WarningIcon className="size-5 text-warning" />}>{state.error}</Notice>;
-    } else if (detail === undefined) {
+    } else if (holdLoading("commit") || detail === undefined) {
         body = (
-            <Centered>
-                <DotMatrixSpinner label="Reading the commit" />
-            </Centered>
+            <DiffSkeleton label="Reading the commit">
+                <header className="flex flex-col gap-2.5 border-b border-border px-3 py-3">
+                    <div className="flex h-[18px] items-center">
+                        <Skeleton className="h-3.5 w-3/5 rounded-sm" />
+                    </div>
+                    <div className="flex h-5 items-center gap-1.5">
+                        <Skeleton className="size-5 rounded-full" />
+                        <Skeleton className="h-3 w-24 rounded-sm" />
+                        <Skeleton className="h-3 w-28 rounded-sm" />
+                    </div>
+                </header>
+            </DiffSkeleton>
         );
     } else if (detail === null) {
         body = <Notice icon={<GitCommitIcon className="size-5" />}>Not in a git repository any more.</Notice>;

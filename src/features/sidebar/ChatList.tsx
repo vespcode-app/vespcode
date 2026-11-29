@@ -9,8 +9,9 @@ import {
 import { chats, useChatsStore } from "@/features/chats";
 import { ProjectIcon, projects, useProjectName, useProjectNames } from "@/features/projects";
 import { cn } from "@/lib/cn";
+import { holdLoading } from "@/lib/devLoading";
 import type { Chat } from "@/proto";
-import { ContextMenu, Menu, Tooltip } from "@/ui";
+import { ContextMenu, Menu, Skeleton, Tooltip } from "@/ui";
 import { CARD_DWELL, ChatRow } from "./ChatRow";
 import { DeleteChatDialog } from "./DeleteChatDialog";
 import { useProjectDrag } from "./drag";
@@ -106,11 +107,30 @@ export function ChatList() {
     const [dragged, setDragged] = useState<string | null>(null);
     const press = useProjectDrag(list, paths, projects.reorder, setDragged);
 
-    if (!narrowed && loaded && empty && !loose.length) {
+    // Chats not read yet: each known project's rows are placeholders.
+    const loading = holdLoading("sidebar") || !loaded;
+
+    if (!narrowed && !loading && empty && !loose.length) {
         return (
             <p className="px-2 py-6 text-center text-xs text-muted/75">
                 No chats yet. Pick a folder and send a prompt to start one.
             </p>
+        );
+    }
+    // No project known either: a group's shape.
+    if (loading && !groups.projects.length) {
+        return (
+            <Skeleton.Group label="Loading chats" className="flex flex-col gap-2.5">
+                {[80, 104].map((width) => (
+                    <div key={width}>
+                        <div className="flex h-7 items-center gap-2 pl-2">
+                            <Skeleton className="size-4 rounded-sm" />
+                            <Skeleton className="h-3 rounded-sm" style={{ width }} />
+                        </div>
+                        <RowsSkeleton />
+                    </div>
+                ))}
+            </Skeleton.Group>
         );
     }
 
@@ -145,6 +165,7 @@ export function ChatList() {
                             statuses={statuses.of}
                             row={row}
                             narrowed={narrowed}
+                            loading={loading}
                             dragged={dragged === project.path}
                             onPress={narrowed ? undefined : (event) => press(event, project.path)}
                         />
@@ -158,6 +179,7 @@ export function ChatList() {
                             statuses={statuses.of}
                             row={row}
                             forceOpen={narrowed}
+                            loading={loading}
                             quiet
                         />
                     )}
@@ -220,6 +242,7 @@ function ProjectGroup({
     statuses,
     row,
     narrowed,
+    loading,
     dragged,
     onPress
 }: {
@@ -229,6 +252,7 @@ function ProjectGroup({
     statuses: Statuses["of"];
     row: Row;
     narrowed: boolean;
+    loading: boolean;
     dragged: boolean;
     /** A press on the header, which may start a drag. */
     onPress?: (event: PointerEvent<HTMLElement>) => void;
@@ -248,6 +272,7 @@ function ProjectGroup({
             statuses={statuses}
             row={row}
             forceOpen={narrowed}
+            loading={loading}
             menu={
                 <ProjectMenuItems
                     path={path}
@@ -304,6 +329,7 @@ function Group({
     finalFocus,
     action,
     forceOpen = false,
+    loading = false,
     dimmed = false,
     onPress
 }: {
@@ -331,6 +357,8 @@ function Group({
     onPress?: (event: PointerEvent<HTMLElement>) => void;
     /** A narrowed list: unfolded, every chat listed. */
     forceOpen?: boolean;
+    /** Its chats aren't read yet: placeholder rows stand in for them. */
+    loading?: boolean;
 }) {
     const saved = useSidebarStore((s) => isCollapsed(s.collapsed, foldKey));
     const toggle = useSidebarStore((s) => s.toggle);
@@ -456,9 +484,16 @@ function Group({
                     {drafts.map((draft) => (
                         <DraftRow key={draft.key} draft={draft} />
                     ))}
-                    {list.length === 0 && drafts.length === 0 && <p className="py-1 pl-8 text-[11px] text-muted/75">No chats</p>}
-                    {visible.map((chat) => row(chat, family(chat)))}
-                    {(hidden > 0 || (expanded && listed.length > GROUP_LIMIT)) && !forceOpen && (
+                    {loading && (
+                        <Skeleton.Group label={`Loading ${name}'s chats`}>
+                            <RowsSkeleton />
+                        </Skeleton.Group>
+                    )}
+                    {!loading && list.length === 0 && drafts.length === 0 && (
+                        <p className="py-1 pl-8 text-[11px] text-muted/75">No chats</p>
+                    )}
+                    {!loading && visible.map((chat) => row(chat, family(chat)))}
+                    {!loading && (hidden > 0 || (expanded && listed.length > GROUP_LIMIT)) && !forceOpen && (
                         <button
                             type="button"
                             onClick={() => setExpanded((e) => !e)}
@@ -470,6 +505,23 @@ function Group({
                 </div>
             )}
         </section>
+    );
+}
+
+/** A group's chats still being read: a few rows, a mark, a title and an age each. */
+function RowsSkeleton() {
+    return (
+        <div className="flex flex-col gap-px">
+            {[124, 88, 148].map((width) => (
+                <div key={width} className="flex h-7 items-center gap-2 pr-1.5 pl-2">
+                    <span className="flex w-4 shrink-0 justify-center">
+                        <Skeleton className="size-3 rounded-sm" />
+                    </span>
+                    <Skeleton className="h-3 max-w-[60%] rounded-sm" style={{ width }} />
+                    <Skeleton className="ml-auto h-2.5 w-5 rounded-sm" />
+                </div>
+            ))}
+        </div>
     );
 }
 

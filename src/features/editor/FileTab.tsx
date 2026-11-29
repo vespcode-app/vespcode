@@ -15,11 +15,12 @@ import { closeTabOnShortcut } from "@/features/panel-tabs/keys";
 import { panelTabs } from "@/features/panel-tabs/store";
 import { showPanel } from "@/layout/store";
 import { cn } from "@/lib/cn";
+import { holdLoading } from "@/lib/devLoading";
 import { errorMessage } from "@/lib/errors";
 import { openFile } from "@/lib/files";
 import { splitPath } from "@/lib/paths";
 import type { ReadOnlyReason } from "@/proto";
-import { Button, DotMatrixSpinner, FileIcon, FolderTreeIcon, IconButton, Tooltip } from "@/ui";
+import { Button, FileIcon, FolderTreeIcon, IconButton, Skeleton, Tooltip } from "@/ui";
 import { fileObjectUrl } from "./api";
 import { CodeEditor } from "./CodeEditor";
 import {
@@ -97,10 +98,8 @@ export function FileTab({ id, cwd, path }: { id: string; cwd: string; path: stri
             {doc && !image && <Banners id={id} doc={doc} />}
             {image ? (
                 <ImagePreview cwd={cwd} path={path} type={image} />
-            ) : !doc || doc.phase === "loading" ? (
-                <div className="flex flex-1 items-center justify-center text-muted">
-                    <DotMatrixSpinner label="Opening file" />
-                </div>
+            ) : holdLoading("editor") || !doc || doc.phase === "loading" ? (
+                <CodeSkeleton />
             ) : doc.phase === "error" ? (
                 <Notice icon={<WarningIcon className="size-5 text-warning" />}>{doc.error}</Notice>
             ) : doc.file?.text == null ? (
@@ -123,6 +122,31 @@ export function FileTab({ id, cwd, path }: { id: string; cwd: string; path: stri
                 <CodeEditor key={id} id={id} />
             )}
         </div>
+    );
+}
+
+/** The placeholder lines: each one's indent (steps) and width (%), a gap for 0. */
+const SKELETON_LINES: [indent: number, width: number][] = [
+    [0, 38], [0, 52], [0, 31], [0, 0], [0, 44], [1, 58], [1, 36], [2, 49], [2, 62], [2, 27], [1, 12],
+    [0, 8], [0, 0], [0, 47], [1, 55], [1, 33], [2, 41], [1, 14], [0, 8], [0, 0], [0, 35], [1, 60], [1, 29], [0, 8]
+];
+
+/** A file still being read: line numbers and lines, about where the editor draws them. */
+function CodeSkeleton() {
+    return (
+        <Skeleton.Group label="Opening file" className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden py-2.5">
+            {SKELETON_LINES.map(([indent, width], at) => (
+                <div key={at} className="flex h-3 shrink-0 items-center pr-6 pl-4">
+                    <Skeleton className="mr-5 h-3 w-4 rounded-sm" />
+                    {width > 0 && (
+                        <Skeleton
+                            className="h-3 rounded-sm"
+                            style={{ marginLeft: indent * 24, width: `${width}%` }}
+                        />
+                    )}
+                </div>
+            ))}
+        </Skeleton.Group>
     );
 }
 

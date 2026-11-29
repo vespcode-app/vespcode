@@ -4,10 +4,11 @@ import type { WorkspaceEntry } from "@/proto";
 import { useCurrentFolder } from "@/features/changes/open";
 import { gitMarks, refreshGitStatus, useGitStatus, type GitMark } from "@/features/git/status";
 import { cn } from "@/lib/cn";
+import { holdLoading } from "@/lib/devLoading";
 import { baseName } from "@/lib/paths";
 import { CollapseAllIcon, ConfirmDialog, IconButton, SearchField, SearchToggles, useLastNonNull } from "@/ui";
 import { trashEntry } from "./actions";
-import { Note } from "./EntryParts";
+import { Note, RowsSkeleton } from "./EntryParts";
 import { FileTree } from "./FileTree";
 import { rankEntries, refreshFiles, useOpenedFolders, useWorkspaceFiles } from "./listing";
 import type { GitMarks } from "./rows";
@@ -195,8 +196,8 @@ export function FileExplorer({ shown }: { shown: boolean }) {
                     onRename={startRename}
                     onDelete={setDeleting}
                 />
-            ) : !entries ? (
-                <Note>Listing files…</Note>
+            ) : holdLoading("files") || !entries ? (
+                <RowsSkeleton label="Listing files" />
             ) : entries.length === 0 ? (
                 <Note>No files</Note>
             ) : searching ? (

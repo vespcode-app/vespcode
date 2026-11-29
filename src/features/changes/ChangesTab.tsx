@@ -4,8 +4,9 @@ import { ArrowClockwiseIcon, ArrowUUpLeftIcon, GitDiffIcon, WarningIcon } from "
 import { useWorking } from "@/features/chats/store";
 import { closeTabOnShortcut } from "@/features/panel-tabs/keys";
 import { cn } from "@/lib/cn";
-import { CollapseAllIcon, DotMatrixSpinner, IconButton, Tooltip } from "@/ui";
-import { Centered, FileSection, LineCounts, Notice } from "./DiffFiles";
+import { holdLoading } from "@/lib/devLoading";
+import { CollapseAllIcon, IconButton, Tooltip } from "@/ui";
+import { DiffSkeleton, FileSection, LineCounts, Notice } from "./DiffFiles";
 import { lineTotals, parsePatch, useCollapsedFiles, type Changed } from "./patchFiles";
 import { RevertTurnDialog } from "./RevertTurnDialog";
 import { useTurnChanges, type RevertRequest } from "./turn";
@@ -69,12 +70,8 @@ function ChangesView({
     const { isCollapsed, allCollapsed, toggle, toggleAll } = useCollapsedFiles(files);
 
     let body: ReactNode;
-    if (changes === undefined && !error) {
-        body = (
-            <Centered>
-                <DotMatrixSpinner label="Reading changes" />
-            </Centered>
-        );
+    if (holdLoading("changes") || (changes === undefined && !error)) {
+        body = <DiffSkeleton label="Reading changes" />;
     } else if (error && changes === undefined) {
         body = <Notice icon={<WarningIcon className="size-5 text-warning" />}>{error}</Notice>;
     } else if (changes === null) {

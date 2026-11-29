@@ -1,12 +1,13 @@
 import { Fragment, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { Attachment, BackgroundTask, ChatConfig, Handoff, HandoffMode, Message } from "@/proto";
 import { cn } from "@/lib/cn";
+import { holdLoading } from "@/lib/devLoading";
 import { useMinuteClock } from "@/lib/time";
 import { useActiveChat, useChatsStore, useSession, workDir } from "@/features/chats/store";
 import { Composer, ContextMeter, UsageWarning, useCommands, useComposerStore, type CompactAction } from "@/features/composer";
 import { WorkspacePicker } from "@/features/git";
 import { harnessOf } from "@/features/models";
-import { toast } from "@/ui";
+import { Skeleton, toast } from "@/ui";
 import { useSettingsStore, type TranscriptWidth } from "@/features/settings";
 import { useChatConfig } from "./config";
 import { AgentUpdates } from "./AgentUpdates";
@@ -205,6 +206,8 @@ export function ChatView() {
     // blinks out between the two.
     const wantCentred = !pendingSetup && messages.length === 0;
     const settled = !!pendingSetup || !chat || loaded;
+    // A chat whose messages haven't come: placeholders where they will be.
+    const opening = !!chat && (holdLoading("chat") || (!loaded && messages.length === 0));
     const [centred, setCentred] = useState(wantCentred);
     const compact = useSettingsStore((s) => s.settings.chat.compactTranscript);
     const width = useSettingsStore((s) => s.settings.chat.transcriptWidth);
@@ -270,7 +273,9 @@ export function ChatView() {
             <ChatCwd value={cwd || undefined}>
                 <KnownFiles value={known}>
                     <LiveTasks value={session?.tasks ?? NO_TASKS}>
-                        {openSpawn ? (
+                        {opening ? (
+                            <TranscriptSkeleton />
+                        ) : openSpawn ? (
                             <SubagentView id={openSpawn} messages={messages} />
                         ) : (
                             <TranscriptScroller key={chat?.id} follow={[messages, handoffs]} minimap={messages}>
@@ -317,7 +322,7 @@ export function ChatView() {
             className={cn("relative flex h-full w-full flex-col", centred && (chat ? "pb-25" : "pb-16"))}
         >
             {top}
-            {(centred || pendingSetup || !openSpawn) && (
+            {(centred || pendingSetup || !openSpawn || opening) && (
                 <LaneFooter key="composer" ref={bottomRef}>
                     {composer}
                 </LaneFooter>
@@ -325,6 +330,40 @@ export function ChatView() {
             {centred && <div className="flex-1" />}
             {centred && !chat && <AgentUpdates />}
         </div>
+    );
+}
+
+/** The placeholder turns: each prompt's width (px), then its reply's lines (%). */
+const SKELETON_TURNS: [prompt: number, reply: number[]][] = [
+    [280, [92, 100, 84, 96, 58]],
+    [190, [100, 88, 95, 71]],
+    [340, [96, 100, 90, 100, 82, 44]]
+];
+
+/** A chat whose messages haven't come: prompts on the right, replies' lines under them, in the lane. */
+function TranscriptSkeleton() {
+    return (
+        <Skeleton.Group
+            label="Opening chat"
+            // The scroller's padding and gutter, so nothing shifts when the messages take over.
+            className="min-h-0 flex-1 overflow-hidden px-6 [scrollbar-gutter:stable_both-edges]"
+        >
+            <div className={cn(laneClassName, "flex flex-col gap-5 py-6 compact:gap-3 compact:py-4")}>
+                {SKELETON_TURNS.map(([prompt, reply]) => (
+                    <Fragment key={prompt}>
+                        <Skeleton
+                            className="h-9 max-w-[75%] self-end rounded-2xl rounded-br-md compact:h-7"
+                            style={{ width: prompt }}
+                        />
+                        <div className="flex flex-col gap-2.5">
+                            {reply.map((width, line) => (
+                                <Skeleton key={line} className="h-3.5 rounded-sm" style={{ width: `${width}%` }} />
+                            ))}
+                        </div>
+                    </Fragment>
+                ))}
+            </div>
+        </Skeleton.Group>
     );
 }
 
