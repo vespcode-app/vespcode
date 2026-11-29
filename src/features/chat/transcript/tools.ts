@@ -41,11 +41,18 @@ export type GroupItem =
     | { kind: "call"; part: ToolPart; repeats?: ToolPart[] }
     | { kind: "edits"; parts: ToolPart[] }
     | { kind: "reads"; parts: ToolPart[] }
+    | { kind: "searches"; parts: ToolPart[] }
     | { kind: "thought"; part: ReasoningPart; live: boolean };
+
+/** An item folding a run of calls into one line. */
+export type RunItem = Extract<GroupItem, { kind: "edits" | "reads" | "searches" }>;
+
+export const isRun = (item: GroupItem): item is RunItem =>
+    item.kind === "edits" || item.kind === "reads" || item.kind === "searches";
 
 /** The first part of an item: what keys its row, so the row stays put as it grows. */
 export function itemKey(item: GroupItem): string {
-    return item.kind === "edits" || item.kind === "reads" ? item.parts[0]!.id : item.part.id;
+    return isRun(item) ? item.parts[0]!.id : item.part.id;
 }
 
 /** A call item's latest run: what its line shows. */
@@ -76,6 +83,7 @@ export function editedFiles(parts: ToolPart[]): string[] {
 
 const isChange = (part: ToolPart) => !part.isError && changedPath(part.call) !== undefined;
 const isRead = (part: ToolPart) => !part.isError && part.call.kind === "readFile";
+const isSearch = (part: ToolPart) => !part.isError && (part.call.kind === "search" || part.call.kind === "glob");
 
 /** A call as compared for repeats: a command's description is the agent's wording, not the call. */
 function repeatKey(call: ToolCall): string {
@@ -89,15 +97,16 @@ function isRepeat(a: ToolPart, b: ToolPart): boolean {
 
 /**
  * Adds a call to a group, folding it into the line before when both change
- * files, both read files, or it's the same call again: consecutive only, so
- * rows never move while a turn streams. A failed change or read stands on
- * its own and ends the run.
+ * files, both read files, both search, or it's the same call again:
+ * consecutive only, so rows never move while a turn streams. A failed
+ * change, read or search stands on its own and ends the run.
  */
 export function pushCall(items: GroupItem[], part: ToolPart) {
     const prev = items.at(-1);
     for (const [kind, test] of [
         ["edits", isChange],
-        ["reads", isRead]
+        ["reads", isRead],
+        ["searches", isSearch]
     ] as const) {
         if (!test(part)) continue;
         if (prev?.kind === kind) {
@@ -469,31 +478,66 @@ export function failureOf(part: ToolPart): string {
     return "failed";
 }
 
-/** What a search or listing found, from Claude's result text: "3 files", "no matches". */
-function hitsOf(call: ToolCall, output: string | undefined): string | undefined {
+type HitUnit = "file" | "line" | "match" | "occurrence";
+
+/** What a search or listing found: how many of what, and (for matches) in how many files. */
+type Hits = { n: number; unit: HitUnit; files?: number };
+
+const PLURALS: Record<HitUnit, string> = { file: "files", line: "lines", match: "matches", occurrence: "occurrences" };
+const sayHits = (n: number, unit: HitUnit) => plural(n, unit, PLURALS[unit]);
+
+/** What a search or listing found, from Claude's result text. */
+function hitsIn(call: ToolCall, output: string | undefined): Hits | undefined {
     if (!output) return undefined;
     if (call.kind === "search") {
         const found = /^Found (\d+) (file|line|match|occurrence)/m.exec(output);
-        if (found) return plural(Number(found[1]), found[2]!, found[2] === "match" ? "matches" : `${found[2]}s`);
-        if (/^No (?:files|matches) found/m.test(output)) return "no matches";
+        if (found) return { n: Number(found[1]), unit: found[2] as HitUnit };
+        if (/^No (?:files|matches) found/m.test(output)) return { n: 0, unit: "match" };
         const lines = output.split("\n").filter((l) => l.trim() && !l.startsWith("(") && l !== "--");
         // Match lines, `path:12:text` (context lines use `-`): how many, and in how many files.
         const hits = lines.flatMap((l) => {
             const m = /^(.+?):(\d+):/.exec(l);
             return m ? [m[1]!] : [];
         });
-        if (hits.length) {
-            const files = new Set(hits).size;
-            const matches = plural(hits.length, "match", "matches");
-            return files > 1 ? `${matches} in ${plural(files, "file", "files")}` : matches;
-        }
-        return lines.length ? plural(lines.length, "file", "files") : undefined;
+        if (hits.length) return { n: hits.length, unit: "match", files: new Set(hits).size };
+        return lines.length ? { n: lines.length, unit: "file" } : undefined;
     }
     if (call.kind === "glob") {
-        if (/^No files found/m.test(output)) return "no files";
+        if (/^No files found/m.test(output)) return { n: 0, unit: "file" };
         const n = output.split("\n").filter((l) => l.trim() && !l.startsWith("(")).length;
-        return n ? plural(n, "file", "files") : undefined;
+        return n ? { n, unit: "file" } : undefined;
     }
+    return undefined;
+}
+
+/** A search's or listing's hits as its line says them: "3 files", "6 matches in 2 files", "no matches". */
+function hitsOf(call: ToolCall, output: string | undefined): string | undefined {
+    const hits = hitsIn(call, output);
+    if (!hits) return undefined;
+    if (!hits.n) return hits.unit === "file" && call.kind === "glob" ? "no files" : "no matches";
+    const said = sayHits(hits.n, hits.unit);
+    return hits.files && hits.files > 1 ? `${said} in ${plural(hits.files, "file", "files")}` : said;
+}
+
+/** A run of searches' hits added up by what they counted: "18 matches · 148 files"; "no matches" for none. */
+export function runHits(parts: ToolPart[]): string | undefined {
+    const totals = new Map<HitUnit, number>();
+    let any = false;
+    for (const part of parts) {
+        const hits = !part.isError ? hitsIn(part.call, part.output) : undefined;
+        if (!hits) continue;
+        any = true;
+        if (hits.n) totals.set(hits.unit, (totals.get(hits.unit) ?? 0) + hits.n);
+    }
+    if (!any) return undefined;
+    if (!totals.size) return "no matches";
+    return [...totals].map(([unit, n]) => sayHits(n, unit)).join(" · ");
+}
+
+/** What a search or listing looked for, as its line says it: a pattern in quotes, a glob as is. */
+export function searchTarget(call: ToolCall): string | undefined {
+    if (call.kind === "search") return singleLine(`“${call.pattern}”`);
+    if (call.kind === "glob") return singleLine(call.pattern);
     return undefined;
 }
 
@@ -584,24 +628,33 @@ export function lineLabel(label: string, running: boolean): string {
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-type SummarySegment = { text: string; danger?: boolean };
+/** Lines added and removed. */
+export type LineCounts = { added: number; removed: number };
+
+type SummarySegment = { text: string; danger?: boolean; counts?: LineCounts };
 
 /** A header count: how many, and whether any of them is still going. */
 type Tally = { n: number; live: boolean };
 
 /**
- * The group header: "Thought process · Ran 3 commands · edited 2 files ·
- * 1 failed · 1 denied". Thoughts first, then calls by kind in a fixed order,
- * changed and read files counted once each (written when only ever written,
- * else edited), the browser as one segment, failures and calls the user
- * turned down last. A kind with a call still running says so: "running 2
- * commands", "thinking". Only the leading letter is capitalized.
+ * The group header: "Thought process · Ran 3 commands · edited 2 files
+ * +40 −6 · 1 failed · 1 denied". Thoughts first, then calls by kind in a
+ * fixed order, changed and read files counted once each (written when only
+ * ever written, else edited, each with the lines `diffOf` says its changes
+ * added and removed), the browser as one segment, failures and calls the
+ * user turned down last. A kind with a call still running says so:
+ * "running 2 commands", "thinking". Only the leading letter is capitalized.
  */
-export function summarize(items: GroupItem[], streaming: boolean): SummarySegment[] {
+export function summarize(
+    items: GroupItem[],
+    streaming: boolean,
+    diffOf?: (part: ToolPart) => LineCounts | undefined
+): SummarySegment[] {
     const tally = () => ({ n: 0, live: false });
     const thoughts = tally();
     const commands = tally();
     const searches = tally();
+    const web = tally();
     const fetches = tally();
     const todos = tally();
     const agents = tally();
@@ -609,8 +662,8 @@ export function summarize(items: GroupItem[], streaming: boolean): SummarySegmen
     const other = tally();
     let failed = 0;
     let denied = 0;
-    // Changed files by key: whether an edit touched it, and whether a change to it still runs.
-    const files = new Map<string, { edited: boolean; live: boolean }>();
+    // Changed files by key: whether an edit touched it, whether a change to it still runs, and its line counts.
+    const files = new Map<string, { edited: boolean; live: boolean } & LineCounts>();
     // Read files by key: whether a read of it still runs.
     const read = new Map<string, boolean>();
     const count = (t: Tally, live: boolean) => {
@@ -621,9 +674,13 @@ export function summarize(items: GroupItem[], streaming: boolean): SummarySegmen
         const path = changedPath(part.call);
         if (!path) return;
         const key = pathKey(path);
-        const file = files.get(key) ?? { edited: false, live: false };
+        const file = files.get(key) ?? { edited: false, live: false, added: 0, removed: 0 };
         file.edited ||= part.call.kind === "editFile";
         file.live ||= isRunning(part, streaming);
+        // A failed change changed nothing.
+        const diff = part.isError ? undefined : diffOf?.(part);
+        file.added += diff?.added ?? 0;
+        file.removed += diff?.removed ?? 0;
         files.set(key, file);
     };
     const add = (part: ToolPart) => {
@@ -648,8 +705,10 @@ export function summarize(items: GroupItem[], streaming: boolean): SummarySegmen
             }
             case "search":
             case "glob":
-            case "webSearch":
                 count(searches, live);
+                break;
+            case "webSearch":
+                count(web, live);
                 break;
             case "webFetch":
                 count(fetches, live);
@@ -674,18 +733,26 @@ export function summarize(items: GroupItem[], streaming: boolean): SummarySegmen
         else item.parts.forEach(add);
     }
 
-    const edited = tally();
-    const written = tally();
-    for (const file of files.values()) count(file.edited ? edited : written, file.live);
+    const edited = { ...tally(), added: 0, removed: 0 };
+    const written = { ...tally(), added: 0, removed: 0 };
+    for (const file of files.values()) {
+        const t = file.edited ? edited : written;
+        count(t, file.live);
+        t.added += file.added;
+        t.removed += file.removed;
+    }
     const reads = tally();
     for (const live of read.values()) count(reads, live);
 
     const segments: SummarySegment[] = [];
     // `[running, done]` verbs before the count.
-    const say = (t: Tally, [running, done]: [string, string], noun?: [string, string]) => {
+    const say = (t: Tally, [running, done]: [string, string], noun?: [string, string], counts?: LineCounts) => {
         if (!t.n) return;
         const verb = t.live ? running : done;
-        segments.push({ text: noun ? `${verb} ${plural(t.n, ...noun)}` : verb });
+        segments.push({
+            text: noun ? `${verb} ${plural(t.n, ...noun)}` : verb,
+            counts: counts && (counts.added || counts.removed) ? { added: counts.added, removed: counts.removed } : undefined
+        });
     };
     if (thoughts.n) {
         segments.push({
@@ -693,13 +760,14 @@ export function summarize(items: GroupItem[], streaming: boolean): SummarySegmen
         });
     }
     say(commands, ["running", "ran"], ["command", "commands"]);
-    say(edited, ["editing", "edited"], ["file", "files"]);
-    say(written, ["writing", "wrote"], ["file", "files"]);
+    say(edited, ["editing", "edited"], ["file", "files"], edited);
+    say(written, ["writing", "wrote"], ["file", "files"], written);
     say(reads, ["reading", "read"], ["file", "files"]);
     // "Searching" alone while live: "searching 2 times" reads wrong.
     if (searches.live) segments.push({ text: "searching" });
     else if (searches.n === 1) segments.push({ text: "searched once" });
     else say(searches, ["searching", "searched"], ["time", "times"]);
+    say(web, ["searching the web", "searched the web"]);
     say(fetches, ["fetching", "fetched"], ["page", "pages"]);
     say(todos, ["updating todos", "updated todos"]);
     say(agents, ["running", "ran"], ["agent", "agents"]);

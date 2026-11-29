@@ -4,15 +4,18 @@ import { panelTabs, usePanelTabsStore } from "@/features/panel-tabs/store";
 import { settings } from "@/features/settings/store";
 import { showPanel } from "@/layout/store";
 import { tildifyHome } from "@/lib/home";
-import { createSession } from "./sessions";
+import { createSession, typeInto } from "./sessions";
 
 /** Where `terminal.startIn` says a new terminal starts: the open chat's folder (or the new-chat view's pick), or home. */
 function startDir(): string | null {
     return settings.get().terminal.startIn === "home" ? null : currentFolder();
 }
 
-/** Opens a terminal tab beside the shown one, bringing the tabs panel up if it's away. */
-export function openTerminal(cwd: string | null = startDir()) {
+/**
+ * Opens a terminal tab beside the shown one, bringing the tabs panel up if
+ * it's away. `input` is typed at its prompt, not run: Enter is the user's.
+ */
+export function openTerminal(cwd: string | null = startDir(), input?: string) {
     const id = panelTabs.open({
         kind: "terminal",
         title: "Terminal",
@@ -20,6 +23,7 @@ export function openTerminal(cwd: string | null = startDir()) {
         terminal: { cwd }
     });
     makeSession(id, cwd);
+    if (input) typeInto(id, input);
     showPanel("tabs");
     return id;
 }

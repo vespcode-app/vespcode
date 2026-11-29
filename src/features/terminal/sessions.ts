@@ -379,6 +379,12 @@ useLayoutStore.subscribe((state, prev) => {
     for (const session of sessions.values()) if (session.host.isConnected) fitSoon(session);
 });
 
+/** Types `text` into tab `id`'s shell, as if pasted: held until the shell has started. */
+export function typeInto(id: string, text: string) {
+    const session = sessions.get(id);
+    if (session) typed(id, session, text);
+}
+
 /** Shows tab `id`'s terminal in `parent` (starting its shell the first time) and focuses it. */
 export function attachSession(id: string, parent: HTMLElement) {
     const session = sessions.get(id);

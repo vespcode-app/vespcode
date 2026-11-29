@@ -2,23 +2,32 @@ import { Fragment, use, useLayoutEffect, useRef, useState, type ReactNode } from
 import { Collapsible } from "@base-ui/react/collapsible";
 import { parseDiffFromFile } from "@pierre/diffs";
 import {
+    ArrowSquareOutIcon,
     CaretRightIcon,
     CheckIcon,
     CircleIcon,
     CircleNotchIcon,
+    CopyIcon,
     FileIcon as FileGlyph,
-    PencilSimpleIcon
+    MagnifyingGlassIcon,
+    PencilSimpleIcon,
+    TerminalIcon
 } from "@phosphor-icons/react";
 import type { JsonValue } from "@/proto/serde_json/JsonValue";
 import { cn } from "@/lib/cn";
+import { useCopy } from "@/lib/clipboard";
 import { baseName } from "@/lib/paths";
 import { formatElapsed, useNow } from "@/lib/time";
+import { openLink } from "@/features/browser/open";
 import { useChatsStore } from "@/features/chats/store";
+import { openFileTab } from "@/features/editor/open";
 import { useSettingsStore } from "@/features/settings";
-import { FileIcon } from "@/ui";
+import { openTerminal } from "@/features/terminal";
+import { FileIcon, IconButton } from "@/ui";
 import { ChatCwd } from "./context";
 import { DiffView, FileView, type FileChange, type FileRead } from "./DiffView";
 import { toFileRead } from "./fileRead";
+import { fullPath, resolveFileRef } from "./filePaths";
 import { Markdown } from "./Markdown";
 import { Shown } from "./Shown";
 import { ThoughtIcon } from "./ThoughtIcon";
@@ -39,6 +48,7 @@ import {
     failureOf,
     iconOf,
     isDenied,
+    isRun,
     isRunning,
     isOwnServer,
     itemKey,
@@ -46,12 +56,15 @@ import {
     lineContent,
     pathOf,
     readRange,
+    runHits,
+    searchTarget,
     shortPath,
     skillOf,
     summarize,
     thoughtPreview,
     toolSearch,
     type GroupItem,
+    type LineCounts,
     type ToolIcon,
     type ToolPart
 } from "./tools";
@@ -104,10 +117,16 @@ export function ToolGroup({
         <Collapsible.Root open={userOpen ?? (active || expanded)} onOpenChange={setUserOpen}>
             <FoldHeader>
                 <span className={cn("min-w-0 truncate", active && "shimmer")}>
-                    {summarize(items, streaming).map((s, i) => (
+                    {summarize(items, streaming, diffCounts).map((s, i) => (
                         <Fragment key={i}>
                             {i > 0 && " · "}
                             <span className={cn(s.danger && "text-danger")}>{s.text}</span>
+                            {s.counts && (
+                                <>
+                                    {" "}
+                                    <Counts added={s.counts.added} removed={s.counts.removed} />
+                                </>
+                            )}
                         </Fragment>
                     ))}
                 </span>
@@ -156,6 +175,148 @@ function Counts({ added, removed }: { added: number; removed: number }) {
             {added > 0 && removed > 0 && " "}
             {removed > 0 && <span className="text-danger">−{removed}</span>}
         </span>
+    );
+}
+
+/** A change's lines added and removed, for the header's totals. */
+function diffCounts(part: ToolPart): LineCounts | undefined {
+    const change = changeOf(part);
+    return change && { added: change.additions, removed: change.deletions };
+}
+
+/** Room kept for the "+N" chip when not everything fits: its width and the gap before it. */
+const MORE_ROOM = 40;
+
+/**
+ * A run's files side by side, as many as fit whole, then "+N" for the rest
+ * (the open run lists them all). An unseen copy of the whole row is measured
+ * to know how many fit, so the shown one never cuts a file in half.
+ */
+function FittedFiles({ entries }: { entries: { key: string; node: ReactNode }[] }) {
+    const box = useRef<HTMLSpanElement>(null);
+    const mirror = useRef<HTMLSpanElement>(null);
+    const [fit, setFit] = useState(entries.length);
+    useLayoutEffect(() => {
+        const measure = () => {
+            const room = box.current?.clientWidth ?? 0;
+            const kids = Array.from(mirror.current?.children ?? []) as HTMLElement[];
+            const right = (i: number) => kids[i]!.offsetLeft + kids[i]!.offsetWidth;
+            let n = kids.length;
+            if (n && right(n - 1) > room) {
+                n--;
+                // At least one, cut short if need be.
+                while (n > 1 && right(n - 1) + MORE_ROOM > room) n--;
+            }
+            setFit(n);
+        };
+        measure();
+        const observer = new ResizeObserver(measure);
+        if (box.current) observer.observe(box.current);
+        if (mirror.current) observer.observe(mirror.current);
+        return () => observer.disconnect();
+    }, [entries.length]);
+    const hidden = entries.length - Math.min(fit, entries.length);
+    return (
+        <span ref={box} className="relative flex min-w-0 flex-1 items-center gap-3 overflow-hidden">
+            <span
+                ref={mirror}
+                aria-hidden
+                className="pointer-events-none invisible absolute top-0 left-0 flex w-max items-center gap-3"
+            >
+                {entries.map(({ key, node }) => (
+                    <span key={key} className="flex shrink-0 items-center gap-1.5">
+                        {node}
+                    </span>
+                ))}
+            </span>
+            {entries.slice(0, entries.length - hidden).map(({ key, node }) => (
+                <span key={key} className="flex min-w-0 items-center gap-1.5">
+                    {node}
+                </span>
+            ))}
+            {hidden > 0 && (
+                <span className="shrink-0 rounded bg-surface px-1 text-xs text-muted/85 tabular-nums">+{hidden}</span>
+            )}
+        </span>
+    );
+}
+
+/** A call's file as a tab can open it: under the chat's folder when it's in it. */
+function fileTarget(path: string, cwd: string | undefined) {
+    return resolveFileRef(cwd, { path: path.replace(/\\/g, "/") });
+}
+
+/** A copy button whose icon turns to a check once the text lands. */
+function CopyAction({ label, text }: { label: string; text: string }) {
+    const [copied, copy] = useCopy();
+    return (
+        <IconButton label={label} side="top" className="size-5" onClick={() => copy(text)}>
+            {copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
+        </IconButton>
+    );
+}
+
+/**
+ * Quick actions at a line's end, shown on hover: open a file in a tab or
+ * copy its path, copy a command or type it into a new terminal (not run:
+ * the agent's shell and the user's may not speak the same syntax), copy a
+ * pattern, open or copy a URL.
+ */
+function LineActions({ part }: { part: ToolPart }) {
+    const cwd = use(ChatCwd);
+    const call = part.call;
+    let actions: ReactNode = null;
+    if (call.kind === "readFile" || call.kind === "editFile" || call.kind === "writeFile") {
+        const target = fileTarget(call.path, cwd);
+        if (!target) return null;
+        const line = call.kind === "readFile" && call.offset ? { line: call.offset } : undefined;
+        actions = (
+            <>
+                <IconButton
+                    label="Open in tab"
+                    side="top"
+                    className="size-5"
+                    onClick={() => openFileTab(target.cwd, target.path, line)}
+                >
+                    <ArrowSquareOutIcon className="size-3.5" />
+                </IconButton>
+                <CopyAction label="Copy path" text={fullPath(target)} />
+            </>
+        );
+    } else if (call.kind === "exec") {
+        actions = (
+            <>
+                <CopyAction label="Copy command" text={call.command} />
+                <IconButton
+                    label="Open in terminal"
+                    tooltip="Type into a new terminal"
+                    side="top"
+                    className="size-5"
+                    onClick={() => openTerminal(cwd, call.command)}
+                >
+                    <TerminalIcon className="size-3.5" />
+                </IconButton>
+            </>
+        );
+    } else if (call.kind === "search" || call.kind === "glob") {
+        actions = <CopyAction label="Copy pattern" text={call.pattern} />;
+    } else if (call.kind === "webFetch") {
+        actions = (
+            <>
+                <IconButton label="Open link" side="top" className="size-5" onClick={() => openLink(call.url)}>
+                    <ArrowSquareOutIcon className="size-3.5" />
+                </IconButton>
+                <CopyAction label="Copy URL" text={call.url} />
+            </>
+        );
+    } else if (call.kind === "webSearch") {
+        actions = <CopyAction label="Copy query" text={call.query} />;
+    }
+    if (!actions) return null;
+    return (
+        <div className="pointer-events-none absolute inset-y-0 right-0 flex h-[26px] compact:h-[22px] items-center gap-0.5 bg-linear-to-l from-bg from-60% to-transparent pl-8 opacity-0 transition-opacity group-hover/row:pointer-events-auto group-hover/row:opacity-100 has-focus-visible:pointer-events-auto has-focus-visible:opacity-100">
+            {actions}
+        </div>
     );
 }
 
@@ -255,8 +416,7 @@ function Item({ item, streaming }: { item: GroupItem; streaming: boolean }) {
     const denied = !!shown && isDenied(shown);
     const failed = !!shown && shown.isError && !denied;
     const running =
-        (!!shown && isRunning(shown, streaming)) ||
-        ((item.kind === "edits" || item.kind === "reads") && item.parts.some((p) => isRunning(p, streaming)));
+        (!!shown && isRunning(shown, streaming)) || (isRun(item) && item.parts.some((p) => isRunning(p, streaming)));
     const live = running || (item.kind === "thought" && item.live);
 
     let label: string;
@@ -273,27 +433,39 @@ function Item({ item, streaming }: { item: GroupItem; streaming: boolean }) {
         const writes = item.parts.every((p) => p.call.kind === "writeFile");
         label = writes ? (running ? "Writing" : "Wrote") : running ? "Editing" : "Edited";
         target = (
-            <span className="flex min-w-0 items-center gap-3 overflow-hidden">
-                {fileCounts(item.parts).map(({ path, added, removed }) => (
-                    <span key={path} className="flex min-w-0 items-center gap-1.5">
-                        <FileName path={path} />
-                        <Counts added={added} removed={removed} />
-                    </span>
-                ))}
-            </span>
+            <FittedFiles
+                entries={fileCounts(item.parts).map(({ path, added, removed }) => ({
+                    key: path,
+                    node: (
+                        <>
+                            <FileName path={path} />
+                            <Counts added={added} removed={removed} />
+                        </>
+                    )
+                }))}
+            />
         );
     } else if (item.kind === "reads") {
         label = running ? "Reading" : "Read";
         target = (
-            <span className="flex min-w-0 items-center gap-3 overflow-hidden">
-                {readFiles(item.parts).map(({ key, path, range }) => (
-                    <span key={key} className="flex min-w-0 items-center gap-1.5">
-                        <FileName path={path} />
-                        {range && <span className={noteClassName}>{range}</span>}
-                    </span>
-                ))}
-            </span>
+            <FittedFiles
+                entries={readFiles(item.parts).map(({ key, path, range }) => ({
+                    key,
+                    node: (
+                        <>
+                            <FileName path={path} />
+                            {range && <span className={noteClassName}>{range}</span>}
+                        </>
+                    )
+                }))}
+            />
         );
+    } else if (item.kind === "searches") {
+        label = running ? "Searching" : "Searched";
+        const patterns = [...new Set(item.parts.flatMap((p) => searchTarget(p.call) ?? []))];
+        target = <span className={targetClassName}>{patterns.join(", ")}</span>;
+        const hits = runHits(item.parts);
+        if (hits) notes.push(hits);
     } else {
         // Repeats say it as the first run did ("(second run)" isn't news), with the latest outcome.
         const content = lineContent({ ...shown!, call: item.part.call }, running, cwd, chatName);
@@ -320,8 +492,8 @@ function Item({ item, streaming }: { item: GroupItem; streaming: boolean }) {
     const body =
         item.kind === "thought" ? (
             item.part.text.trim() && <ThoughtBody text={item.part.text} live={item.live} />
-        ) : item.kind === "edits" || item.kind === "reads" ? (
-            // Every change or read on its own line.
+        ) : isRun(item) ? (
+            // Every change, read or search on its own line.
             <div className="flex flex-col pb-1">
                 {item.parts.map((part) => (
                     <Item key={part.id} item={{ kind: "call", part }} streaming={streaming} />
@@ -337,7 +509,9 @@ function Item({ item, streaming }: { item: GroupItem; streaming: boolean }) {
           ? PencilSimpleIcon
           : item.kind === "reads"
             ? FileGlyph
-            : ThoughtIcon;
+            : item.kind === "searches"
+              ? MagnifyingGlassIcon
+              : ThoughtIcon;
     const line = (
         <>
             <LineIcon icon={icon} />
@@ -354,10 +528,22 @@ function Item({ item, streaming }: { item: GroupItem; streaming: boolean }) {
         </>
     );
 
-    if (!body) return <div className={lineClassName}>{line}</div>;
+    // Beside the line, not in it: the line is itself a button when it opens.
+    const actions = shown && <LineActions part={shown} />;
+    if (!body) {
+        return (
+            <div className="group/row relative">
+                <div className={lineClassName}>{line}</div>
+                {actions}
+            </div>
+        );
+    }
     return (
         <Collapsible.Root open={open} onOpenChange={setOpen}>
-            <Collapsible.Trigger className={cn(lineClassName, "cursor-pointer")}>{line}</Collapsible.Trigger>
+            <div className="group/row relative">
+                <Collapsible.Trigger className={cn(lineClassName, "cursor-pointer")}>{line}</Collapsible.Trigger>
+                {actions}
+            </div>
             <Collapsible.Panel className={panelTransition}>
                 <div className={lineBodyClassName}>{body}</div>
             </Collapsible.Panel>
