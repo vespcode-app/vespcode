@@ -59,6 +59,8 @@ export const BUILTIN_THEMES: Record<string, Theme> = {
     Evergreen: { bg: "#0f1312", surface: "#141918", raised: "#1a201e", hover: "#212826", border: "#2a3230", text: "#e7edea", muted: "#87938f", accent: "#4fd6a2", accentFg: "#04170f", success: "#a3d968", danger: "#ff6f6f", warning: "#f2bc5c", info: "#62b8f0" },
     Orchid: { bg: "#121117", surface: "#17161d", raised: "#1d1c25", hover: "#25232e", border: "#2f2d3a", text: "#eceaf4", muted: "#918ea3", accent: "#a98eff", accentFg: "#120a29", success: "#7fd8a0", danger: "#ff6f81", warning: "#f3b961", info: "#6fb7f5" },
     Ember: { bg: "#151312", surface: "#1a1817", raised: "#211e1c", hover: "#292523", border: "#332e2b", text: "#f0ebe7", muted: "#998f88", accent: "#ff9158", accentFg: "#1d0d03", success: "#8fce7e", danger: "#ff6565", warning: "#f2c14e", info: "#7ab8e8" },
+    // A wasp's black and yellow. Warning is orange here, so it stands apart from the accent.
+    Vespa: { bg: "#0d0c0a", surface: "#131210", raised: "#1a1815", hover: "#23201b", border: "#2e2a22", text: "#f3efe4", muted: "#948d7c", accent: "#f5c518", accentFg: "#161100", success: "#9bd16a", danger: "#ff6257", warning: "#ff9a3d", info: "#74b9e6" },
     Void: { bg: "#000000", surface: "#0c0c0c", raised: "#161616", hover: "#202020", border: "#2a2a2a", text: "#f2f2f2", muted: "#8c8c8c", accent: "#ffffff", accentFg: "#000000", success: "#5fd38a", danger: "#ff5c5c", warning: "#f2b84b" },
     Paper: { bg: "#fdfcfa", surface: "#f4f2ed", raised: "#ece9e2", hover: "#e4e0d7", border: "#dad5ca", text: "#25221d", muted: "#6f695f", accent: "#bf4f17", accentFg: "#ffffff", success: "#2c7a3a", danger: "#c8362e", warning: "#a15c08", info: "#2a6fc9", light: true }
 };
