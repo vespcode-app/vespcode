@@ -1,6 +1,6 @@
 # vespcode
 
-Repo: https://github.com/ChillWoW/outcode — licensed under GPL-3.0.
+Repo: https://github.com/vespcode-app/vespcode — licensed under GPL-3.0.
 
 ## What it is
 
@@ -44,7 +44,7 @@ Branch `rework/app` is a from-scratch rebuild: app shell, settings, themes, font
 
 ## Formerly Outcode
 
-VespCode was called Outcode up to 0.2. The GitHub repo is still `ChillWoW/outcode` (the updater's endpoint and `REPO` in `updater.rs` point there). What's kept for those who upgrade:
+VespCode was called Outcode up to 0.2; its repo was `ChillWoW/outcode`, now `vespcode-app/vespcode` (GitHub redirects the old URLs). What's kept for those who upgrade:
 
 - `src-tauri/src/migration.rs`: the first launch that finds `~/.outcode` and no `~/.vespcode` starts empty and asks (`src/features/migration/`). A yes restarts the app, and `migration::prepare` moves the folder before the window or the store exist, copies the page's storage from under the old identifier (`com.outcode`), and has `vespcode_store::relocate` rename `outcode.db` and repoint stored attachment paths. `<data dir>/migration.json` keeps the answer. Worktrees stay in `~/.outcode/worktrees`.
 - Old names still read: `outcode.*` localStorage keys (renamed in `index.html`), the `Outcode Slate` / `Outcode Chalk` themes (`Settings::sanitize`), and `outcode` as our MCP server's name in old transcripts (`isOwnServer`).

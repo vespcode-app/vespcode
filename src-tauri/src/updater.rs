@@ -18,7 +18,7 @@ use crate::{err, http};
 
 /// Where releases are published; the same repository as
 /// `plugins.updater.endpoints` in tauri.conf.json.
-const REPO: &str = "ChillWoW/outcode";
+const REPO: &str = "vespcode-app/vespcode";
 /// Releases read for the pre-release channel, newest first.
 const RELEASES_PAGE: usize = 30;
 /// Progress is reported at most this often (in bytes).

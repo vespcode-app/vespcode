@@ -28,7 +28,7 @@ Install and sign in to at least one of them before starting a chat.
 
 ## Install
 
-Download the latest build from the [releases page](https://github.com/ChillWoW/outcode/releases).
+Download the latest build from the [releases page](https://github.com/vespcode-app/vespcode/releases).
 
 - **Windows**: run the installer.
 - **macOS**: open the `.dmg` (universal: Apple Silicon and Intel). The app isn't notarized, so the first launch has to be allowed in System Settings › Privacy & Security.

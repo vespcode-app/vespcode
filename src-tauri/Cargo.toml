@@ -4,7 +4,7 @@ version = "0.2.0"
 description = "VespCode desktop app"
 authors = ["ChillWoW"]
 license = "GPL-3.0-only"
-repository = "https://github.com/ChillWoW/outcode"
+repository = "https://github.com/vespcode-app/vespcode"
 edition = "2024"
 
 [lib]
