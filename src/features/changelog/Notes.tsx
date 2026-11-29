@@ -10,11 +10,8 @@ const GROUP_ICONS: Record<string, [ComponentType<IconProps>, string]> = {
     changed: [ArrowsClockwiseIcon, "text-info"]
 };
 
-/**
- * One release's notes, group by group. Each item keeps to one line unless
- * `wrap`, for narrow places.
- */
-export function Notes({ notes, wrap, className }: { notes: ReleaseNotes; wrap?: boolean; className?: string }) {
+/** One release's notes, group by group, an item to a line. */
+export function Notes({ notes, className }: { notes: ReleaseNotes; className?: string }) {
     return (
         <div className={cn("flex flex-col gap-5", className)}>
             {notes.groups.map((group, i) => {
@@ -27,14 +24,13 @@ export function Notes({ notes, wrap, className }: { notes: ReleaseNotes; wrap?: 
                                 {group.title}
                             </h3>
                         )}
-                        <ul className={cn("flex flex-col", wrap ? "gap-1.5" : "gap-1")}>
+                        <ul className="flex flex-col gap-1">
                             {group.items.map((item, j) => (
                                 <li
                                     key={j}
                                     className={cn(
                                         // Text lines up with the heading's, the dot under its icon.
-                                        "relative pl-5 text-sm leading-snug text-text/90",
-                                        !wrap && "truncate",
+                                        "relative truncate pl-5 text-sm leading-snug text-text/90",
                                         "before:absolute before:top-[0.55em] before:left-[0.3125rem] before:size-1 before:rounded-full before:bg-muted/50"
                                     )}
                                 >

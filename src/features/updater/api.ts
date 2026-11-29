@@ -29,12 +29,7 @@ export function checkForUpdate(): Promise<UpdateInfo | null> {
         const pre = useSettingsStore.getState().settings.updates.channel === "prerelease";
         return new Promise((resolve) =>
             setTimeout(
-                () =>
-                    resolve({
-                        version: pre ? "0.0.3-beta.1" : "0.0.2",
-                        currentVersion: "0.0.1",
-                        notes: "### New\n\n- A made-up feature, to try the notes out.\n\n### Fixed\n\n- A made-up fix."
-                    }),
+                () => resolve({ version: pre ? "0.0.3-beta.1" : "0.0.2", currentVersion: "0.0.1", notes: null }),
                 400
             )
         );

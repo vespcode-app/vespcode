@@ -1,6 +1,6 @@
 /**
  * The patch notes in CHANGELOG.md, which the app bundles (the dock's `?`)
- * and each release carries to the updater:
+ * and each GitHub release carries:
  *
  *   bun run changelog                  drafts `## Unreleased` from the feat: and
  *                                      fix: commits since the last release

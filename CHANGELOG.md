@@ -1,7 +1,7 @@
 # Patch notes
 
 What changed in each VespCode release, newest first. The app shows these
-behind the `?` in the dock and in the update dialog.
+behind the `?` in the dock, and each GitHub release carries its own.
 
 Add to `## Unreleased` as you go (`bun run changelog` drafts it from the
 `feat:` and `fix:` commits since the last release). `bun run release`
@@ -13,7 +13,7 @@ without a closing full stop.
 ### New
 
 - Renamed to VespCode, with a move-over from Outcode on first launch
-- Patch notes behind the `?` in the dock, and in the update dialog
+- Patch notes behind the `?` in the dock
 - Rename, reorder and manage projects from the sidebar
 - Chats an agent started fold under their parent
 - Chat tabs go back and forward like browser tabs

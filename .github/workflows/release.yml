@@ -27,8 +27,7 @@ jobs:
 
       - run: bun install --frozen-lockfile
 
-      # The version's section of CHANGELOG.md: the release's body, and the
-      # notes `latest.json` hands the in-app updater.
+      # The version's section of CHANGELOG.md, as the release's body.
       - id: notes
         shell: bash
         run: |
