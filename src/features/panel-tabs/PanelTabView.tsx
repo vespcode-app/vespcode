@@ -82,7 +82,7 @@ function Empty() {
     return (
         <div className="flex min-h-0 flex-1 items-center justify-center">
             {/* Grid sizes every button to the widest one, so labels and keys never overflow. */}
-            <div className="grid gap-2">
+            <div className="grid min-w-64 gap-2">
                 <OpenTabChoices as="buttons" />
             </div>
         </div>

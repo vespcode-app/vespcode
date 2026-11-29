@@ -14,11 +14,11 @@ const CHOICES: {
     needsFolder: boolean;
     open: (folder: string | null) => void;
 }[] = [
-    { label: "New terminal", icon: TerminalWindowIcon, shortcut: "newTerminal", needsFolder: false, open: () => openTerminal() },
-    { label: "New browser tab", icon: GlobeIcon, shortcut: "newBrowserTab", needsFolder: false, open: () => openBrowser() },
-    { label: "Show changes", icon: GitDiffIcon, shortcut: "showChanges", needsFolder: true, open: (folder) => openChangesTab(folder) },
+    { label: "Terminal", icon: TerminalWindowIcon, shortcut: "newTerminal", needsFolder: false, open: () => openTerminal() },
+    { label: "Browser", icon: GlobeIcon, shortcut: "newBrowserTab", needsFolder: false, open: () => openBrowser() },
+    { label: "Changes", icon: GitDiffIcon, shortcut: "showChanges", needsFolder: true, open: (folder) => openChangesTab(folder) },
     {
-        label: "Show history",
+        label: "History",
         icon: ClockCounterClockwiseIcon,
         shortcut: "showHistory",
         needsFolder: true,
