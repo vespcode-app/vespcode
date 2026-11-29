@@ -20,7 +20,6 @@ without a closing full stop.
 - Placeholders while lists and panels load
 - A copy button on your messages
 - Choose where web and file links open, on a new General settings page
-- Browser tabs on macOS get screenshots, back and forward, shortcuts and DevTools
 
 ### Changed
 
