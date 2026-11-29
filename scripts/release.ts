@@ -9,12 +9,15 @@
  *
  * The version lives in package.json, src-tauri/tauri.conf.json (what the app
  * reports and the updater compares) and src-tauri/Cargo.toml; Cargo.lock
- * follows. Refuses a dirty tree, so the release commit holds only the bump.
+ * follows. CHANGELOG.md's `## Unreleased` becomes the version's patch notes
+ * (`scripts/changelog.ts`). Refuses a dirty tree but for CHANGELOG.md, so the
+ * release commit holds only the bump and the notes.
  */
 import { execFileSync } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { CHANGELOG, release } from "./changelog";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SEMVER = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
@@ -46,7 +49,11 @@ if (version === current) {
     console.error(`VespCode is already at ${version}.`);
     process.exit(1);
 }
-if (run(["git", "status", "--porcelain", "--untracked-files=no"], true).trim()) {
+// The notes may still be being written: they go in the release commit.
+const dirty = run(["git", "status", "--porcelain", "--untracked-files=no"], true)
+    .split("\n")
+    .filter((line) => line.trim() && !line.endsWith(" CHANGELOG.md"));
+if (dirty.length) {
     console.error("Commit or stash your changes first.");
     process.exit(1);
 }
@@ -54,6 +61,15 @@ if (run(["git", "tag", "--list", `v${version}`], true).trim()) {
     console.error(`Tag v${version} already exists.`);
     process.exit(1);
 }
+let notes: string;
+try {
+    notes = release(await readFile(CHANGELOG, "utf8"), version);
+} catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    process.exit(1);
+}
+
+await writeFile(CHANGELOG, notes);
 
 const JSON_VERSION = /^(\s*"version":\s*")[^"]*(")/m;
 await bump("package.json", JSON_VERSION, version);
@@ -62,7 +78,7 @@ await bump("src-tauri/Cargo.toml", /^(version = ")[^"]*(")/m, version);
 // Writes the new version into Cargo.lock.
 run(["cargo", "update", "--workspace", "--offline"], true);
 
-run(["git", "add", "package.json", "src-tauri/tauri.conf.json", "src-tauri/Cargo.toml", "Cargo.lock"]);
+run(["git", "add", "package.json", "src-tauri/tauri.conf.json", "src-tauri/Cargo.toml", "Cargo.lock", "CHANGELOG.md"]);
 run(["git", "commit", "-q", "-m", `chore: release v${version}`]);
 run(["git", "tag", "-a", `v${version}`, "-m", `v${version}`]);
 console.log(`${current} → ${version}, tagged v${version}. Push it with:\n\n  git push --follow-tags`);

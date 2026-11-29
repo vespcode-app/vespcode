@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { ChatsCircleIcon, GearSixIcon } from "@phosphor-icons/react";
+import { ChatsCircleIcon, GearSixIcon, QuestionIcon } from "@phosphor-icons/react";
+import { PatchNotesDialog, usePatchNotesStore } from "@/features/changelog";
 import { useSettingsStore } from "@/features/settings";
 import type { ShortcutRef } from "@/keybindings/runtime";
 import { cn } from "@/lib/cn";
@@ -11,13 +12,16 @@ import { DOCK_WIDTH, useLayoutStore, usePanelShown } from "./store";
 /**
  * The strip at one window edge (the left by default; see `placement.ts`):
  * views at its top (chats, for now); at its foot the plan's usage (when
- * shown) and settings. With the top bar it frames the inset box.
+ * shown), patch notes and settings. With the top bar it frames the inset box.
  */
 export function Dock() {
     const chatsShown = usePanelShown("chats");
     const toggle = useLayoutStore((s) => s.toggle);
     const settingsOpen = useSettingsStore((s) => s.isOpen);
     const toggleSettings = useSettingsStore((s) => s.toggle);
+    const notesOpen = usePatchNotesStore((s) => s.isOpen);
+    const unseenNotes = usePatchNotesStore((s) => s.unseen);
+    const openNotes = usePatchNotesStore((s) => s.open);
     // Tooltips open toward the window's middle.
     const side = usePlacement().dock === "left" ? "right" : "left";
 
@@ -39,6 +43,21 @@ export function Dock() {
             <div className="flex-1" />
             <DockUsage side={side} />
             <DockButton
+                label="Patch notes"
+                tooltip={unseenNotes ? "Patch notes · new in this version" : undefined}
+                side={side}
+                active={notesOpen}
+                onClick={openNotes}
+            >
+                <span className="relative">
+                    <QuestionIcon weight={notesOpen ? "fill" : "regular"} className="size-5" />
+                    {unseenNotes && (
+                        <span className="absolute -top-px -right-px size-1.5 rounded-full bg-accent" />
+                    )}
+                </span>
+            </DockButton>
+            <PatchNotesDialog />
+            <DockButton
                 label="Settings"
                 shortcut="openSettings"
                 side={side}
@@ -58,6 +77,7 @@ function DockButton({
     ...props
 }: {
     label: string;
+    tooltip?: string;
     shortcut?: ShortcutRef;
     side: "left" | "right";
     active?: boolean;
