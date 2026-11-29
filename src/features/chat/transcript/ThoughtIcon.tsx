@@ -2,12 +2,14 @@
  * The rail icon for a thought: lucide's `brain`
  * (lucide-static, ISC), inlined, in `currentColor`. Shrunk to 88% inside a
  * padded viewBox and stroked so it draws phosphor regular's ~1px line at
- * 16px, matching the phosphor icons' size and weight beside it.
+ * 16px, matching the phosphor icons' size and weight beside it. The viewBox
+ * draws it ~1px (at 14px) above center: its lobes hang below the label's
+ * baseline, so centered it looks low.
  */
 export function ThoughtIcon({ className }: { className?: string }) {
     return (
         <svg
-            viewBox="-1.64 -1.64 27.28 27.28"
+            viewBox="-1.64 0.31 27.28 27.28"
             fill="none"
             stroke="currentColor"
             strokeWidth="1.75"
