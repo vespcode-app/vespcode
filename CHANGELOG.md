@@ -10,6 +10,8 @@ without a closing full stop.
 
 ## Unreleased
 
+## 0.3.0 — 2026-11-29
+
 ### New
 
 - Patch notes behind the `?` in the dock
@@ -18,6 +20,7 @@ without a closing full stop.
 - Placeholders while lists and panels load
 - A copy button on your messages
 - Choose where web and file links open, on a new General settings page
+- Browser tabs on macOS get screenshots, back and forward, shortcuts and DevTools
 
 ### Changed
 
