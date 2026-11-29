@@ -4,15 +4,7 @@ import { defaultConfig, ModelPicker, useCatalog } from "@/features/models";
 import { OptionSegments, OptionSelect, type Option } from "../OptionControls";
 import { SettingRow, SettingsSection, SwitchRow } from "../SettingsSection";
 import { useSetting, useSettingsStore } from "../store";
-import {
-    DEFAULT_SETTINGS,
-    type BusySend,
-    type DiffIndicators,
-    type DiffStyle,
-    type InlineChanges,
-    type ToolCalls,
-    type TranscriptWidth
-} from "../types";
+import { DEFAULT_SETTINGS, type BusySend, type ToolCalls, type TranscriptWidth } from "../types";
 
 export function ChatsPage() {
     return (
@@ -20,7 +12,6 @@ export function ChatsPage() {
             <DefaultsSection />
             <SendingSection />
             <TranscriptSection />
-            <DiffsSection />
             <ArchivingSection />
             <TitlesSection />
             <TextGenerationSection />
@@ -248,81 +239,6 @@ function TranscriptSection() {
                 description="Show each tool call's output, diff or command open"
                 keywords="tool output expand collapse transcript diff command"
                 setting={toolOutput}
-            />
-        </SettingsSection>
-    );
-}
-
-const DIFF_STYLES: Option<DiffStyle>[] = [
-    { value: "unified", label: "Unified" },
-    { value: "split", label: "Split" }
-];
-
-const INDICATORS: Option<DiffIndicators>[] = [
-    { value: "classic", label: "+ / −" },
-    { value: "bars", label: "Bars" },
-    { value: "none", label: "None" }
-];
-
-const INLINE_CHANGES: Option<InlineChanges>[] = [
-    { value: "word", label: "Words" },
-    { value: "char", label: "Characters" },
-    { value: "off", label: "Off" }
-];
-
-function DiffsSection() {
-    const wrap = useSetting("diffs", "wrapLines");
-    const indicators = useSetting("diffs", "indicators");
-    const inline = useSetting("diffs", "inlineChanges");
-    const style = useSetting("diffs", "style");
-
-    return (
-        <SettingsSection title="Diffs">
-            <SettingRow
-                label="Changes layout"
-                description="How the changes tab shows a diff"
-                keywords="diff split unified side by side columns layout changes tab"
-                setting={style}
-                controlClassName="w-auto"
-                control={
-                    <OptionSegments options={DIFF_STYLES} value={style.value} onChange={style.set} label="Changes layout" />
-                }
-            />
-            <SwitchRow
-                label="Wrap lines"
-                description="Long lines wrap rather than scroll sideways"
-                keywords="diff wrap lines overflow scroll long"
-                setting={wrap}
-            />
-            <SettingRow
-                label="Change markers"
-                description="How added and removed lines are marked"
-                keywords="diff indicators markers plus minus bars gutter"
-                setting={indicators}
-                controlClassName="w-auto"
-                control={
-                    <OptionSegments
-                        options={INDICATORS}
-                        value={indicators.value}
-                        onChange={indicators.set}
-                        label="Change markers"
-                    />
-                }
-            />
-            <SettingRow
-                label="Inline changes"
-                description="Highlight what changed inside a line"
-                keywords="diff inline word character highlight changes"
-                setting={inline}
-                controlClassName="w-auto"
-                control={
-                    <OptionSegments
-                        options={INLINE_CHANGES}
-                        value={inline.value}
-                        onChange={inline.set}
-                        label="Inline changes"
-                    />
-                }
             />
         </SettingsSection>
     );
