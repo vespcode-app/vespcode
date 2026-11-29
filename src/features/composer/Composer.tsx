@@ -565,7 +565,6 @@ export function Composer({
                             className="col-start-3 row-start-1 flex min-w-0 items-center justify-end gap-0.5 group-data-tall/deck:col-span-2 group-data-tall/deck:col-start-2 group-data-tall/deck:row-start-2"
                         >
                             <AccessPicker config={config} onChange={onConfigChange} />
-                            <span className="hidden flex-1 group-data-tall/deck:block" />
                             <ModelPicker config={config} onChange={onConfigChange} handoff={handoff} />
                             {busy && onStop && mode === "send" && <StopButton onStop={onStop} />}
                             <SendButton mode={mode} disabled={disabled} busyCopy={busy ? busyCopy : undefined} />
