@@ -1,4 +1,5 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { settings } from "@/features/settings/store";
 import { errorMessage } from "@/lib/errors";
 import { isTauri } from "@/lib/platform";
 import { toast } from "@/ui";
@@ -40,11 +41,21 @@ export function openExternally(url: string) {
 }
 
 /**
- * Opens a link from a chat or a terminal: a local one (a dev server) in a
- * browser tab here, where the agent can see it too; the rest in the system's
- * browser.
+ * Opens a link from a chat or a terminal where `links.web` says: by default a
+ * local one (a dev server) in a browser tab here, where the agent can see it
+ * too, and the rest in the system's browser. Only http(s) links go in a tab.
  */
 export function openLink(href: string) {
-    if (isTauri && isLocalUrl(href)) openBrowser(href);
+    const where = settings.get().links.web;
+    const tab = where === "browser-tab" ? isWebUrl(href) : where === "auto" && isLocalUrl(href);
+    if (isTauri && tab) openBrowser(href);
     else openExternally(href);
+}
+
+function isWebUrl(href: string): boolean {
+    try {
+        return /^https?:$/.test(new URL(href).protocol);
+    } catch {
+        return false;
+    }
 }

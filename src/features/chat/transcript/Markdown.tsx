@@ -63,8 +63,8 @@ const fileHref = (href: string | null) =>
     href?.startsWith(FILE_HREF) ? decodeURIComponent(href.slice(FILE_HREF.length)) : null;
 
 /**
- * A link would navigate the webview itself away: a local one (a dev server)
- * opens in a browser tab instead, the rest in the system browser.
+ * A link would navigate the webview itself away: it opens in a browser tab
+ * or the system browser instead (`openLink`).
  */
 function openLinksExternally(event: MouseEvent) {
     const anchor = (event.target as Element).closest<HTMLAnchorElement>("a[href]");
@@ -120,9 +120,9 @@ const COMPONENTS = { inlineCode: InlineCode, a: Link };
 /**
  * Agent output as GFM markdown. Streamdown re-renders only the block still
  * growing and closes half-written syntax mid-stream, so a half-sent `**bold`
- * or code fence doesn't flash as raw text. Web links show the site's icon
- * and open in the system browser; file paths — links, and code spans naming
- * a file — open in the file's default app. The look is the `.markdown`
+ * or code fence doesn't flash as raw text. Web links show the site's icon;
+ * they and file paths — links, and code spans naming a file — open where the
+ * `links` settings say. The look is the `.markdown`
  * rules in `src/index.css`.
  */
 export function Markdown({
@@ -141,7 +141,7 @@ export function Markdown({
                 className={cn("markdown", className)}
                 isAnimating={streaming}
                 caret="block"
-                // Links already leave for the system browser.
+                // Links never navigate the webview (`openLinksExternally`).
                 linkSafety={{ enabled: false }}
                 controls={CONTROLS}
                 lineNumbers={false}

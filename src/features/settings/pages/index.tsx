@@ -4,6 +4,7 @@ import {
     ChatsCircleIcon,
     GitForkIcon,
     InfoIcon,
+    GearSixIcon,
     KeyboardIcon,
     PaletteIcon,
     PlugsConnectedIcon,
@@ -15,6 +16,7 @@ import { AboutPage } from "./AboutPage";
 import { AppearancePage } from "./AppearancePage";
 import { ChatsPage } from "./ChatsPage";
 import { ProvidersPage } from "./ProvidersPage";
+import { GeneralPage } from "./GeneralPage";
 import { KeyboardPage } from "./KeyboardPage";
 import { NotificationsPage } from "./NotificationsPage";
 import { TerminalPage } from "./TerminalPage";
@@ -41,6 +43,7 @@ export const SETTINGS_CATEGORIES: readonly SettingsCategory[] = [
         id: "interface",
         label: "Interface",
         pages: [
+            { id: "general", label: "General", icon: GearSixIcon, Component: GeneralPage },
             { id: "appearance", label: "Appearance", icon: PaletteIcon, Component: AppearancePage },
             { id: "keyboard", label: "Keyboard", icon: KeyboardIcon, Component: KeyboardPage },
             { id: "terminal", label: "Terminal", icon: TerminalWindowIcon, Component: TerminalPage },

@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { openFileTab } from "@/features/editor/open";
+import { settings } from "@/features/settings/store";
 import { openFile } from "@/lib/files";
 import { baseName } from "@/lib/paths";
 import { FileIcon, toast, Tooltip } from "@/ui";
@@ -8,10 +10,22 @@ import { LINK_CLASS, LINK_ICON_CLASS } from "./WebLink";
 const lineSuffix = (target: FileTarget) =>
     target.at ? `:${target.at.line}${target.at.column ? `:${target.at.column}` : ""}` : "";
 
+/** Opens `target` where `links.files` says: a file tab (at its line), or the system's default app. */
+function open(target: FileTarget) {
+    if (settings.get().links.files === "file-tab") {
+        openFileTab(target.cwd, target.path, target.at);
+        return;
+    }
+    const path = fullPath(target);
+    void openFile(path).catch((error: unknown) =>
+        toast.error({ title: `Couldn't open ${baseName(path)}`, description: String(error) })
+    );
+}
+
 /**
  * A file an agent named, inline in its text: the file's icon and its name
  * (or the link's own label), the whole path in a tooltip; a click opens it
- * in the system's default app.
+ * where `links.files` says.
  */
 export function FileLink({ target, children }: { target: FileTarget; children?: ReactNode }) {
     const path = fullPath(target);
@@ -21,11 +35,7 @@ export function FileLink({ target, children }: { target: FileTarget; children?: 
                 render={
                     <button
                         type="button"
-                        onClick={() =>
-                            void openFile(path).catch((error: unknown) =>
-                                toast.error({ title: `Couldn't open ${baseName(path)}`, description: String(error) })
-                            )
-                        }
+                        onClick={() => open(target)}
                         className={LINK_CLASS}
                     >
                         <FileIcon name={target.path} className={LINK_ICON_CLASS} />

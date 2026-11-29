@@ -32,6 +32,7 @@ pub struct Settings {
     pub diffs: DiffsSettings,
     pub terminal: TerminalSettings,
     pub notifications: NotificationsSettings,
+    pub links: LinksSettings,
 }
 
 impl Default for Settings {
@@ -49,6 +50,7 @@ impl Default for Settings {
             diffs: DiffsSettings::default(),
             terminal: TerminalSettings::default(),
             notifications: NotificationsSettings::default(),
+            links: LinksSettings::default(),
         }
     }
 }
@@ -643,6 +645,40 @@ impl Default for NotificationsSettings {
             only_in_background: true,
         }
     }
+}
+
+/// Where a web link from a chat or a terminal opens.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum WebLinks {
+    /// A local one (a dev server) in a browser tab, the rest in the system's
+    /// browser.
+    #[default]
+    Auto,
+    /// Every one in a browser tab.
+    BrowserTab,
+    /// Every one in the system's browser.
+    System,
+}
+
+/// Where a file an agent named in its text opens.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum FileLinks {
+    /// The system's default app for it.
+    DefaultApp,
+    /// A file tab in the tabs panel.
+    #[default]
+    FileTab,
+}
+
+/// Where links open, read by the frontend (`src/features/browser/open.ts`,
+/// `src/features/chat/transcript/FileLink.tsx`).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct LinksSettings {
+    pub web: WebLinks,
+    pub files: FileLinks,
 }
 
 impl Settings {

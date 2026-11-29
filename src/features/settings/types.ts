@@ -222,6 +222,18 @@ export type NotificationsSettings = {
     onlyInBackground: boolean;
 };
 
+/** Where a web link opens: a local one (a dev server) in a browser tab and the rest in the system browser, every one in a browser tab, or every one in the system browser. */
+export type WebLinks = "auto" | "browser-tab" | "system";
+
+/** Where a file an agent named opens: a file tab, or the system's default app for it. */
+export type FileLinks = "file-tab" | "default-app";
+
+/** Where links open; see `src/features/browser/open.ts`, `src/features/chat/transcript/FileLink.tsx`. */
+export type LinksSettings = {
+    web: WebLinks;
+    files: FileLinks;
+};
+
 export type Settings = {
     version: number;
     appearance: AppearanceSettings;
@@ -235,6 +247,7 @@ export type Settings = {
     diffs: DiffsSettings;
     terminal: TerminalSettings;
     notifications: NotificationsSettings;
+    links: LinksSettings;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -345,5 +358,9 @@ export const DEFAULT_SETTINGS: Settings = {
         volume: 60,
         badge: true,
         onlyInBackground: true
+    },
+    links: {
+        web: "auto",
+        files: "file-tab"
     }
 };

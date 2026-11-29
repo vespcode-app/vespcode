@@ -9,6 +9,7 @@ import {
 import { DEFAULT_SETTINGS, type Settings } from "./types";
 
 export type SettingsPageId =
+    | "general"
     | "appearance"
     | "keyboard"
     | "terminal"
@@ -69,7 +70,7 @@ export const useSettingsStore = create<SettingsState>()((set, get) => {
         settings: DEFAULT_SETTINGS,
 
         isOpen: false,
-        page: "appearance",
+        page: "general",
         setOpen: (isOpen) => set({ isOpen }),
         open: (page) => set((s) => ({ isOpen: true, page: page ?? s.page })),
         toggle: () => set((s) => ({ isOpen: !s.isOpen })),
