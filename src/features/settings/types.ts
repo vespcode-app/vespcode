@@ -13,7 +13,16 @@ export type AppearanceSettings = {
     codeFontFamily: string;
     /** The window's columns, left to right; each once, the dock at an end. See `src/layout/placement.ts`. */
     layout: LayoutColumn[];
+    /** How the dock draws a plan's usage; see `src/layout/DockUsage.tsx`. */
+    dockUsageStyle: DockUsageStyle;
 };
+
+/**
+ * The dock's usage ring: one for the most-used window, or the session (5h) and
+ * week apart — a ring in halves, two rings in one, two small rings, a ring and
+ * a badge. Those fall back to one ring when a plan doesn't have both.
+ */
+export type DockUsageStyle = "single" | "split" | "concentric" | "twin" | "badge";
 
 /** A column of the window: the dock, a side panel (chats, tabs, files), or the main chat column. */
 export type LayoutColumn = "dock" | "chats" | "main" | "tabs" | "files";
@@ -234,7 +243,8 @@ export const DEFAULT_SETTINGS: Settings = {
         theme: "VespCode Slate",
         fontFamily: "Geist",
         codeFontFamily: "",
-        layout: ["dock", "chats", "main", "tabs", "files"]
+        layout: ["dock", "chats", "main", "tabs", "files"],
+        dockUsageStyle: "split"
     },
     updates: {
         autoCheck: true,

@@ -74,6 +74,9 @@ pub struct AppearanceSettings {
     /// The window's columns, left to right (read by `src/layout/placement.ts`).
     /// Each appears once; the dock is always at one end.
     pub layout: Vec<LayoutColumn>,
+    /// How the dock draws a plan's usage around its mark
+    /// (`src/layout/DockUsage.tsx`).
+    pub dock_usage_style: DockUsageStyle,
 }
 
 impl Default for AppearanceSettings {
@@ -83,8 +86,28 @@ impl Default for AppearanceSettings {
             font_family: DEFAULT_FONT_FAMILY.into(),
             code_font_family: String::new(),
             layout: LayoutColumn::DEFAULT.to_vec(),
+            dock_usage_style: DockUsageStyle::default(),
         }
     }
+}
+
+/// How the dock shows a plan's usage. All but `Single` show the short window
+/// (the 5h session) and the long one (the week) apart, and fall back to
+/// `Single` when a plan doesn't have both.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum DockUsageStyle {
+    /// One ring for the most-used window.
+    Single,
+    /// One ring in halves: session on the left, week on the right.
+    #[default]
+    Split,
+    /// Session as the outer ring, week inside it.
+    Concentric,
+    /// Two small rings under the mark.
+    Twin,
+    /// Session around the mark, week as a small badge at its corner.
+    Badge,
 }
 
 /// A column of the window: the dock, a side panel, or the main chat column.

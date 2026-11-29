@@ -7,6 +7,15 @@ export function tightestWindow(windows: UsageWindow[] | null | undefined): Usage
     return windows?.reduce<UsageWindow | undefined>((top, w) => (!top || w.used > top.used ? w : top), undefined);
 }
 
+/**
+ * Whether a window is shorter than a day ("Session", "5 hours"), going by
+ * its span: the label before any " · scope".
+ */
+export function isShortWindow(window: UsageWindow): boolean {
+    const span = window.label.split(" · ")[0];
+    return span === "Session" || span === "Hour" || / (hours|minutes)$/.test(span);
+}
+
 /** Bar and ring colour: accent, amber past 70%, red past 90%. */
 export function usageTone(used: number): "danger" | "warning" | "accent" {
     return used > 0.9 ? "danger" : used > 0.7 ? "warning" : "accent";
