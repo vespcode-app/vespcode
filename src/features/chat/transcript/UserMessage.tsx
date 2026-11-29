@@ -5,6 +5,7 @@ import { AttachmentChip, isImage, useImageViewer } from "@/features/chats";
 import { findTags, TagChip, tagPieces } from "@/features/composer";
 import { cn } from "@/lib/cn";
 import { useResizeObserver } from "@/lib/useResizeObserver";
+import { CopyButton } from "./ReplyAction";
 import { messageText } from "./text";
 
 /** Height (px) past which a prompt is collapsed: five lines at `leading-6`. */
@@ -73,12 +74,17 @@ export function UserMessage({ message }: { message: Message }) {
             )}
             {viewer.viewer}
             {text.trim() && (
-                <div className="rounded-2xl rounded-br-md bg-raised px-3 py-1.5 text-sm leading-6 wrap-anywhere compact:py-1 compact:leading-5 whitespace-pre-wrap text-text">
-                    <Collapsible>
-                        {tagPieces(text, findTags(text)).map((piece, i) =>
-                            "tag" in piece ? <TagChip key={i} tag={piece.tag} /> : piece.text
-                        )}
-                    </Collapsible>
+                <div className="group/user flex max-w-full flex-col items-end">
+                    <div className="max-w-full rounded-2xl rounded-br-md bg-raised px-3 py-1.5 text-sm leading-6 wrap-anywhere compact:py-1 compact:leading-5 whitespace-pre-wrap text-text">
+                        <Collapsible>
+                            {tagPieces(text, findTags(text)).map((piece, i) =>
+                                "tag" in piece ? <TagChip key={i} tag={piece.tag} /> : piece.text
+                            )}
+                        </Collapsible>
+                    </div>
+                    <div className="mt-1 flex h-6 items-center opacity-0 transition-opacity group-hover/user:opacity-100 has-focus-visible:opacity-100">
+                        <CopyButton text={text} />
+                    </div>
                 </div>
             )}
         </div>

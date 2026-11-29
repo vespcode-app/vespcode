@@ -1,4 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
+import { CheckIcon, CopyIcon } from "@phosphor-icons/react";
+import { useCopy } from "@/lib/clipboard";
 import { cn } from "@/lib/cn";
 import { Tooltip } from "@/ui";
 
@@ -21,5 +23,20 @@ export function ReplyAction({ tooltip, className, ...props }: ComponentProps<"bu
             />
             <Tooltip.Content side="bottom">{tooltip}</Tooltip.Content>
         </Tooltip>
+    );
+}
+
+/** Copies `text`, a check standing in for the icon a moment after. */
+export function CopyButton({ text, className }: { text: string; className?: string }) {
+    const [copied, copy] = useCopy();
+    return (
+        <ReplyAction
+            tooltip={copied ? "Copied" : "Copy"}
+            aria-label="Copy"
+            onClick={() => copy(text)}
+            className={cn("size-6", className)}
+        >
+            {copied ? <CheckIcon className="size-3.5" weight="bold" /> : <CopyIcon className="size-3.5" />}
+        </ReplyAction>
     );
 }

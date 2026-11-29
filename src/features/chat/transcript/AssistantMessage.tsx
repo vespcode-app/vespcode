@@ -1,8 +1,7 @@
 import { use, useEffect, useState, type ReactNode } from "react";
 import { Collapsible } from "@base-ui/react/collapsible";
-import { ArrowsSplitIcon, CaretRightIcon, CheckIcon, CopyIcon } from "@phosphor-icons/react";
+import { ArrowsSplitIcon, CaretRightIcon } from "@phosphor-icons/react";
 import type { Message, MessagePart } from "@/proto";
-import { useCopy } from "@/lib/clipboard";
 import { cn } from "@/lib/cn";
 import { formatElapsed, useNow } from "@/lib/time";
 import { useSettingsStore } from "@/features/settings";
@@ -11,7 +10,7 @@ import { foldText } from "../find";
 import { FindNeedle, LiveTasks } from "./context";
 import { lineClassName, panelTransition, verbClassName } from "./line";
 import { drawsAny, endsInGroup } from "./blocks";
-import { ReplyAction } from "./ReplyAction";
+import { CopyButton, ReplyAction } from "./ReplyAction";
 import { TurnParts } from "./Parts";
 import { isShowing } from "./showing";
 import { subagentState } from "./subagents";
@@ -116,15 +115,6 @@ function ForkButton({ onFork }: { onFork: () => unknown }) {
             className="size-6"
         >
             <ArrowsSplitIcon className="size-3.5" />
-        </ReplyAction>
-    );
-}
-
-function CopyButton({ text }: { text: string }) {
-    const [copied, copy] = useCopy();
-    return (
-        <ReplyAction tooltip={copied ? "Copied" : "Copy"} aria-label="Copy" onClick={() => copy(text)} className="size-6">
-            {copied ? <CheckIcon className="size-3.5" weight="bold" /> : <CopyIcon className="size-3.5" />}
         </ReplyAction>
     );
 }
