@@ -4,13 +4,11 @@ import { defaultRehypePlugins, Streamdown, type ExtraProps } from "streamdown";
 import type { Pluggable, Plugin } from "unified";
 import { cn } from "@/lib/cn";
 import { openLink } from "@/features/browser/open";
+import { CodeBlock } from "./CodeBlock";
 import { ChatCwd, KnownFiles } from "./context";
 import { FileLink } from "./FileLink";
 import { codeFileTarget, parseFileRef, resolveFileRef } from "./filePaths";
 import { WebLink } from "./WebLink";
-
-/** Copy on code blocks; no table toolbar. */
-const CONTROLS = { code: true, table: false } as const;
 
 /** The href a file link carries past `rehype-harden`, which blocks relative and `file:` ones. */
 const FILE_HREF = "#vespcode-file:";
@@ -115,7 +113,27 @@ function Link({ href, children, ...rest }: ComponentProps<"a"> & ExtraProps) {
     );
 }
 
-const COMPONENTS = { inlineCode: InlineCode, a: Link };
+/** A table, scrolling sideways in its own box when it's too wide. */
+function Table({ children }: ComponentProps<"table"> & ExtraProps) {
+    return (
+        <div data-sd-caret-hidden className="table-scroll">
+            <table>{children}</table>
+        </div>
+    );
+}
+
+/** A table's parts are bare elements: the `.markdown` rules style them. */
+const COMPONENTS = {
+    inlineCode: InlineCode,
+    a: Link,
+    pre: CodeBlock,
+    table: Table,
+    thead: "thead",
+    tbody: "tbody",
+    tr: "tr",
+    th: "th",
+    td: "td"
+} as const;
 
 /**
  * Agent output as GFM markdown. Streamdown re-renders only the block still
@@ -143,8 +161,6 @@ export function Markdown({
                 caret="block"
                 // Links never navigate the webview (`openLinksExternally`).
                 linkSafety={{ enabled: false }}
-                controls={CONTROLS}
-                lineNumbers={false}
                 rehypePlugins={REHYPE_FILE_LINKS}
                 components={COMPONENTS}
             >

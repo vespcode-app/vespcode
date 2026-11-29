@@ -377,7 +377,7 @@
     margin-top: 0.875rem;
 }
 
-:where([data-compact]) .markdown [data-streamdown="code-block"] {
+:where([data-compact]) .markdown :is(.code-block, .table-scroll) {
     margin: 0.5rem 0;
 }
 
@@ -443,27 +443,69 @@
     border: 1px solid var(--border);
 }
 
-/* Code blocks: one rounded frame, a slim header with the language and the
-   copy button, then the code. Highlighting comes later. */
-.markdown [data-streamdown="code-block"] {
-    gap: 0;
-    padding: 0;
+/* `:where`: the first and last block's margins, above, stay zero. */
+:where(.markdown) :is(.code-block, .table-scroll) {
     margin: 0.75rem 0;
+}
+
+/* Code blocks (`CodeBlock.tsx`): one frame, as tall as its code. */
+.markdown .code-block {
+    /* The copy button's `text-muted` is the theme's, not Streamdown's fill. */
+    --color-muted: var(--muted);
     border-radius: 0.5rem;
     border: 1px solid var(--border);
     background-color: var(--surface);
 }
 
-.markdown [data-streamdown="code-block-header"] {
-    height: 1.75rem;
-    padding: 0 0.75rem;
+.markdown .code-block pre {
+    --scrollbar-track: var(--surface);
+    overflow-x: auto;
+    padding: 0.625rem 0.75rem;
+    border-radius: inherit;
+    font-size: 0.9em;
+    line-height: 1.6;
+    overflow-wrap: normal;
+    tab-size: 4;
 }
 
-.markdown [data-streamdown="code-block-body"] {
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    padding: 0 0.75rem 0.625rem;
-    font-size: 0.78125rem;
-    line-height: 1.125rem;
+/* Tables: rows between hairlines, flush with the text around them. Words
+   stay whole; a table too wide for that scrolls. */
+.markdown .table-scroll {
+    overflow-x: auto;
+    overflow-wrap: normal;
+}
+
+.markdown table {
+    width: 100%;
+    font-variant-numeric: tabular-nums;
+}
+
+.markdown :is(th, td) {
+    padding: 0.375rem 1.25rem 0.375rem 0;
+    text-align: start;
+    vertical-align: top;
+    border-bottom: 1px solid var(--border);
+}
+
+.markdown :is(th, td):last-child {
+    padding-right: 0;
+}
+
+/* Code (a long path, usually) breaks instead, down to a readable width. */
+.markdown td:has(code) {
+    min-width: 8rem;
+}
+
+.markdown td code {
+    overflow-wrap: anywhere;
+}
+
+.markdown th {
+    font-weight: 500;
+    color: var(--muted);
+    white-space: nowrap;
+}
+
+.markdown tbody tr:last-child td {
+    border-bottom: 0;
 }

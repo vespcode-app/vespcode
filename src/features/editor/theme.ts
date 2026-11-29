@@ -74,11 +74,11 @@ const chrome = EditorView.theme({
     }
 });
 
-/** Light then dark: GitHub's colours, as the transcript's code blocks (Shiki's `github-light`/`-dark`). */
+/** Light then dark: GitHub's colours, as the diffs (Shiki's `github-light`/`-dark`). */
 const c = (light: string, dark: string) => `light-dark(${light}, ${dark})`;
 
-/** The syntax colours; they follow the theme's `color-scheme`. */
-const HIGHLIGHT_SPECS: TagStyle[] = [
+/** The syntax colours, the transcript's code blocks' too; they follow the theme's `color-scheme`. */
+export const HIGHLIGHT_SPECS: TagStyle[] = [
     { tag: [t.comment, t.lineComment, t.blockComment, t.docComment], color: c("#6e7781", "#8b949e") },
     {
         tag: [t.keyword, t.controlKeyword, t.operatorKeyword, t.definitionKeyword, t.modifier],
@@ -109,7 +109,7 @@ const HIGHLIGHT_SPECS: TagStyle[] = [
     { tag: [t.monospace], color: c("#0550ae", "#79c0ff") },
     { tag: t.invalid, color: c("#82071e", "#ffa198") },
     { tag: [t.inserted], color: c("#116329", "#aff5b4") },
-    { tag: [t.deleted], color: c("#82071e", "#ffdcd7") }
+    { tag: [t.deleted], color: c("#82071e", "#ffa198") }
 ];
 
 export const editorTheme = [chrome, syntaxHighlighting(HighlightStyle.define(HIGHLIGHT_SPECS))];
