@@ -322,8 +322,11 @@ pub async fn attachment_data_url(engine: State<'_, Engine>, path: String, mime_t
         return Err(format!("{path} isn't an attachment"));
     }
     let bytes = std::fs::read(&path).map_err(err)?;
+    // Without a charset, a data URL's text is read as windows-1252, so a page
+    // with no `<meta charset>` shows its UTF-8 as mojibake.
+    let charset = if mime_type.starts_with("text/") && !mime_type.contains("charset") { ";charset=utf-8" } else { "" };
     Ok(format!(
-        "data:{mime_type};base64,{}",
+        "data:{mime_type}{charset};base64,{}",
         base64::engine::general_purpose::STANDARD.encode(bytes)
     ))
 }
