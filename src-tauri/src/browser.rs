@@ -357,7 +357,8 @@ impl Browsers {
             let (app, id) = (app.clone(), id.clone());
             move |press| {
                 let combo = [
-                    press.ctrl.then_some("Mod"),
+                    press.mod_key.then_some("Mod"),
+                    press.ctrl.then_some("Ctrl"),
                     press.alt.then_some("Alt"),
                     press.shift.then_some("Shift"),
                     Some(press.key),
@@ -381,7 +382,7 @@ impl Browsers {
                 let _ = app.emit_to(
                     MAIN,
                     "browser:key",
-                    json!({ "id": id, "key": press.key, "mod": press.ctrl, "alt": press.alt, "shift": press.shift }),
+                    json!({ "id": id, "key": press.key, "mod": press.mod_key, "ctrl": press.ctrl, "alt": press.alt, "shift": press.shift }),
                 );
                 true
             }

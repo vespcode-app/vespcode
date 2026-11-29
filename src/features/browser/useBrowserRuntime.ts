@@ -82,7 +82,7 @@ export function useBrowserRuntime() {
             // Pressed as if on the tab's own view: its close-tab closes this tab, the rest go on to the app.
             onKey: (id, key) => {
                 const view = document.querySelector(`[data-browser-view="${CSS.escape(id)}"]`) ?? document.body;
-                view.dispatchEvent(keydownOf({ ...key, ctrl: false }));
+                view.dispatchEvent(keydownOf(key));
             }
         });
         // Tabs an agent opened before this page was listening; the saved

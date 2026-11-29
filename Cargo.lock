@@ -69,6 +69,7 @@ name = "app"
 version = "0.2.0"
 dependencies = [
  "base64 0.22.1",
+ "block2",
  "dirs",
  "fontdb",
  "grep-matcher",
@@ -77,6 +78,11 @@ dependencies = [
  "ignore",
  "log",
  "notify",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-core-foundation",
+ "objc2-foundation",
+ "objc2-web-kit",
  "reqwest",
  "rustls",
  "semver",

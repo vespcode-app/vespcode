@@ -41,7 +41,7 @@ export type BrowserEvents = {
     onChanged: (tab: BrowserTab) => void;
     onClosed: (id: string) => void;
     /** One of the app's shortcuts was pressed inside tab `id`'s page. */
-    onKey: (id: string, key: { key: string; mod: boolean; alt: boolean; shift: boolean }) => void;
+    onKey: (id: string, key: { key: string; mod: boolean; ctrl: boolean; alt: boolean; shift: boolean }) => void;
 };
 
 export const browserApi = {
@@ -75,7 +75,7 @@ export const browserApi = {
             ),
             listen<BrowserTab>("browser:changed", (e) => events.onChanged(e.payload)),
             listen<string>("browser:closed", (e) => events.onClosed(e.payload)),
-            listen<{ id: string; key: string; mod: boolean; alt: boolean; shift: boolean }>("browser:key", (e) =>
+            listen<{ id: string; key: string; mod: boolean; ctrl: boolean; alt: boolean; shift: boolean }>("browser:key", (e) =>
                 events.onKey(e.payload.id, e.payload)
             )
         ];
