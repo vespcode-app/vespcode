@@ -10,6 +10,18 @@ without a closing full stop.
 
 ## Unreleased
 
+### New
+
+- A Vespa theme, black and yellow
+- Syntax colours in replies' code blocks, matching the editor's
+
+### Changed
+
+- A new app icon
+- Code blocks in replies lose their header, and Copy shows on hover
+- Tables in replies are plain rows, and wide ones scroll sideways
+- The idle compact notice no longer has a tooltip
+
 ## 0.3.0 — 2026-11-29
 
 ### New
