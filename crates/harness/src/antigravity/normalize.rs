@@ -92,6 +92,7 @@ impl Normalizer {
             "usage_update" => vec![AgentEvent::ContextUsage {
                 tokens: update["used"].as_u64(),
                 window: update["size"].as_u64().filter(|s| *s > 0),
+                breakdown: None,
             }],
             "available_commands_update" => vec![AgentEvent::AvailableCommands {
                 commands: commands(&update["availableCommands"]),
@@ -408,7 +409,7 @@ mod tests {
         let usage = json!({ "sessionUpdate": "usage_update", "used": 10605, "size": 1048576 });
         assert_eq!(
             n.update(&usage),
-            [AgentEvent::ContextUsage { tokens: Some(10605), window: Some(1048576) }]
+            [AgentEvent::ContextUsage { tokens: Some(10605), window: Some(1048576), breakdown: None }]
         );
     }
 

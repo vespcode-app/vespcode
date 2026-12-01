@@ -4,6 +4,7 @@ import type {
     Chat,
     ChatConfig,
     ChatsUpdate,
+    ContextBreakdown,
     Handoff,
     HandoffMode,
     HarnessId,
@@ -144,6 +145,19 @@ function seed() {
 /** Ticks a compaction takes; `?compact=running`'s never ends. */
 const COMPACTION_TICKS = devCompact === "running" ? Infinity : 45;
 
+/** What Claude says fills a context window besides the conversation. */
+function devBreakdown(window: number): ContextBreakdown {
+    return {
+        start: [
+            { name: "System prompt", tokens: 4_266 },
+            { name: "System tools", tokens: 25_909 },
+            { name: "Memory files", tokens: 3_583 },
+            { name: "Skills", tokens: 6_453 }
+        ],
+        autoCompactAt: window - 33_000
+    };
+}
+
 /**
  * `?compact=`'s chat, pinned to the top: a big Claude chat with a short
  * transcript, as full and as long idle as the state asks.
@@ -183,7 +197,7 @@ function seedCompaction(state: DevCompact, cwd: string) {
         createdAt: at - 3 * HOUR,
         lastMessageAt: at,
         sessionId: "dev-session",
-        context: { tokens: tokens[state], window: 1_000_000 }
+        context: { tokens: tokens[state], window: 1_000_000, breakdown: devBreakdown(1_000_000) }
     });
     messages.set(id, [
         {
@@ -291,7 +305,12 @@ function script(prompt: string, chat: Chat): AgentEvent[] {
     }
     const events: AgentEvent[] = [
         ...words("reasoningDelta", "**Looking around**\n\nNo backend under `bun run dev`, so this turn is scripted. "),
-        { type: "contextUsage", tokens: (context?.tokens ?? 44_000) + 4_000, window: context?.window ?? 200_000 },
+        {
+            type: "contextUsage",
+            tokens: (context?.tokens ?? 44_000) + 4_000,
+            window: context?.window ?? 200_000,
+            breakdown: devBreakdown(context?.window ?? 200_000)
+        },
         call("r1", { kind: "readFile", path: "src/main.tsx" }),
         result("r1", '     1→import { createRoot } from "react-dom/client";\n     2→import { App } from "./App";\n')
     ];
@@ -414,7 +433,14 @@ function feed(chatId: string, replyId: string, event: AgentEvent) {
     if (event.type === "contextUsage") {
         const chat = chatOf(chatId);
         const context = chat.context ?? {};
-        save({ ...chat, context: { tokens: event.tokens ?? context.tokens, window: event.window ?? context.window } });
+        save({
+            ...chat,
+            context: {
+                tokens: event.tokens ?? context.tokens,
+                window: event.window ?? context.window,
+                breakdown: event.breakdown ?? context.breakdown
+            }
+        });
         return;
     }
     if (event.type === "backgroundTasks") {

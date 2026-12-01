@@ -78,6 +78,8 @@ const INITIALIZE_ID: &str = "vespcode_initialize";
 /// Asked once `initialize` answers: the context window, before the first
 /// turn's `result` would report it.
 const CONTEXT_USAGE_ID: &str = "vespcode_context_usage";
+/// Asked as each turn ends: what fills the window by then.
+const CONTEXT_BREAKDOWN_ID: &str = "vespcode_context_breakdown";
 /// How long the first prompt waits on the `initialize` response.
 const INITIALIZE_WAIT: Duration = Duration::from_secs(5);
 /// How long an interrupted turn may take to report its end before the run
@@ -308,6 +310,8 @@ fn start(request: RunRequest, binary: Option<&Path>, text: bool) -> Result<Run, 
         stderr,
         turns: 1,
         woken: false,
+        text,
+        resumed: request.resume.as_deref().is_some_and(|s| !s.is_empty()),
         controls_sent: 0,
         interrupt_deadline: None,
         first: Some((request.prompt, request.attachments)),
@@ -419,6 +423,10 @@ struct Session {
     turns: usize,
     /// The turn running is one the CLI started on its own.
     woken: bool,
+    /// A [`run_text`] run.
+    text: bool,
+    /// Picks up an earlier session.
+    resumed: bool,
     /// Our own control requests, for unique ids.
     controls_sent: u64,
     /// Set while an interrupt waits for its turn to end.
@@ -500,14 +508,21 @@ impl Session {
                     self.write(wire::context_usage_line(CONTEXT_USAGE_ID));
                     self.write_first().await;
                     self.report_commands().await?;
-                } else if body.request_id == CONTEXT_USAGE_ID
-                    && let Some(window) = wire::context_usage_window(&body.response)
-                {
-                    self.emit(AgentEvent::ContextUsage {
-                        tokens: None,
-                        window: Some(window),
-                    })
-                    .await?;
+                } else if body.request_id == CONTEXT_USAGE_ID || body.request_id == CONTEXT_BREAKDOWN_ID {
+                    let starting = body.request_id == CONTEXT_USAGE_ID;
+                    let window = wire::context_usage_window(&body.response).filter(|_| starting);
+                    // MCP servers aren't connected yet as it starts, so a
+                    // resumed chat keeps what its last turn ended with.
+                    let breakdown =
+                        wire::context_breakdown(&body.response).filter(|_| !(starting && self.resumed));
+                    if window.is_some() || breakdown.is_some() {
+                        self.emit(AgentEvent::ContextUsage {
+                            tokens: None,
+                            window,
+                            breakdown,
+                        })
+                        .await?;
+                    }
                 }
                 Ok(())
             }
@@ -769,6 +784,9 @@ impl Session {
         // A prompt written mid-turn starts next.
         if self.turns > 0 {
             self.enter_plan();
+        }
+        if !self.text {
+            self.write(wire::context_usage_line(CONTEXT_BREAKDOWN_ID));
         }
         self.emit(AgentEvent::Done { status }).await
     }

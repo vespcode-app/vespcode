@@ -76,6 +76,7 @@ impl Normalizer {
                             out.push(AgentEvent::ContextUsage {
                                 tokens: Some(tokens),
                                 window: None,
+                                breakdown: None,
                             });
                         }
                     }
@@ -149,6 +150,7 @@ impl Normalizer {
                         out.push(AgentEvent::ContextUsage {
                             tokens: Some(tokens),
                             window: None,
+                            breakdown: None,
                         });
                     }
                 }
@@ -317,6 +319,7 @@ impl Normalizer {
                     out.push(AgentEvent::ContextUsage {
                         tokens: Some(tokens),
                         window: None,
+                        breakdown: None,
                     });
                 }
                 out
@@ -351,6 +354,7 @@ impl Normalizer {
             out.push(AgentEvent::ContextUsage {
                 tokens: None,
                 window: Some(window),
+                breakdown: None,
             });
         }
         out.push(AgentEvent::Usage {
@@ -928,8 +932,8 @@ mod tests {
         assert_eq!(
             events,
             vec![
-                AgentEvent::ContextUsage { tokens: Some(100), window: None },
-                AgentEvent::ContextUsage { tokens: None, window: Some(200_000) },
+                AgentEvent::ContextUsage { tokens: Some(100), window: None, breakdown: None },
+                AgentEvent::ContextUsage { tokens: None, window: Some(200_000), breakdown: None },
                 AgentEvent::Usage { input_tokens: 10, output_tokens: 5 },
             ]
         );
@@ -942,7 +946,7 @@ mod tests {
             &[json!({ "type": "stream_event", "event": { "type": "message_start", "message": {
                 "usage": { "input_tokens": 10, "cache_read_input_tokens": 90, "cache_creation_input_tokens": 20 } } } })],
         );
-        assert_eq!(events, vec![AgentEvent::ContextUsage { tokens: Some(120), window: None }]);
+        assert_eq!(events, vec![AgentEvent::ContextUsage { tokens: Some(120), window: None, breakdown: None }]);
     }
 
     #[test]

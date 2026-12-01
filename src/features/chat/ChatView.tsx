@@ -107,7 +107,8 @@ export function ChatView() {
             ? {
                   run: () => void send(chat.id, "/compact"),
                   // Nothing to compact yet, or the agent is mid-turn.
-                  disabled: !lastReply || busy
+                  disabled: !lastReply || busy,
+                  reason: busy ? "After this turn" : "Nothing to compact yet"
               }
             : undefined;
     const compaction = useCompactionSettings();

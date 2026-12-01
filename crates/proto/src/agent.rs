@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use ts_rs::TS;
 
+use crate::chat::ContextBreakdown;
 use crate::model::ChatConfig;
 
 /// What starts a run: a prompt for an agent working in `cwd`.
@@ -410,6 +411,8 @@ pub enum AgentEvent {
         tokens: Option<u64>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         window: Option<u64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        breakdown: Option<ContextBreakdown>,
     },
     /// The turn's billed tokens, as it ends.
     Usage { input_tokens: u64, output_tokens: u64 },

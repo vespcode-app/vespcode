@@ -357,6 +357,14 @@ async fn the_session_lists_its_commands_and_context_window() {
             _ => {}
         }
     }
+    let breakdown = loop {
+        match run.events.recv().await.expect("event") {
+            AgentEvent::ContextUsage { breakdown: Some(b), .. } => break b,
+            _ => {}
+        }
+    };
+    assert!(breakdown.start.iter().any(|p| p.tokens > 1_000), "{breakdown:?}");
+    assert!(breakdown.auto_compact_at < window, "{breakdown:?}");
     assert!(commands.iter().any(|c| c.name == "compact"), "{commands:?}");
     assert!(window.is_some_and(|w| w > 10_000), "{window:?}");
     let probed = claude::commands("", None).await.expect("probe");

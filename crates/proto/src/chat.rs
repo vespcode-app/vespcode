@@ -197,7 +197,7 @@ pub struct QueuedPrompt {
 }
 
 /// How full a chat's context window is, as last reported.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(optional_fields)]
 pub struct ContextWindow {
@@ -205,6 +205,29 @@ pub struct ContextWindow {
     pub tokens: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub window: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub breakdown: Option<ContextBreakdown>,
+}
+
+/// What a context window holds besides the conversation, as its agent
+/// estimates it (Claude).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(optional_fields)]
+pub struct ContextBreakdown {
+    /// What every session starts with: the system prompt, tools, skills, …
+    pub start: Vec<ContextPart>,
+    /// The tokens at which the agent compacts by itself; none when it doesn't.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_compact_at: Option<u64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ContextPart {
+    /// The agent's own name for it ("System tools").
+    pub name: String,
+    pub tokens: u64,
 }
 
 /// A chat's live state beside its transcript: never saved, rebuilt as its

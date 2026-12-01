@@ -12,6 +12,8 @@ export type { ChatConfig } from "./ChatConfig";
 export type { ChatsUpdate } from "./ChatsUpdate";
 export type { CommandKind } from "./CommandKind";
 export type { CompactionStatus } from "./CompactionStatus";
+export type { ContextBreakdown } from "./ContextBreakdown";
+export type { ContextPart } from "./ContextPart";
 export type { ContextWindow } from "./ContextWindow";
 export type { DoneStatus } from "./DoneStatus";
 export type { FileMatches } from "./FileMatches";

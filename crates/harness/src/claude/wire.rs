@@ -6,6 +6,7 @@
 
 use serde::Deserialize;
 use serde_json::{Value, json};
+use vespcode_proto::{ContextBreakdown, ContextPart};
 
 use crate::attachments::InlineImage;
 
@@ -388,7 +389,7 @@ pub(crate) fn stop_task_line(request_id: &str, task_id: &str) -> String {
     control_request_line(request_id, json!({ "subtype": "stop_task", "task_id": task_id }))
 }
 
-/// Asks how full the context is, from local estimates (no API calls).
+/// Asks what fills the context, from local estimates (no API calls).
 pub(crate) fn context_usage_line(request_id: &str) -> String {
     control_request_line(
         request_id,
@@ -407,6 +408,56 @@ pub(crate) fn context_usage_window(response: &Value) -> Option<u64> {
         .get("rawMaxTokens")
         .and_then(Value::as_u64)
         .filter(|n| *n > 0)
+}
+
+/// What fills the window besides the conversation, and where the CLI compacts,
+/// from a `get_context_usage` answer; none from a CLI that doesn't say.
+///
+/// Its own "Messages" is left out: that's the last request's real size less
+/// these estimates, or missing when they come to more.
+pub(crate) fn context_breakdown(response: &Value) -> Option<ContextBreakdown> {
+    let start: Vec<ContextPart> = response
+        .get("categories")?
+        .as_array()?
+        .iter()
+        .filter(|c| c["kind"] == "used" && c["isDeferred"] != true && c["id"] != "messages")
+        .filter_map(|c| {
+            let mut tokens = c["tokens"].as_u64()?;
+            // For some models it counts the MCP tools held back until
+            // they're searched for, which aren't in the window.
+            if c["id"] == "mcp_tools"
+                && let Some(loaded) = loaded_mcp_tokens(response)
+            {
+                tokens = tokens.min(loaded);
+            }
+            (tokens > 0).then_some(ContextPart {
+                name: c["name"].as_str()?.to_owned(),
+                tokens,
+            })
+        })
+        .collect();
+    if start.is_empty() {
+        return None;
+    }
+    let auto_compact_at = response["autoCompactThreshold"]
+        .as_u64()
+        .filter(|n| *n > 0 && response["isAutoCompactEnabled"] != false);
+    Some(ContextBreakdown { start, auto_compact_at })
+}
+
+/// The MCP tools in the window; none when the answer doesn't list them.
+fn loaded_mcp_tokens(response: &Value) -> Option<u64> {
+    let tools = response.get("mcpTools")?.as_array()?;
+    if tools.is_empty() || !tools.iter().all(|t| t["isLoaded"].is_boolean()) {
+        return None;
+    }
+    Some(
+        tools
+            .iter()
+            .filter(|t| t["isLoaded"] == true)
+            .filter_map(|t| t["tokens"].as_u64())
+            .sum(),
+    )
 }
 
 /// Stops the in-flight turn; the process keeps reading stdin.
@@ -490,6 +541,40 @@ mod tests {
             Some("a\nb")
         );
         assert_eq!(block(json!("  ")).result_text(), None);
+    }
+
+    #[test]
+    fn context_breakdown_counts_what_is_loaded() {
+        let category = |id: &str, name: &str, tokens: u64, kind: &str| json!({ "id": id, "name": name, "tokens": tokens, "kind": kind });
+        let mut answer = json!({
+            "categories": [
+                category("system_tools", "System tools", 26_000, "used"),
+                category("mcp_tools", "MCP tools", 25_735, "used"),
+                { "id": "mcp_tools_deferred", "name": "MCP tools (deferred)", "tokens": 291_468, "kind": "used", "isDeferred": true },
+                category("memory_files", "Memory files", 0, "used"),
+                category("messages", "Messages", 9_000, "used"),
+                category("autocompact_buffer", "Autocompact buffer", 33_000, "buffer"),
+                category("free_space", "Free space", 900_000, "free"),
+            ],
+            "mcpTools": [
+                { "name": "a", "tokens": 594, "isLoaded": true },
+                { "name": "b", "tokens": 25_141, "isLoaded": false },
+            ],
+            "autoCompactThreshold": 967_000,
+            "isAutoCompactEnabled": true,
+        });
+        let part = |name: &str, tokens| ContextPart { name: name.into(), tokens };
+        let start = vec![part("System tools", 26_000), part("MCP tools", 594)];
+        assert_eq!(
+            context_breakdown(&answer),
+            Some(ContextBreakdown { start: start.clone(), auto_compact_at: Some(967_000) })
+        );
+        answer["isAutoCompactEnabled"] = json!(false);
+        assert_eq!(
+            context_breakdown(&answer),
+            Some(ContextBreakdown { start, auto_compact_at: None })
+        );
+        assert_eq!(context_breakdown(&json!({ "rawMaxTokens": 200_000 })), None);
     }
 
     #[test]

@@ -438,6 +438,7 @@ impl Engine {
             {
                 // Another model, another window: its run reports it.
                 context.window = None;
+                context.breakdown = None;
             }
             chat.config = config;
         })?;
@@ -825,12 +826,19 @@ impl Engine {
             AgentEvent::AvailableCommands { commands } => {
                 return state.update_session(chat_id, |s| s.commands = commands);
             }
-            AgentEvent::ContextUsage { tokens, window } => {
+            AgentEvent::ContextUsage {
+                tokens,
+                window,
+                breakdown,
+            } => {
                 // Saved with the chat, so it's still there after a restart.
                 let saved = self.update_locked(&mut state, chat_id, |chat| {
                     let context = chat.context.get_or_insert_with(ContextWindow::default);
                     context.tokens = tokens.or(context.tokens);
                     context.window = window.or(context.window);
+                    if breakdown.is_some() {
+                        context.breakdown = breakdown;
+                    }
                 });
                 if let Err(error) = saved {
                     eprintln!("[engine] context of {chat_id}: {error}");

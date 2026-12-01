@@ -145,6 +145,7 @@ impl Normalizer {
                 vec![AgentEvent::ContextUsage {
                     tokens: usage["last"]["totalTokens"].as_u64(),
                     window: usage["modelContextWindow"].as_u64(),
+                    breakdown: None,
                 }]
             }
             "error" if main => {
@@ -674,7 +675,8 @@ mod tests {
             usage,
             [AgentEvent::ContextUsage {
                 tokens: Some(120),
-                window: Some(1000)
+                window: Some(1000),
+                breakdown: None,
             }]
         );
     }

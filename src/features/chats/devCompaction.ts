@@ -6,7 +6,7 @@
  *
  * - `stale`: idle past its prompt cache; the notice over the composer.
  * - `soon`: compacts by itself a few seconds after loading.
- * - `auto`: close to the auto-compact point; its tick in the context card.
+ * - `auto`: close to a custom auto-compact point; its stretch in the context card.
  * - `full`: a context window nearly full.
  * - `running`: a compaction that never ends (Stop ends it).
  * - `failed`: `/compact` fails.
