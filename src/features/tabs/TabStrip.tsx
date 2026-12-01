@@ -15,8 +15,8 @@ import { tabClassName, tabCloseClassName, tabPressProps, useRevealActive, useSid
 /**
  * The open chats as tabs across the top bar, browser-like: a press shows one,
  * dragging reorders, middle-click or × closes, right-click for more. A chat
- * picked elsewhere (the sidebar, a link) shows in the shown tab, which keeps
- * its own back and forward; a new tab is asked for (`tabs.open`, "+"). Tabs
+ * picked elsewhere (the sidebar, a link) shows in the shown tab; a new tab is
+ * asked for (`tabs.open`, "+"). Back and forward go across tabs. Tabs
  * side by side carry a mark, and those on screen with the shown one are lit. Past
  * its room the strip scrolls (the wheel scrolls it sideways) and a menu after
  * it lists the tabs out of view; then "+" opens the new-chat view and an

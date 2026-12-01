@@ -57,10 +57,7 @@ function PaneView({ pane: { tabId, width }, split, children }: { pane: Pane; spl
     const activeChatId = useChatsStore((s) => s.activeChatId);
     const activeSubagent = useChatsStore((s) => s.subagent);
     const tabChatId = useTabsStore((s) => s.tabs.find((t) => t.id === tabId)?.chatId ?? null);
-    const tabSubagent = useTabsStore((s) => {
-        const trail = s.trails[tabId];
-        return trail ? trail.places[trail.at].subagent : NO_SUBAGENT;
-    });
+    const tabSubagent = useTabsStore((s) => s.subagents[tabId] ?? NO_SUBAGENT);
     const pane: ChatPane = {
         tabId,
         chatId: focused ? activeChatId : tabChatId,

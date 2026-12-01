@@ -79,7 +79,7 @@ export function TopBar() {
 }
 
 /**
- * Back and forward through the chats the shown tab showed, also on their
+ * Back and forward through the chats shown, across tabs, also on their
  * shortcuts and the mouse's side buttons.
  */
 function HistoryButtons() {

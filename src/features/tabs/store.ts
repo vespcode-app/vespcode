@@ -10,8 +10,11 @@ export type Tab = { id: string; chatId: string | null };
 /** A place a tab showed: a chat (null: the new-chat view) and its subagent thread. */
 type Place = { chatId: string | null; subagent: string[] };
 
-/** The places a tab showed, for its back and forward; `at` is the shown one. */
-type Trail = { places: Place[]; at: number };
+/** A place and the tab that showed it. */
+type Visit = Place & { tabId: string };
+
+/** The places shown, in whichever tab, for back and forward; `at` is the last one gone to (-1: none yet). */
+type History = { places: Visit[]; at: number };
 
 /** Tabs shown side by side whenever one of them is: their ids left to right, and each one's share of the width. */
 export type Split = { ids: string[]; sizes: number[] };
@@ -26,11 +29,13 @@ type TabsState = {
     activeId: string;
     /** Each with two tabs or more; a tab is in one at most. */
     splits: Split[];
-    /** Each tab's history, by tab id, once it has gone somewhere. Gone on restart. */
-    trails: Record<string, Trail>;
+    /** The subagent thread each tab shows, by tab id; none for the chat itself. Gone on restart. */
+    subagents: Record<string, string[]>;
+    /** Gone on restart. */
+    history: History;
 };
 
-/** The most places a tab keeps; the oldest go first. */
+/** The most places kept; the oldest go first. */
 const LIMIT = 100;
 
 /** The most tabs side by side. */
@@ -39,7 +44,7 @@ export const MAX_PANES = 4;
 const newTab = (chatId: string | null): Tab => ({ id: crypto.randomUUID(), chatId });
 
 export const useTabsStore = create<TabsState>()(
-    persist((): TabsState => ({ tabs: [], activeId: "", splits: [], trails: {} }), {
+    persist((): TabsState => ({ tabs: [], activeId: "", splits: [], subagents: {}, history: { places: [], at: -1 } }), {
         name: "vespcode.tabs",
         storage: createJSONStorage(() => localStorage),
         version: 1,
@@ -60,14 +65,39 @@ const samePlace = (a: Place, b: Place) =>
     a.subagent.length === b.subagent.length &&
     a.subagent.every((id, i) => id === b.subagent[i]);
 
-/** The tab's history; one that hasn't gone anywhere has just its chat. */
-const trailOf = (s: TabsState, tab: Tab): Trail =>
-    s.trails[tab.id] ?? { places: [{ chatId: tab.chatId, subagent: [] }], at: 0 };
+/** What the tab shows. */
+const placeOf = (s: TabsState, tab: Tab): Visit => ({
+    tabId: tab.id,
+    chatId: tab.chatId,
+    subagent: s.subagents[tab.id] ?? []
+});
 
-const placeOf = (s: TabsState, tab: Tab): Place => {
-    const trail = trailOf(s, tab);
-    return trail.places[trail.at];
+/** What the shown tab shows. */
+const shownPlace = (s: TabsState): Visit | undefined => {
+    const tab = s.tabs.find((t) => t.id === s.activeId);
+    return tab && placeOf(s, tab);
 };
+
+/** The history with `visit` gone to. */
+function wentTo(history: History, visit: Visit): History {
+    const here = history.places[history.at];
+    if (here && samePlace(here, visit)) return history;
+    const places = [...history.places.slice(0, history.at + 1), visit].slice(-LIMIT);
+    return { places, at: places.length - 1 };
+}
+
+/** The history up to what's shown: focusing a pane alone isn't kept, until something goes on from there. */
+function upToShown(s: TabsState): History {
+    const shown = shownPlace(s);
+    return shown ? wentTo(s.history, shown) : s.history;
+}
+
+/** The history with only the visits `keep` picks. */
+function trimHistory(history: History, keep: (visit: Visit) => boolean): History {
+    if (history.places.every(keep)) return history;
+    const at = history.places.slice(0, history.at + 1).filter(keep).length - 1;
+    return { places: history.places.filter(keep), at };
+}
 
 /** The split the tab is in, if any. */
 export const splitOf = (splits: Split[], id: string) => splits.find((x) => x.ids.includes(id));
@@ -91,11 +121,21 @@ function besideTab(s: TabsState, id: string, among: Tab[]): Tab | undefined {
     return order.map((x) => among.find((t) => t.id === x)).find((t) => t !== undefined);
 }
 
-/** Sets the tabs and the shown one; closed tabs' histories go with them, and their place in a split. */
-function put(tabs: Tab[], activeId: string, trails = state().trails, splits = state().splits) {
-    const kept = Object.fromEntries(tabs.flatMap((t) => (trails[t.id] ? [[t.id, trails[t.id]]] : [])));
+/** Sets the tabs and the shown one; what closed tabs showed leaves the history, and they their split. */
+function put(
+    tabs: Tab[],
+    activeId: string,
+    changes: Partial<Pick<TabsState, "splits" | "subagents" | "history">> = {}
+) {
+    const { splits, subagents, history } = { ...state(), ...changes };
     const ids = new Set(tabs.map((t) => t.id));
-    useTabsStore.setState({ tabs, activeId, trails: kept, splits: trimSplits(splits, (id) => ids.has(id)) });
+    useTabsStore.setState({
+        tabs,
+        activeId,
+        subagents: Object.fromEntries(Object.entries(subagents).filter(([id]) => ids.has(id))),
+        history: trimHistory(history, (visit) => ids.has(visit.tabId)),
+        splits: trimSplits(splits, (id) => ids.has(id))
+    });
 }
 
 /** `tabs` with `tab` just after the one with id `after`. */
@@ -124,16 +164,11 @@ function showPlace(place: Place) {
  * was. The caret goes to its composer, which may have been on screen already.
  */
 function activate(tabs: Tab[], tab: Tab, splits = state().splits) {
-    put(tabs, tab.id, state().trails, splits);
-    showPlace(placeOf(state(), tab));
+    const s = state();
+    const visit = placeOf(s, tab);
+    put(tabs, tab.id, { splits, history: wentTo(upToShown(s), visit) });
+    showPlace(visit);
     composer.focus();
-}
-
-/** The tab's history with `place` gone to. */
-function wentTo(trail: Trail, place: Place): Trail {
-    if (samePlace(trail.places[trail.at], place)) return trail;
-    const places = [...trail.places.slice(0, trail.at + 1), place].slice(-LIMIT);
-    return { places, at: places.length - 1 };
 }
 
 /**
@@ -147,7 +182,6 @@ function navigate(place: Place) {
     if (!active) return;
     let tab = active;
     let tabs = s.tabs;
-    let trail = trailOf(s, active);
     if (place.chatId !== active.chatId) {
         const group = groupOf(s, active.id);
         const matching = s.tabs.filter((t) => t.chatId === place.chatId);
@@ -155,17 +189,18 @@ function navigate(place: Place) {
         const open = matching.find((t) => group.includes(t.id)) ?? matching[0];
         if (open) {
             tab = open;
-            trail = trailOf(s, open);
         } else if (place.chatId === null) {
             tab = newTab(null);
             tabs = insertAfter(s.tabs, active.id, tab);
-            trail = trailOf(s, tab);
         } else {
             tab = { ...active, chatId: place.chatId };
             tabs = s.tabs.map((t) => (t.id === active.id ? tab : t));
         }
     }
-    put(tabs, tab.id, { ...s.trails, [tab.id]: wentTo(trail, place) });
+    put(tabs, tab.id, {
+        subagents: { ...s.subagents, [tab.id]: place.subagent },
+        history: wentTo(upToShown(s), { ...place, tabId: tab.id })
+    });
     if (tab.id !== active.id) composer.focus();
 }
 
@@ -201,7 +236,7 @@ useChatsStore.subscribe((pane, before) => {
                     s.tabs.slice(at + 1).find((t) => kept.includes(t)) ??
                     s.tabs.slice(0, Math.max(at, 0)).findLast((t) => kept.includes(t)) ??
                     newTab(null);
-                put(kept.length > 0 ? kept : [next], next.id);
+                put(kept.length > 0 ? kept : [next], next.id, { history: wentTo(s.history, placeOf(s, next)) });
                 // After this change has reached every listener.
                 queueMicrotask(() => {
                     const now = state();
@@ -221,44 +256,42 @@ useChatsStore.subscribe((pane, before) => {
 /** Whether the chat (or the new-chat view) can be shown: a deleted chat can't. */
 type Known = (chatId: string | null) => boolean;
 
-/** Nor can one that a tab beside the shown one has: it's on screen there. */
-function knownIn(s: TabsState, loaded: boolean, list: { id: string }[]): Known {
-    const group = groupOf(s, s.activeId);
-    const beside = s.tabs.filter((t) => t.id !== s.activeId && group.includes(t.id)).map((t) => t.chatId);
-    return (chatId) =>
-        !beside.includes(chatId) && (chatId === null || !loaded || list.some((c) => c.id === chatId));
-}
+const knownIn =
+    (loaded: boolean, list: { id: string }[]): Known =>
+    (chatId) =>
+        chatId === null || !loaded || list.some((c) => c.id === chatId);
 
-const known = (): Known => {
-    const { loaded, chats } = useChatsStore.getState();
-    return knownIn(state(), loaded, chats);
-};
-
-/** The nearest place `step` (±1) away in the tab's history that can be shown and isn't the shown one, if any. */
-function target(trail: Trail, known: Known, step: 1 | -1) {
-    const here = trail.places[trail.at];
-    for (let i = trail.at + step; i >= 0 && i < trail.places.length; i += step) {
-        const place = trail.places[i];
-        if (known(place.chatId) && !samePlace(place, here)) return i;
+/** The history once moved to the nearest place `step` (±1) away that can be shown and isn't the shown one, if any. */
+function moved(s: TabsState, known: Known, step: 1 | -1): History | null {
+    const shown = shownPlace(s);
+    const { places, at } = step < 0 ? upToShown(s) : s.history;
+    for (let i = at + step; shown && i >= 0 && i < places.length; i += step) {
+        if (known(places[i].chatId) && !samePlace(places[i], shown)) return { places, at: i };
     }
     return null;
 }
 
-/** Moves the shown tab through its own history. False when there's nowhere to go. */
+/**
+ * Moves through the history: to the tab that has the place, else the one that
+ * showed it goes back to it. False when there's nowhere to go.
+ */
 function go(step: 1 | -1): boolean {
     const s = state();
-    const tab = s.tabs.find((t) => t.id === s.activeId);
-    const trail = tab && s.trails[tab.id];
-    if (!trail) return false;
-    const index = target(trail, known(), step);
-    if (index === null) return false;
-    const place = trail.places[index];
+    const pane = useChatsStore.getState();
+    const history = moved(s, knownIn(pane.loaded, pane.chats), step);
+    if (!history) return false;
+    const place = history.places[history.at];
+    const showing = s.tabs.filter((t) => t.chatId === place.chatId);
+    const tab =
+        showing.find((t) => t.id === place.tabId) ?? showing[0] ?? s.tabs.find((t) => t.id === place.tabId);
+    if (!tab) return false;
     put(
         s.tabs.map((t) => (t.id === tab.id ? { ...t, chatId: place.chatId } : t)),
         tab.id,
-        { ...s.trails, [tab.id]: { places: trail.places, at: index } }
+        { subagents: { ...s.subagents, [tab.id]: place.subagent }, history }
     );
     showPlace(place);
+    if (tab.id !== s.activeId) composer.focus();
     return true;
 }
 
@@ -312,6 +345,7 @@ export const tabs = {
      * A chat was made from the new-chat view: that view's tab becomes the
      * chat's and shows, even if another tab was shown meanwhile (one beside
      * it keeps the focus). With that tab closed, the chat gets one of its own.
+     * Going back leads to the chat, not to the view it was made from.
      */
     started: (chatId: string) => {
         const s = state();
@@ -320,16 +354,14 @@ export const tabs = {
         const blank =
             blanks.find((t) => t.id === s.activeId) ?? blanks.find((t) => group.includes(t.id)) ?? blanks[0];
         if (!blank) return tabs.open(chatId);
-        if (blank.id !== s.activeId && group.includes(blank.id)) {
-            put(
-                s.tabs.map((t) => (t.id === blank.id ? { ...t, chatId } : t)),
-                s.activeId,
-                { ...s.trails, [blank.id]: wentTo(trailOf(s, blank), { chatId, subagent: [] }) }
-            );
-            return;
-        }
-        if (blank.id !== s.activeId) activate(s.tabs, blank);
-        chats.select(chatId);
+        const tab = { ...blank, chatId };
+        const list = s.tabs.map((t) => (t.id === tab.id ? tab : t));
+        const places = s.history.places.map((x) =>
+            x.tabId === tab.id && x.chatId === null ? { ...x, chatId } : x
+        );
+        put(list, s.activeId, { history: { places, at: s.history.at } });
+        if (tab.id === s.activeId) showPlace({ chatId, subagent: [] });
+        else if (!group.includes(tab.id)) activate(list, tab);
     },
     /** Shows the chat beside the shown one: its tab moves there, or it gets one. False when it can't. */
     openBeside: (chatId: string) => putBeside(state().tabs.find((t) => t.chatId === chatId) ?? newTab(chatId)),
@@ -370,7 +402,7 @@ export const tabs = {
         if (!beside) return;
         const splits = trimSplits(s.splits, (x) => x !== id);
         if (id === s.activeId) activate(s.tabs, beside, splits);
-        else put(s.tabs, s.activeId, s.trails, splits);
+        else put(s.tabs, s.activeId, { splits });
     },
     /** Gives the focus to a tab side by side with the shown one; the caret stays where it is. */
     focusPane: (id: string) => {
@@ -446,9 +478,9 @@ export const tabs = {
         const at = s.tabs.findIndex((t) => t.id === s.activeId);
         tabs.select(s.tabs[(at + step + s.tabs.length) % s.tabs.length].id);
     },
-    /** Shows the shown tab's previous place; false when there's none. */
+    /** Shows the previous place, in its tab; false when there's none. */
     back: () => go(-1),
-    /** Shows the shown tab's next place; false when there's none. */
+    /** Shows the next place, in its tab; false when there's none. */
     forward: () => go(1)
 };
 
@@ -469,8 +501,7 @@ export function useCanGo(step: 1 | -1): boolean {
     const s = useTabsStore();
     const loaded = useChatsStore((x) => x.loaded);
     const list = useChatsStore((x) => x.chats);
-    const trail = s.trails[s.activeId];
-    return !!trail && target(trail, knownIn(s, loaded, list), step) !== null;
+    return moved(s, knownIn(loaded, list), step) !== null;
 }
 
 /** Whether the only tab is the new-chat view: nothing to close. */
