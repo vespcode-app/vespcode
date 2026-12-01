@@ -11,6 +11,7 @@ mod folders;
 mod fonts;
 mod git;
 mod http;
+mod keep_awake;
 mod mcp;
 #[cfg(target_os = "macos")]
 mod menu;
@@ -106,6 +107,8 @@ pub fn run() {
             let engine = chat::engine(app.handle(), &data_dir)?;
             app.manage(mcp::SecretRequests::default());
             mcp::start(app.handle(), &data_dir, &engine);
+            let settings = app.state::<settings::SettingsFile>().get();
+            app.manage(keep_awake::KeepAwake::start(&engine, &settings)?);
             app.manage(engine);
             app.manage(chat::Watches::default());
             app.manage(chat::DataDir(data_dir.clone()));

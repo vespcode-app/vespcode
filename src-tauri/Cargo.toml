@@ -58,6 +58,8 @@ notify = "9"
 [target.'cfg(windows)'.dependencies]
 webview2-com = "0.39"
 windows-core = "0.62"
+# Keeping the computer awake while agents work (`keep_awake.rs`).
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Power", "Win32_System_Threading"] }
 
 # The same from WKWebView, plus the app's shortcuts pressed in a tab's page;
 # the versions wry is built on.

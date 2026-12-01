@@ -238,6 +238,12 @@ export type LinksSettings = {
     files: FileLinks;
 };
 
+/** VespCode and the computer it runs on. */
+export type SystemSettings = {
+    /** The computer doesn't sleep on its own while agents work; see `src-tauri/src/keep_awake.rs`. */
+    keepAwake: boolean;
+};
+
 export type Settings = {
     version: number;
     appearance: AppearanceSettings;
@@ -252,6 +258,7 @@ export type Settings = {
     terminal: TerminalSettings;
     notifications: NotificationsSettings;
     links: LinksSettings;
+    system: SystemSettings;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -369,5 +376,8 @@ export const DEFAULT_SETTINGS: Settings = {
     links: {
         web: "auto",
         files: "file-tab"
+    },
+    system: {
+        keepAwake: false
     }
 };

@@ -18,6 +18,7 @@ const CHANGED: &str = "settings://changed";
 fn broadcast(app: &AppHandle, (settings, changed): (Settings, bool)) -> Settings {
     if changed {
         crate::claude::configure(&settings);
+        crate::keep_awake::configure(app, &settings);
         let _ = app.emit(CHANGED, &settings);
     }
     settings

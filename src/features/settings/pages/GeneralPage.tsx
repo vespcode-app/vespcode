@@ -7,9 +7,25 @@ import type { DiffIndicators, DiffStyle, FileLinks, InlineChanges, WebLinks } fr
 export function GeneralPage() {
     return (
         <>
+            <SystemSection />
             <LinksSection />
             <DiffsSection />
         </>
+    );
+}
+
+function SystemSection() {
+    const keepAwake = useSetting("system", "keepAwake");
+
+    return (
+        <SettingsSection title="System">
+            <SwitchRow
+                label="Keep computer awake"
+                description="No sleep while agents work; the screen may still turn off"
+                keywords="keep awake sleep prevent caffeinate power idle standby suspend system pc mac agents running"
+                setting={keepAwake}
+            />
+        </SettingsSection>
     );
 }
 

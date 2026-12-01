@@ -33,6 +33,7 @@ pub struct Settings {
     pub terminal: TerminalSettings,
     pub notifications: NotificationsSettings,
     pub links: LinksSettings,
+    pub system: SystemSettings,
 }
 
 impl Default for Settings {
@@ -51,6 +52,7 @@ impl Default for Settings {
             terminal: TerminalSettings::default(),
             notifications: NotificationsSettings::default(),
             links: LinksSettings::default(),
+            system: SystemSettings::default(),
         }
     }
 }
@@ -688,6 +690,15 @@ pub enum FileLinks {
 pub struct LinksSettings {
     pub web: WebLinks,
     pub files: FileLinks,
+}
+
+/// VespCode and the computer it runs on.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SystemSettings {
+    /// The computer doesn't sleep on its own while agents work
+    /// (`src-tauri/src/keep_awake.rs`).
+    pub keep_awake: bool,
 }
 
 impl Settings {
