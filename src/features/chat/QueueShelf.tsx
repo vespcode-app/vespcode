@@ -9,14 +9,14 @@ import {
     XIcon
 } from "@phosphor-icons/react";
 import type { QueuedPrompt } from "@/proto";
-import { shelfGlyphClassName, shelfRowClassName, shelfSectionClassName } from "@/features/composer";
+import {
+    shelfGlyphClassName,
+    shelfRowClassName,
+    shelfSectionClassName,
+    shelfTextButtonClassName
+} from "@/features/composer";
 import { cn } from "@/lib/cn";
 import { IconButton } from "@/ui";
-
-const textButton = cn(
-    "inline-flex h-6 shrink-0 items-center gap-1 rounded-md px-2 text-xs whitespace-nowrap outline-none select-none",
-    "transition-colors duration-150 hover:bg-hover hover:text-text focus-visible:bg-hover focus-visible:text-text"
-);
 
 /**
  * Prompts sent while the turn runs, on the composer's shelf: the next to go,
@@ -51,7 +51,11 @@ export function QueueShelf({
                         <PauseIcon className="size-3.5" weight="fill" />
                     </span>
                     <span className="min-w-0 flex-1 truncate text-text">Queue paused</span>
-                    <button type="button" onClick={() => onSendNow(next.id)} className={cn(textButton, "text-text")}>
+                    <button
+                        type="button"
+                        onClick={() => onSendNow(next.id)}
+                        className={cn(shelfTextButtonClassName, "text-text")}
+                    >
                         Resume
                     </button>
                 </div>
@@ -108,7 +112,7 @@ export function QueueShelf({
                                 type="button"
                                 aria-expanded={open}
                                 onClick={() => setExpanded(!open)}
-                                className={cn(textButton, "text-muted tabular-nums")}
+                                className={cn(shelfTextButtonClassName, "text-muted tabular-nums")}
                             >
                                 {open ? "Show less" : `${queued.length - 1} more`}
                                 <CaretDownIcon

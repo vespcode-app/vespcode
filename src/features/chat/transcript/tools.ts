@@ -4,6 +4,7 @@ import {
     FilePlusIcon,
     FolderOpenIcon,
     GlobeIcon,
+    KeyIcon,
     ListChecksIcon,
     MagnifyingGlassIcon,
     PencilSimpleIcon,
@@ -29,6 +30,11 @@ export type { ToolPart };
  */
 export function isOwnServer(server: string): boolean {
     return server === "vespcode" || server === "outcode";
+}
+
+/** An agent asking the user for a secret. */
+export function isSecretRequest(call: ToolCall): boolean {
+    return call.kind === "mcp" && isOwnServer(call.server) && call.tool === "request_secret";
 }
 type ReasoningPart = Extract<MessagePart, { kind: "reasoning" }>;
 
@@ -300,6 +306,7 @@ export function iconOf(call: ToolCall): ToolIcon {
             return ListChecksIcon;
         case "mcp":
             if (!isOwnServer(call.server)) return PlugsConnectedIcon;
+            if (isSecretRequest(call)) return KeyIcon;
             // Its browser tools act on a page, as a fetch reads one.
             return call.tool.startsWith("browser_") ? GlobeIcon : VespCodeIcon;
         case "subagent":
@@ -430,7 +437,7 @@ const OWN_TOOLS: Record<string, { tenses: [string, string]; arg?: string }> = {
     list_chats: { tenses: ["Listing chats", "Listed chats"] },
     list_agents: { tenses: ["Listing agents", "Listed agents"] },
     whoami: { tenses: ["Looking up this chat", "Looked up this chat"] },
-    request_secret: { tenses: ["Asking for secret", "Asked for secret"], arg: "name" },
+    request_secret: { tenses: ["Asking for", "Asked for"], arg: "label" },
     preview_html: { tenses: ["Checking page", "Checked page"] }
 };
 
@@ -453,7 +460,7 @@ function didOf(output: string | undefined): string | undefined {
 /** What the agent was told when the user turned a call down, per CLI. */
 const DENIED = [
     /The user did not allow this/,
-    /The user declined this/,
+    /The user declined (?:this|to give it)/,
     /The user doesn't want to proceed/,
     /tool use was rejected/i
 ];
@@ -472,6 +479,7 @@ export function failureOf(part: ToolPart): string {
     if (/matches of the string to replace/i.test(out)) return "several matches";
     if (/has not been read yet/i.test(out)) return "not read first";
     if (/does not exist|no such file|ENOENT|cannot find (?:the )?(?:file|path)/i.test(out)) return "not found";
+    if (/didn't answer in time/i.test(out)) return "no answer";
     if (/timed out/i.test(out)) return "timed out";
     if (/permission denied|EACCES|EPERM|access is denied/i.test(out)) return "no permission";
     if (exit) return `exit ${exit[1]}`;
@@ -594,7 +602,10 @@ export function lineContent(
         const arg = own?.arg ? (stringField(call.input, own.arg) ?? "") : mainArg(call.input);
         const named = chatIdOf(call) ? chatName && `“${chatName}”` : undefined;
         const detail = named ?? (isRef(arg) ? "" : singleLine(arg));
-        if (own) return { label: own.tenses[running ? 0 : 1], detail };
+        if (own) {
+            const saved = isSecretRequest(call) && part.resolved && !part.isError;
+            return { label: own.tenses[running ? 0 : 1], detail, note: saved ? "saved" : undefined };
+        }
         return { label: sentenceCase(toolWords(call.tool)), detail };
     }
     const { label, detail } = chipContent(call, cwd, output);

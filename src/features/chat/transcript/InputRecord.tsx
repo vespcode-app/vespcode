@@ -1,17 +1,13 @@
-import { use, type ReactNode } from "react";
-import {
-    ChatCircleDotsIcon,
-    CheckCircleIcon,
-    ClipboardTextIcon,
-    HourglassMediumIcon,
-    ProhibitIcon,
-    ShieldCheckIcon
-} from "@phosphor-icons/react";
-import type { InputRequest, InputResponse } from "@/proto";
+import { use, type ComponentType, type ReactNode } from "react";
+import { ChatCircleDotsIcon, CheckCircleIcon, ClipboardTextIcon, ShieldWarningIcon } from "@phosphor-icons/react";
+import type { InputRequest, InputResponse, UserInputQuestion } from "@/proto";
+import { cn } from "@/lib/cn";
+import { Tooltip } from "@/ui";
 import type { InputPart } from "../fold";
 import { ChatCwd } from "./context";
+import { lineBodyClassName, lineClassName, targetClassName, verbClassName } from "./line";
 import { Markdown } from "./Markdown";
-import { chipContent } from "./tools";
+import { chipContent, iconOf } from "./tools";
 
 /** What a call asked to do, in a few words: "Run bun run lint", "Edit lib.rs". */
 function approvalSummary(request: Extract<InputRequest, { kind: "approval" }>, cwd?: string): string {
@@ -20,93 +16,113 @@ function approvalSummary(request: Extract<InputRequest, { kind: "approval" }>, c
     return detail ? `${label} ${detail}` : request.title;
 }
 
-/** One quiet line in the transcript: an icon, what happened, what it was about. */
-function RecordLine({ icon, state, children }: { icon: ReactNode; state: ReactNode; children?: ReactNode }) {
+/** A line as a tool call's: what happened, and what it was about. It shimmers while it waits on the user. */
+function RecordLine({
+    icon: Icon,
+    verb,
+    pending = false,
+    children
+}: {
+    icon: ComponentType<{ className?: string }>;
+    verb: string;
+    pending?: boolean;
+    children?: ReactNode;
+}) {
     return (
-        <div className="flex min-h-[26px] min-w-0 items-center gap-2 text-[13px]">
-            {icon}
-            <span className="shrink-0 text-muted/85">{state}</span>
-            {children && <span className="min-w-0 truncate text-muted">{children}</span>}
+        <div className={lineClassName}>
+            <Icon className="size-3.5 shrink-0 text-muted/70" />
+            <span className={cn(verbClassName, pending && "shimmer")}>{verb}</span>
+            {children && <span className={targetClassName}>{children}</span>}
         </div>
     );
 }
 
-const waiting = <HourglassMediumIcon className="size-3.5 shrink-0 text-warning" />;
+const DECISIONS = { allow: "Allowed", allowSession: "Allowed for this session", deny: "Denied" } as const;
 
 /**
  * What the agent asked mid-turn, as the transcript keeps it: the approval
- * and how it went, the questions and their answers, or the plan. The open
- * one is answered on the card above the composer.
+ * and how it went, the questions and their answers, or the plan. While it
+ * waits it's answered on the composer's shelf.
  */
 export function InputRecord({ part }: { part: InputPart }) {
     const cwd = use(ChatCwd);
     const { request, response, resolved } = part;
     const pending = !resolved;
-    const unanswered = resolved && !response;
 
     if (request.kind === "approval") {
-        const summary = approvalSummary(request, cwd);
-        if (pending) {
-            return (
-                <RecordLine icon={waiting} state="Needs approval">
-                    {summary}
-                </RecordLine>
-            );
-        }
         const decision = response?.kind === "approval" ? response.decision : undefined;
-        const [icon, state] =
-            decision === "allow"
-                ? [<CheckCircleIcon key="i" className="size-3.5 shrink-0 text-success" />, "Allowed"]
-                : decision === "allowSession"
-                  ? [<ShieldCheckIcon key="i" className="size-3.5 shrink-0 text-success" />, "Allowed for this session"]
-                  : decision === "deny"
-                    ? [<ProhibitIcon key="i" className="size-3.5 shrink-0 text-danger" />, "Denied"]
-                    : [<ProhibitIcon key="i" className="size-3.5 shrink-0 text-muted/70" />, "Not answered"];
         return (
-            <RecordLine icon={icon} state={state}>
-                {summary}
+            <RecordLine
+                icon={request.call ? iconOf(request.call) : ShieldWarningIcon}
+                verb={pending ? "Needs approval" : decision ? DECISIONS[decision] : "Not answered"}
+                pending={pending}
+            >
+                {approvalSummary(request, cwd)}
             </RecordLine>
         );
     }
 
     if (request.kind === "questions") {
-        const answers = response?.kind === "questions" ? response.answers : [];
-        return (
-            <div className="flex flex-col gap-1">
-                <RecordLine
-                    icon={pending ? waiting : <ChatCircleDotsIcon className="size-3.5 shrink-0 text-muted/70" />}
-                    state={
-                        pending
-                            ? request.questions.length === 1
-                                ? "Asked a question"
-                                : `Asked ${request.questions.length} questions`
-                            : unanswered
-                              ? "Questions not answered"
-                              : "Answered"
-                    }
-                />
-                {!pending && !unanswered && (
-                    <dl className="ml-[22px] flex flex-col gap-1 border-l border-border pl-3 text-[13px]">
-                        {request.questions.map((q) => {
-                            const labels = answers.find((a) => a.questionId === q.id)?.labels ?? [];
-                            return (
-                                <div key={q.id} className="flex flex-col">
-                                    <dt className="text-muted">{q.question}</dt>
-                                    <dd className="text-text/90">{labels.length ? labels.join(", ") : "—"}</dd>
-                                </div>
-                            );
-                        })}
-                    </dl>
-                )}
-            </div>
-        );
+        return <QuestionsRecord questions={request.questions} response={response} pending={pending} />;
     }
 
-    // The card above the composer shows the plan while it waits.
-    if (pending) {
-        return <RecordLine icon={waiting} state="Plan ready" />;
-    }
+    // The shelf shows the plan while it waits.
+    if (pending) return <RecordLine icon={ClipboardTextIcon} verb="Plan ready" pending />;
     return <PlanRecord plan={request.plan} response={response} />;
+}
+
+function QuestionsRecord({
+    questions,
+    response,
+    pending
+}: {
+    questions: UserInputQuestion[];
+    response?: InputResponse;
+    pending: boolean;
+}) {
+    const several = questions.length > 1;
+    const first = questions[0];
+    const answers = response?.kind === "questions" ? response.answers : undefined;
+    const count = `${questions.length} questions`;
+
+    if (!answers) {
+        return (
+            <RecordLine icon={ChatCircleDotsIcon} verb={pending ? "Asking" : "Not answered"} pending={pending}>
+                {several ? count : first?.question}
+            </RecordLine>
+        );
+    }
+    return (
+        <div className="flex flex-col">
+            <RecordLine icon={ChatCircleDotsIcon} verb={several ? `Asked ${count}` : "Asked"}>
+                {!several && first?.question}
+            </RecordLine>
+            <dl className={lineBodyClassName}>
+                {questions.map((question) => {
+                    const labels = answers.find((a) => a.questionId === question.id)?.labels ?? [];
+                    const header = <dt className={verbClassName}>{question.header}</dt>;
+                    return (
+                        <div
+                            key={question.id}
+                            className="flex min-h-[26px] min-w-0 gap-2 py-[3px] text-[13px] leading-5 compact:min-h-[22px] compact:py-px"
+                        >
+                            {several ? (
+                                <Tooltip>
+                                    <Tooltip.Trigger render={header} />
+                                    <Tooltip.Content side="top">{question.question}</Tooltip.Content>
+                                </Tooltip>
+                            ) : (
+                                <dt className="sr-only">{question.header}</dt>
+                            )}
+                            <dd className="min-w-0 wrap-anywhere whitespace-pre-wrap text-text/90">
+                                {labels.length ? labels.join(", ") : "—"}
+                            </dd>
+                        </div>
+                    );
+                })}
+            </dl>
+        </div>
+    );
 }
 
 /** An answered plan: the plan, and what became of it. */

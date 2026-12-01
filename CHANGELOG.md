@@ -23,9 +23,11 @@ without a closing full stop.
 ### Changed
 
 - Queued prompts and usage limits share a shelf behind the composer
+- Questions, approvals, plans and secrets are on that shelf too, and all that wait can be answered in any order
 
 ### Fixed
 
+- A requested secret is named in the transcript
 - On macOS, agents find your own tools (bun, node) when opened from the Dock
 
 ## 0.3.1 — 2026-12-01

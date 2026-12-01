@@ -1,5 +1,14 @@
 import { Fragment, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import type { Attachment, BackgroundTask, ChatConfig, Handoff, HandoffMode, Message, TurnCheckpoint } from "@/proto";
+import type {
+    Attachment,
+    BackgroundTask,
+    ChatConfig,
+    Handoff,
+    HandoffMode,
+    Message,
+    SecretRequest,
+    TurnCheckpoint
+} from "@/proto";
 import { cn } from "@/lib/cn";
 import { holdLoading } from "@/lib/devLoading";
 import { useMinuteClock } from "@/lib/time";
@@ -26,9 +35,8 @@ import { setups, useChatSetup, useDraftSetup, type WorktreeSetup } from "./setup
 import { WorktreeDivider } from "./transcript/WorktreeDivider";
 import { ContinuedDividers, HandoffDivider } from "./transcript/HandoffDivider";
 import { forkChat, handOff, handoffBlocked } from "./handoff";
-import { pendingInput } from "./fold";
-import { InputCard } from "./InputCard";
-import { SecretCard } from "./SecretCard";
+import { pendingInputs } from "./fold";
+import { RequestShelf } from "./requests/RequestShelf";
 import { BackgroundTasks } from "./BackgroundTasks";
 import { autoCompactAt, isStaleForCompact, useCompactionSettings } from "./compaction";
 import { IdleCompactNotice } from "./IdleCompactNotice";
@@ -43,6 +51,7 @@ const LANE_WIDTHS: Record<TranscriptWidth, string> = {
 };
 
 const NO_TASKS: readonly BackgroundTask[] = [];
+const NO_SECRETS: SecretRequest[] = [];
 const NO_HANDOFFS: readonly Handoff[] = [];
 
 /** How long the composer takes to move between the new-chat view's centre and a thread's foot. */
@@ -75,7 +84,7 @@ export function ChatView() {
     const [restore, setRestore] = useState<RestoreRequest | null>(null);
     const [config, setConfig] = useChatConfig();
     const lastReply = messages.findLast((m) => m.role === "assistant");
-    const waiting = lastReply?.status === "streaming" ? pendingInput(lastReply.parts) : undefined;
+    const waiting = lastReply?.status === "streaming" ? pendingInputs(lastReply.parts) : [];
     // The subagent thread shown in place of the chat's, if any.
     const openSpawn = pane.subagent.at(-1);
 
@@ -129,20 +138,10 @@ export function ChatView() {
 
     const composer = (
         <>
-            {session?.secrets[0] && <SecretCard key={session.secrets[0].id} request={session.secrets[0]} />}
             {failedSetup && (
                 <div className="mb-3 px-1">
                     <WorktreeDivider setup={failedSetup} />
                 </div>
-            )}
-            {chat && waiting && (
-                <ChatCwd value={cwd || undefined}>
-                    <InputCard
-                        key={waiting.requestId}
-                        part={waiting}
-                        onAnswer={(response) => answer(chat.id, waiting.requestId, response)}
-                    />
-                </ChatCwd>
             )}
             {stale && chat?.lastMessageAt != null && (
                 <IdleCompactNotice
@@ -154,6 +153,16 @@ export function ChatView() {
                 />
             )}
             <Shelf>
+                {chat && (
+                    <ChatCwd value={cwd || undefined}>
+                        <RequestShelf
+                            key={chat.id}
+                            inputs={waiting}
+                            secrets={session?.secrets ?? NO_SECRETS}
+                            onAnswer={(requestId, response) => answer(chat.id, requestId, response)}
+                        />
+                    </ChatCwd>
+                )}
                 <UsageWarning config={config} />
                 {session && (
                     <QueueShelf

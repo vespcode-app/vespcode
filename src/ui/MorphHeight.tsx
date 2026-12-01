@@ -11,14 +11,17 @@ const MORPH_MS = 220;
  * in. Anchored to the bottom, so a box at the bottom of the window grows and
  * shrinks from its top edge. Between swaps the height follows the content
  * instantly (a growing text field stays snappy) and nothing is clipped, so
- * popovers hanging off the content still show.
+ * popovers hanging off the content still show. With `remount={false}` the
+ * content is kept across a swap: only its height is animated.
  */
 export function MorphHeight({
     swapKey,
+    remount = true,
     children,
     className
 }: {
     swapKey: string;
+    remount?: boolean;
     children: ReactNode;
     className?: string;
 }) {
@@ -57,7 +60,7 @@ export function MorphHeight({
         >
             <div ref={contentRef} className="shrink-0">
                 <div
-                    key={swapKey}
+                    key={remount ? swapKey : undefined}
                     className="transition-opacity duration-200 ease-out starting:opacity-0 motion-reduce:transition-none"
                 >
                     {children}

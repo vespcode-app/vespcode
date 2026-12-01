@@ -52,6 +52,7 @@ import {
     isDenied,
     isRun,
     isRunning,
+    isSecretRequest,
     isOwnServer,
     itemKey,
     latestOf,
@@ -476,7 +477,9 @@ function Item({ item, streaming }: { item: GroupItem; streaming: boolean }) {
             {notes.length > 0 && <span className={noteClassName}>{notes.join(" · ")}</span>}
             {shown && <Duration part={shown} running={running} />}
             {failed && <span className="shrink-0 text-xs text-danger">{failureOf(shown)}</span>}
-            {denied && <span className={noteClassName}>denied</span>}
+            {denied && (
+                <span className={noteClassName}>{isSecretRequest(shown.call) ? "declined" : "denied"}</span>
+            )}
         </>
     );
 

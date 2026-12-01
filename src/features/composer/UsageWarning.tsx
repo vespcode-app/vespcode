@@ -8,7 +8,7 @@ import { PROVIDERS } from "@/features/providers/registry";
 import { settings } from "@/features/settings";
 import { useMinuteClock } from "@/lib/time";
 import { IconButton, Ring } from "@/ui";
-import { shelfRowClassName } from "./shelfClassNames";
+import { shelfRowClassName, shelfSectionClassName } from "./shelfClassNames";
 
 /** How much of a window is used before the composer says so. */
 const WARN_AT = 0.8;
@@ -67,21 +67,23 @@ function Warning({ provider, model }: { provider: Provider; model: Model | undef
     const reset = resetsIn(top.resetsAt, now);
 
     return (
-        <div role="status" className={shelfRowClassName}>
-            <Ring fraction={top.used} className={TONE_TEXT[usageTone(top.used)]} />
-            <button
-                type="button"
-                onClick={() => settings.open("providers")}
-                className="group/limit flex min-w-0 flex-1 items-baseline justify-between gap-3 rounded-sm text-left outline-none"
-            >
-                <span className="truncate text-text tabular-nums group-hover/limit:underline group-focus-visible/limit:underline">
-                    {text}
-                </span>
-                {reset && <span className="shrink-0 text-xs text-muted tabular-nums">{reset}</span>}
-            </button>
-            <IconButton label="Dismiss" side="top" onClick={() => useDismissed.setState({ [key]: true })}>
-                <XIcon className="size-3.5" />
-            </IconButton>
+        <div className={shelfSectionClassName}>
+            <div role="status" className={shelfRowClassName}>
+                <Ring fraction={top.used} className={TONE_TEXT[usageTone(top.used)]} />
+                <button
+                    type="button"
+                    onClick={() => settings.open("providers")}
+                    className="group/limit flex min-w-0 flex-1 items-baseline justify-between gap-3 rounded-sm text-left outline-none"
+                >
+                    <span className="truncate text-text tabular-nums group-hover/limit:underline group-focus-visible/limit:underline">
+                        {text}
+                    </span>
+                    {reset && <span className="shrink-0 text-xs text-muted tabular-nums">{reset}</span>}
+                </button>
+                <IconButton label="Dismiss" side="top" onClick={() => useDismissed.setState({ [key]: true })}>
+                    <XIcon className="size-3.5" />
+                </IconButton>
+            </div>
         </div>
     );
 }

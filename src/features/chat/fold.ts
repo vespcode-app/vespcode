@@ -174,9 +174,9 @@ function replace(parts: MessagePart[], index: number, part: MessagePart): Messag
     return next;
 }
 
-/** The question or approval the reply waits on, if any: the latest unanswered. */
-export function pendingInput(parts: MessagePart[]): InputPart | undefined {
-    return parts.findLast((p): p is InputPart => p.kind === "input" && !p.resolved);
+/** The approvals, questions and plans the reply waits on, in the order they were asked. */
+export function pendingInputs(parts: MessagePart[]): InputPart[] {
+    return parts.filter((p): p is InputPart => p.kind === "input" && !p.resolved);
 }
 
 /**

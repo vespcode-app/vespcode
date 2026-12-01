@@ -12,6 +12,7 @@ import type {
     Message,
     MessagesUpdate,
     NewWorktree,
+    SecretRequest,
     Session,
     SlashCommand,
     TurnCheckpoint,
@@ -26,7 +27,8 @@ import { DEV_COMPACT_SOON_MS, devCompact, type DevCompact } from "./devCompactio
  * `bun run dev`'s stand-in for the engine: chats and messages in memory
  * (seeded with a few, so the sidebar has something to show), turns
  * scripted. A prompt asking for a plan, a question or (outside full access)
- * a command waits on the matching card; one for subagents starts several. `?compact=<state>` adds a chat in
+ * a command waits on it, as does one for a secret ("everything" asks for
+ * those at once); one for subagents starts several. `?compact=<state>` adds a chat in
  * that state of compaction (`devCompaction.ts`).
  */
 
@@ -40,7 +42,7 @@ const unrestored = new Map<string, TurnCheckpoint[]>();
 const sessions = new Map<string, Session>();
 const timers = new Map<string, number>();
 /** What each running turn still has to play, and what it waits on. */
-const scripts = new Map<string, { reply: string; events: AgentEvent[]; waiting?: string; hold?: number }>();
+const scripts = new Map<string, { reply: string; events: AgentEvent[]; waiting: string[]; hold?: number }>();
 const chatSinks = new Set<Sink<ChatsUpdate>>();
 const messageSinks = new Map<string, Set<Sink<MessagesUpdate>>>();
 const urls = new Map<string, string>();
@@ -257,7 +259,7 @@ const ask = (requestId: string, request: InputRequest): AgentEvent => ({ type: "
 /**
  * A scripted turn: a thought, a run of tool calls (reads, edits, a command),
  * a subagent, then a reply with links and the prompt echoed. Asking for a
- * plan, a question or (outside full access) a command adds its card.
+ * plan, a question, a secret or (outside full access) a command waits on it.
  */
 function script(prompt: string, chat: Chat): AgentEvent[] {
     const { config, context } = chat;
@@ -293,7 +295,8 @@ function script(prompt: string, chat: Chat): AgentEvent[] {
         call("r1", { kind: "readFile", path: "src/main.tsx" }),
         result("r1", '     1→import { createRoot } from "react-dom/client";\n     2→import { App } from "./App";\n')
     ];
-    if (lower.includes("question") || lower.includes("ask")) {
+    const everything = lower.includes("everything");
+    if (everything || lower.includes("question") || lower.includes("ask")) {
         events.push(
             ask("q", {
                 kind: "questions",
@@ -317,6 +320,26 @@ function script(prompt: string, chat: Chat): AgentEvent[] {
                     }
                 ]
             })
+        );
+    }
+    if (everything || lower.includes("secret")) {
+        events.push(
+            call("k1", {
+                kind: "mcp",
+                server: "vespcode",
+                tool: "request_secret",
+                input: {
+                    label: "Tailscale auth key",
+                    reason: "To join the build machine to your tailnet. Make a reusable key at https://login.tailscale.com/admin/settings/keys.",
+                    placeholder: "tskey-auth-…"
+                }
+            })
+        );
+    }
+    if (everything) {
+        const push = { kind: "exec", command: "bunx drizzle-kit push --config drizzle.staging.ts --strict" } as const;
+        events.push(
+            ask("x0", { kind: "approval", title: "Run command", call: push, reason: "Publishes the migration to the staging database." })
         );
     }
     events.push(
@@ -409,6 +432,12 @@ function feed(chatId: string, replyId: string, event: AgentEvent) {
     emitMessages(chatId, { kind: "upsert", message: { ...reply } });
 }
 
+/** The secret a `request_secret` call asks for. */
+function secretOf(event: AgentEvent): SecretRequest | undefined {
+    if (event.type !== "toolCall" || event.call.kind !== "mcp" || event.call.tool !== "request_secret") return undefined;
+    return { id: event.id, ...(event.call.input as { label: string; reason: string; placeholder?: string }) };
+}
+
 /** Plays the chat's script a tick at a time until it ends or asks something. */
 function play(chatId: string) {
     const turn = scripts.get(chatId);
@@ -423,8 +452,18 @@ function play(chatId: string) {
             feed(chatId, turn.reply, event);
             if (event.type === "compaction" && event.status === "running") turn.hold = COMPACTION_TICKS;
             if (event.type === "inputRequested") {
-                turn.waiting = event.requestId;
+                turn.waiting.push(event.requestId);
                 setSession(chatId, { asking: true });
+            }
+            const secret = secretOf(event);
+            if (secret) {
+                turn.waiting.push(secret.id);
+                setSession(chatId, { secrets: [...sessionOf(chatId).secrets, secret] });
+            }
+            // What's asked together waits together.
+            const following = turn.events[0];
+            const more = following && (following.type === "inputRequested" || secretOf(following));
+            if (turn.waiting.length && !more) {
                 window.clearInterval(timers.get(chatId));
                 timers.delete(chatId);
             }
@@ -451,7 +490,7 @@ function finish(chatId: string, status: "completed" | "interrupted") {
     emitChats({ kind: "turnEnded", chatId, status });
     const session = sessionOf(chatId);
     const held = session.held && status === "interrupted";
-    setSession(chatId, { working: false, asking: false, held });
+    setSession(chatId, { working: false, asking: false, held, secrets: [] });
     const [next, ...rest] = session.queued;
     if (next && !held) {
         setSession(chatId, { queued: rest });
@@ -486,7 +525,7 @@ function start(chatId: string, prompt: string, attachments: Attachment[]) {
             save({ ...chat, title });
         }, 700);
     }
-    scripts.set(chatId, { reply: reply.id, events: script(prompt, chat) });
+    scripts.set(chatId, { reply: reply.id, events: script(prompt, chat), waiting: [] });
     play(chatId);
 }
 
@@ -603,10 +642,11 @@ export const dev = {
 
     answer(chatId: string, requestId: string, response: InputResponse) {
         const turn = scripts.get(chatId);
-        if (!turn || turn.waiting !== requestId) return;
-        turn.waiting = undefined;
-        setSession(chatId, { asking: false });
+        if (!turn?.waiting.includes(requestId)) return;
+        turn.waiting = turn.waiting.filter((id) => id !== requestId);
         feed(chatId, turn.reply, { type: "inputResolved", requestId, response });
+        const { secrets } = sessionOf(chatId);
+        setSession(chatId, { asking: turn.waiting.some((id) => !secrets.some((s) => s.id === id)) });
         const refused =
             (response.kind === "approval" && response.decision === "deny") ||
             (response.kind === "plan" && !response.approve);
@@ -614,7 +654,19 @@ export const dev = {
         if (refused) {
             turn.events = words("textDelta", response.kind === "plan" ? "Keeping to the plan stage." : "Skipped that, as asked.");
         }
-        play(chatId);
+        if (!turn.waiting.length) play(chatId);
+    },
+
+    answerSecret(id: string, value: string | null) {
+        for (const [chatId, turn] of scripts) {
+            if (!turn.waiting.includes(id)) continue;
+            turn.waiting = turn.waiting.filter((w) => w !== id);
+            setSession(chatId, { secrets: sessionOf(chatId).secrets.filter((s) => s.id !== id) });
+            const declined = value === null;
+            feed(chatId, turn.reply, result(id, declined ? "The user declined to give it." : "{}", declined));
+            if (!turn.waiting.length) play(chatId);
+            return;
+        }
     },
 
     stopTask(chatId: string, taskId: string) {

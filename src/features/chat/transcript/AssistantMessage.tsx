@@ -5,7 +5,7 @@ import type { Message, MessagePart } from "@/proto";
 import { cn } from "@/lib/cn";
 import { formatElapsed, useNow } from "@/lib/time";
 import { useSettingsStore } from "@/features/settings";
-import { pendingInput } from "../fold";
+import { pendingInputs } from "../fold";
 import { foldText } from "../find";
 import { FindNeedle, LiveTasks } from "./context";
 import { lineClassName, noteClassName, panelTransition, verbClassName } from "./line";
@@ -187,7 +187,7 @@ export function AssistantMessage({
     const firstOther = parts.findIndex((p) => !isKept(p));
     const leadCount = firstOther < 0 ? parts.length : firstOther;
 
-    const waiting = streaming && !!pendingInput(parts);
+    const waiting = streaming && pendingInputs(parts).length > 0;
     // "Final reply only" shows none of the work, so nothing there is live but the reply.
     const finalOnly = show === "final-only";
     const idle = useSettledIdle(

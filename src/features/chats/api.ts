@@ -117,9 +117,9 @@ export const chatsApi = {
             dev.answer(chatId, requestId, response)
         ),
 
-    /** The user's answer to a secret card; null declines. Goes to a private file, never the chat. */
+    /** The user's answer to a secret request; null declines. Goes to a private file, never the chat. */
     answerSecret: (id: string, value: string | null) =>
-        backend<void>("secret_answer", { id, value }, () => undefined),
+        backend<void>("secret_answer", { id, value }, () => dev.answerSecret(id, value)),
 
     stopTask: (chatId: string, taskId: string) =>
         backend<void>("chat_stop_task", { chatId, taskId }, () => dev.stopTask(chatId, taskId)),

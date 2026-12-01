@@ -195,6 +195,12 @@
         background-color: color-mix(in srgb, var(--warning) 65%, transparent);
     }
 
+    /* WebView2's own reveal and clear buttons: the app's stand in for them. */
+    input::-ms-reveal,
+    input::-ms-clear {
+        display: none;
+    }
+
     button:not(:disabled),
     [role="button"]:not([aria-disabled="true"]) {
         cursor: pointer;
