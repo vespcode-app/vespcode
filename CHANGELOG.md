@@ -22,10 +22,14 @@ without a closing full stop.
 - Code blocks in replies lose their header, and Copy shows on hover
 - Tables in replies are plain rows, and wide ones scroll sideways
 - The idle compact notice no longer has a tooltip
+- Back and forward are Alt+Left and Alt+Right on new installs
 
 ### Fixed
 
 - Chats keep their scroll position when you switch tabs
+- A chat scrolled to its end stays there when resized
+- Long tooltips no longer widen the window
+- Model names no longer vanish in narrow composers
 
 ## 0.3.0 — 2026-11-29
 
