@@ -5,8 +5,6 @@ import {
     ArrowSquareOutIcon,
     CaretRightIcon,
     CheckIcon,
-    CircleIcon,
-    CircleNotchIcon,
     CopyIcon,
     FileIcon as FileGlyph,
     MagnifyingGlassIcon,
@@ -31,6 +29,7 @@ import { fullPath, resolveFileRef } from "./filePaths";
 import { Markdown } from "./Markdown";
 import { Shown } from "./Shown";
 import { ThoughtIcon } from "./ThoughtIcon";
+import { TodoList } from "./TodoList";
 import {
     blockClassName,
     codeTargetClassName,
@@ -622,33 +621,9 @@ function invocationOf(part: ToolPart, cwd: string | undefined): string {
 function CallBody({ part }: { part: ToolPart }): ReactNode {
     const cwd = use(ChatCwd);
     const call = part.call;
-    if (call.kind === "todo") {
-        return (
-            <ul className={cn(blockClassName, "flex flex-col gap-1 text-xs")}>
-                {call.items.map((item, i) => (
-                    <li key={i} className="flex items-start gap-2">
-                        {item.status === "completed" ? (
-                            <CheckIcon className="mt-0.5 size-3 shrink-0 text-success" weight="bold" />
-                        ) : item.status === "inProgress" ? (
-                            <CircleNotchIcon className="mt-0.5 size-3 shrink-0 text-text/80" weight="bold" />
-                        ) : (
-                            <CircleIcon className="mt-0.5 size-3 shrink-0 text-muted/50" />
-                        )}
-                        <span
-                            className={cn(
-                                item.status === "completed"
-                                    ? "text-muted/85 line-through"
-                                    : item.status === "inProgress"
-                                      ? "text-text"
-                                      : "text-muted"
-                            )}
-                        >
-                            {item.text}
-                        </span>
-                    </li>
-                ))}
-            </ul>
-        );
+    // A refused list wasn't kept: what's wrong with it shows instead.
+    if (call.kind === "todo" && !part.isError) {
+        return <TodoList items={call.items} className={cn(blockClassName, "gap-1 text-xs")} />;
     }
     const change = changeOf(part);
     if (change && !part.isError) return <DiffView change={change} className="mt-0.5 mb-2" />;

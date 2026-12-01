@@ -341,6 +341,15 @@ function script(prompt: string, chat: Chat): AgentEvent[] {
             })
         );
     }
+    // Asking for todos keeps a list as the turn goes; "unfinished" ends before it's done.
+    const steps = ["Read the sidebar and what mounts it", "Add the collapse action", "Remember it across launches", "Run lint and build"];
+    const todo = (id: string, at: number) => {
+        const status = (i: number) => (i < at ? "completed" : i === at ? "inProgress" : "pending");
+        const items = steps.map((text, i) => ({ text, status: status(i) }) as const);
+        return [call(id, { kind: "todo", items }), result(id, "Updated.")];
+    };
+    const todos = everything || lower.includes("todo");
+    if (todos) events.push(...todo("td0", 0), ...words("reasoningDelta", "Starting with what's there. "), ...todo("td1", 1));
     if (everything || lower.includes("secret")) {
         events.push(
             call("k1", {
@@ -383,6 +392,10 @@ function script(prompt: string, chat: Chat): AgentEvent[] {
     events.push(
         result("x1", "Found 0 warnings and 0 errors.\nFinished in 52ms on 64 files.")
     );
+    if (todos) {
+        events.push(...todo("td2", 2));
+        if (!lower.includes("unfinished")) events.push(...todo("td3", 3), ...todo("td4", 4));
+    }
     // Asking for subagents starts a few at once: one fails, the rest finish in turn.
     if (lower.includes("subagents")) {
         const tasks = ["Map the store", "Review the terminal", "Find unused settings", "Audit the keybindings", "Check the migration", "Trace the checkpoints"];

@@ -19,6 +19,7 @@ without a closing full stop.
 - Restore files to before any prompt, and take it back
 - Checkpoints go with their chat, or after 30 days (a chat's latest stays)
 - The agent is told which files you undid or restored
+- An agent's todo list shows above the composer as it works
 - Keep computer awake, in Settings › General: no sleep while agents work
 
 ### Changed

@@ -42,6 +42,8 @@ import { autoCompactAt, isStaleForCompact, useCompactionSettings } from "./compa
 import { IdleCompactNotice } from "./IdleCompactNotice";
 import { QueueShelf } from "./QueueShelf";
 import { SubagentView } from "./SubagentView";
+import { currentTodos } from "./todos";
+import { TodoShelf } from "./TodoShelf";
 
 const LANE_WIDTHS: Record<TranscriptWidth, string> = {
     narrow: "40rem",
@@ -85,6 +87,7 @@ export function ChatView() {
     const [config, setConfig] = useChatConfig();
     const lastReply = messages.findLast((m) => m.role === "assistant");
     const waiting = lastReply?.status === "streaming" ? pendingInputs(lastReply.parts) : [];
+    const todos = currentTodos(messages);
     // The subagent thread shown in place of the chat's, if any.
     const openSpawn = pane.subagent.at(-1);
 
@@ -165,6 +168,7 @@ export function ChatView() {
                     </ChatCwd>
                 )}
                 <UsageWarning config={config} />
+                {chat && todos && <TodoShelf key={`todos:${chat.id}`} todos={todos} working={busy} />}
                 {session && (
                     <QueueShelf
                         key={session.chatId}
