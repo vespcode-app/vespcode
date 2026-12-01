@@ -208,12 +208,13 @@ export function ChatView() {
 
     // Nothing to show yet: the composer sits centred under a heading. A chat
     // still opening keeps the layout that was up, so the composer never
-    // blinks out between the two.
+    // blinks out between the two; one opening in a new pane has none to keep,
+    // so it starts as it will be: centred only if it was never prompted.
     const wantCentred = !pendingSetup && messages.length === 0;
-    const settled = !!pendingSetup || !chat || loaded;
+    const settled = !!pendingSetup || !pane.chatId || loaded;
     // A chat whose messages haven't come: placeholders where they will be.
     const opening = !!chat && (holdLoading("chat") || (!loaded && messages.length === 0));
-    const [centred, setCentred] = useState(wantCentred);
+    const [centred, setCentred] = useState(wantCentred && (settled || (!!chat && chat.lastMessageAt == null)));
     const compact = useSettingsStore((s) => s.settings.chat.compactTranscript);
     const width = useSettingsStore((s) => s.settings.chat.transcriptWidth);
     const bottomRef = useRef<HTMLDivElement>(null);
