@@ -19,8 +19,12 @@ export type PanelTab = {
     dirty?: boolean;
     /** A file tab's file: `path` relative to `cwd`, `/`-separated. */
     file?: { cwd: string; path: string };
-    /** A diff tab's folder: its checkout's uncommitted changes, or with `chatId` what that chat's latest turn changed there. */
-    diff?: { cwd: string; chatId?: string };
+    /**
+     * A diff tab's folder: its checkout's uncommitted changes, or with
+     * `chatId` what a turn of that chat changed there: the one `messageId`
+     * replies in, else the latest.
+     */
+    diff?: { cwd: string; chatId?: string; messageId?: string };
     /** An output tab's background shell: chat `chatId`'s task, the file its output goes to, what it runs. */
     output?: { chatId: string; taskId: string; path: string; command?: string };
     /** A history tab's folder: its checkout's commits. */
@@ -46,10 +50,10 @@ type PanelTabsState = {
 };
 
 /**
- * Whether a tab comes back after a restart. Not a background shell's output
- * or a chat's last turn: what they show is gone by then.
+ * Whether a tab comes back after a restart. Not a background shell's output:
+ * what it shows is gone by then.
  */
-const kept = (tab: PanelTab) => tab.kind !== "output" && !tab.diff?.chatId;
+const kept = (tab: PanelTab) => tab.kind !== "output";
 
 /**
  * The tabs are saved on this device and come back after a restart, each

@@ -1,6 +1,6 @@
 //! vespcode-store — VespCode's durable state, under one data directory:
 //!
-//! - `vespcode.db` (SQLite): chats and messages. Each row keeps the proto type
+//! - `vespcode.db` (SQLite): chats, messages and turns' checkpoints. Each row keeps the proto type
 //!   as JSON, plus the columns queries need.
 //! - `journals/{chatId}.jsonl`: every event of every run, as it arrived
 //!   (see [`journal`]).
@@ -58,6 +58,14 @@ const MIGRATIONS: &[&str] = &[r#"
     );
     CREATE INDEX messages_by_chat ON messages(chat_id);
     CREATE INDEX messages_by_status ON messages(status);
+"#, r#"
+    -- A turn's checkpoint, by its reply; `data` is the engine's.
+    CREATE TABLE checkpoints (
+        message_id TEXT PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
+        chat_id TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+        data TEXT NOT NULL
+    );
+    CREATE INDEX checkpoints_by_chat ON checkpoints(chat_id);
 "#];
 
 pub struct Store {
@@ -309,6 +317,36 @@ impl Store {
             dirty: false,
         };
         Ok((turn, chat))
+    }
+
+    // Checkpoints
+
+    /// Saves what's kept of the turn `message_id` replies in; a saved one
+    /// keeps its place.
+    pub fn save_checkpoint(&self, chat_id: &str, message_id: &str, data: &impl serde::Serialize) -> Result<()> {
+        self.db().execute(
+            "INSERT INTO checkpoints (message_id, chat_id, data) VALUES (?1, ?2, ?3)
+             ON CONFLICT(message_id) DO UPDATE SET data = excluded.data",
+            params![message_id, chat_id, serde_json::to_string(data)?],
+        )?;
+        Ok(())
+    }
+
+    /// The chat's, with the replies they're of, oldest first.
+    pub fn checkpoints<T: serde::de::DeserializeOwned>(&self, chat_id: &str) -> Result<Vec<(String, T)>> {
+        let db = self.db();
+        let mut statement = db.prepare("SELECT message_id, data FROM checkpoints WHERE chat_id = ?1 ORDER BY rowid")?;
+        let rows = statement.query_map([chat_id], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)))?;
+        rows.map(|row| {
+            let (message_id, data) = row?;
+            Ok((message_id, serde_json::from_str(&data)?))
+        })
+        .collect()
+    }
+
+    /// Every chat's.
+    pub fn all_checkpoints<T: serde::de::DeserializeOwned>(&self) -> Result<Vec<T>> {
+        query_json(&self.db(), "SELECT data FROM checkpoints", [])
     }
 
     // Attachments

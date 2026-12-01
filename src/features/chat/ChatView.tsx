@@ -1,10 +1,11 @@
 import { Fragment, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import type { Attachment, BackgroundTask, ChatConfig, Handoff, HandoffMode, Message } from "@/proto";
+import type { Attachment, BackgroundTask, ChatConfig, Handoff, HandoffMode, Message, TurnCheckpoint } from "@/proto";
 import { cn } from "@/lib/cn";
 import { holdLoading } from "@/lib/devLoading";
 import { useMinuteClock } from "@/lib/time";
 import { useChatPane, usePaneChat } from "@/features/chats/pane";
 import { useChatsStore, useSession, useWorking, workDir } from "@/features/chats/store";
+import { RestoreDialog, type RestoreRequest } from "@/features/changes";
 import { Composer, ContextMeter, Shelf, UsageWarning, useCommands, useComposerStore, type CompactAction } from "@/features/composer";
 import { WorkspacePicker } from "@/features/git";
 import { harnessOf } from "@/features/models";
@@ -18,6 +19,7 @@ import { AssistantMessage } from "./transcript/AssistantMessage";
 import { ChatCwd, KnownFiles, LiveTasks } from "./transcript/context";
 import { foldPath, fullPath, parseFileRef, resolveFileRef } from "./transcript/filePaths";
 import { pathOf } from "./transcript/tools";
+import type { ReplyTurn } from "./transcript/TurnChanges";
 import { UserMessage } from "./transcript/UserMessage";
 import { answer, queue, send, stop, useTranscript } from "./store";
 import { setups, useChatSetup, useDraftSetup, type WorktreeSetup } from "./setup";
@@ -55,7 +57,7 @@ const MORPH_MS = 320;
 export function ChatView() {
     const pane = useChatPane();
     const chat = usePaneChat();
-    const { messages, loaded } = useTranscript(pane.chatId);
+    const { messages, checkpoints, loaded } = useTranscript(pane.chatId);
     const busy = useWorking(chat?.id);
     const session = useSession(chat?.id);
     const newChatCwd = useChatsStore((s) => s.newChatCwd);
@@ -69,6 +71,8 @@ export function ChatView() {
     const making = !chat && !!draftSetup && !draftSetup.error;
     const failedSetup = !chat ? draftSetup?.error && draftSetup : undefined;
     const known = useMemo(() => knownFiles(messages, cwd), [messages, cwd]);
+    const turns = useMemo(() => turnsOf(chat?.id, checkpoints), [chat?.id, checkpoints]);
+    const [restore, setRestore] = useState<RestoreRequest | null>(null);
     const [config, setConfig] = useChatConfig();
     const lastReply = messages.findLast((m) => m.role === "assistant");
     const waiting = lastReply?.status === "streaming" ? pendingInput(lastReply.parts) : undefined;
@@ -301,7 +305,13 @@ export function ChatView() {
                                         <MessageView
                                             message={message}
                                             onFork={chat ? () => forkChat(chat, message.id) : undefined}
-                                            turnOf={at === messages.length - 1 ? chat?.id : undefined}
+                                            turn={turns.byReply.get(message.id)}
+                                            onRestore={
+                                                chat && turns.prompts.has(message.id)
+                                                    ? () => setRestore({ chatId: chat.id, cwd, promptId: message.id })
+                                                    : undefined
+                                            }
+                                            restoreBlocked={busy}
                                         />
                                         {/* The chat's worktree, under its first prompt. */}
                                         {at === 0 && chat?.worktree && (
@@ -345,6 +355,7 @@ export function ChatView() {
             )}
             {centred && <div className="flex-1" />}
             {centred && !chat && <AgentUpdates />}
+            <RestoreDialog request={restore} onClose={() => setRestore(null)} />
         </div>
     );
 }
@@ -398,6 +409,19 @@ function PendingPrompt({ setup }: { setup: WorktreeSetup }) {
     return <MessageView message={message} />;
 }
 
+/** A chat's turns with checkpoints: by their replies, and the prompts that started them. */
+function turnsOf(chatId: string | undefined, checkpoints: TurnCheckpoint[]) {
+    const byReply = new Map<string, ReplyTurn>();
+    const prompts = new Set<string>();
+    checkpoints.forEach((checkpoint, at) => {
+        if (!chatId) return;
+        const latest = at === checkpoints.length - 1;
+        byReply.set(checkpoint.messageId, { chatId, checkpoint, number: at + 1, latest });
+        if (checkpoint.promptId) prompts.add(checkpoint.promptId);
+    });
+    return { byReply, prompts };
+}
+
 /** Every file the chat's agent read or changed, by `foldPath` of its absolute path. */
 function knownFiles(messages: Message[], cwd: string): Set<string> {
     const known = new Set<string>();
@@ -416,19 +440,24 @@ function knownFiles(messages: Message[], cwd: string): Set<string> {
 function MessageView({
     message,
     onFork,
-    turnOf
+    turn,
+    onRestore,
+    restoreBlocked
 }: {
     message: Message;
     onFork?: () => unknown;
-    /** The chat this is the latest message of. */
-    turnOf?: string;
+    /** The turn a reply is of. */
+    turn?: ReplyTurn;
+    /** Puts the files back to how a prompt found them. */
+    onRestore?: () => void;
+    restoreBlocked?: boolean;
 }) {
     return message.role === "user" ? (
         // A turn starts here, for the minimap.
         <div data-turn={message.id} className="flex flex-col">
-            <UserMessage message={message} />
+            <UserMessage message={message} onRestore={onRestore} restoreBlocked={restoreBlocked} />
         </div>
     ) : (
-        <AssistantMessage message={message} onFork={onFork} turnOf={turnOf} />
+        <AssistantMessage message={message} onFork={onFork} turn={turn} />
     );
 }

@@ -1,11 +1,11 @@
 import { useRef, useState, type ReactNode } from "react";
-import { CaretDownIcon } from "@phosphor-icons/react";
+import { ArrowUUpLeftIcon, CaretDownIcon } from "@phosphor-icons/react";
 import type { Message } from "@/proto";
 import { AttachmentChip, isImage, useImageViewer } from "@/features/chats";
 import { findTags, TagChip, tagPieces } from "@/features/composer";
 import { cn } from "@/lib/cn";
 import { useResizeObserver } from "@/lib/useResizeObserver";
-import { CopyButton } from "./ReplyAction";
+import { CopyButton, ReplyAction } from "./ReplyAction";
 import { messageText } from "./text";
 
 /** Height (px) past which a prompt is collapsed: five lines at `leading-6`. */
@@ -53,14 +53,25 @@ function Collapsible({ children }: { children: ReactNode }) {
 /**
  * What the user sent, as a bubble on the right, with the files sent along
  * above it; a long prompt is collapsed to five lines until expanded.
+ * Given `onRestore`, it offers to put the files back to how it found them
+ * (not while `restoreBlocked`).
  */
-export function UserMessage({ message }: { message: Message }) {
+export function UserMessage({
+    message,
+    onRestore,
+    restoreBlocked = false
+}: {
+    message: Message;
+    onRestore?: () => void;
+    /** The agent is working: its edits would land on files half put back. */
+    restoreBlocked?: boolean;
+}) {
     const text = messageText(message);
     const attachments = message.attachments ?? [];
     const viewer = useImageViewer(attachments);
     if (!text.trim() && attachments.length === 0) return null;
     return (
-        <div className="flex max-w-[75%] flex-col items-end gap-1.5 self-end">
+        <div className="group/user flex max-w-[75%] flex-col items-end gap-1.5 self-end">
             {attachments.length > 0 && (
                 <div className="flex flex-wrap justify-end gap-1.5">
                     {attachments.map((attachment) => (
@@ -74,17 +85,33 @@ export function UserMessage({ message }: { message: Message }) {
             )}
             {viewer.viewer}
             {text.trim() && (
-                <div className="group/user flex max-w-full flex-col items-end">
-                    <div className="max-w-full rounded-2xl rounded-br-md bg-raised px-3 py-1.5 text-sm leading-6 wrap-anywhere compact:py-1 compact:leading-5 whitespace-pre-wrap text-text">
-                        <Collapsible>
-                            {tagPieces(text, findTags(text)).map((piece, i) =>
-                                "tag" in piece ? <TagChip key={i} tag={piece.tag} /> : piece.text
-                            )}
-                        </Collapsible>
-                    </div>
-                    <div className="mt-1 flex h-6 items-center opacity-0 transition-opacity group-hover/user:opacity-100 has-focus-visible:opacity-100">
-                        <CopyButton text={text} />
-                    </div>
+                <div className="max-w-full rounded-2xl rounded-br-md bg-raised px-3 py-1.5 text-sm leading-6 wrap-anywhere compact:py-1 compact:leading-5 whitespace-pre-wrap text-text">
+                    <Collapsible>
+                        {tagPieces(text, findTags(text)).map((piece, i) =>
+                            "tag" in piece ? <TagChip key={i} tag={piece.tag} /> : piece.text
+                        )}
+                    </Collapsible>
+                </div>
+            )}
+            {(text.trim() || onRestore) && (
+                <div className="-mt-0.5 flex h-6 items-center gap-0.5 opacity-0 transition-opacity group-hover/user:opacity-100 has-focus-visible:opacity-100">
+                    {onRestore && (
+                        <ReplyAction
+                            tooltip={
+                                restoreBlocked
+                                    ? "Restore files once the agent finishes"
+                                    : "Restore files to before this prompt"
+                            }
+                            aria-label="Restore files to before this prompt"
+                            // Not `disabled`: the tooltip says why.
+                            aria-disabled={restoreBlocked}
+                            onClick={restoreBlocked ? undefined : onRestore}
+                            className={cn("size-6", restoreBlocked && "opacity-50")}
+                        >
+                            <ArrowUUpLeftIcon className="size-3.5" />
+                        </ReplyAction>
+                    )}
+                    {text.trim() && <CopyButton text={text} />}
                 </div>
             )}
         </div>

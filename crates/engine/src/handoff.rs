@@ -139,6 +139,7 @@ impl Engine {
                 return Err(error.into());
             }
         };
+        self.copy_checkpoints(&source.id, &chat.id, &messages, &copies).await;
         let handoff = Handoff {
             from_chat_id: Some(source.id.clone()),
             after_message_id: copies.last().map(|m| m.id.clone()),

@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use vespcode_git::GitError;
+use vespcode_git::{Checkpoints, GitError};
 use vespcode_harness::{Harness, HarnessError, RunHandle};
 use vespcode_proto::{
     AgentEvent, Attachment, BackgroundTask, BackgroundTaskKind, Chat, ChatConfig, ChatsUpdate, ContextWindow, DoneStatus,
@@ -26,17 +26,17 @@ use vespcode_proto::{
     Session, WorktreeStep, has_running_spawn, has_spawn,
 };
 use vespcode_store::{Store, StoreError, Turn, new_id, now_ms};
-use tokio::sync::{mpsc, watch};
+use tokio::sync::mpsc;
 
 mod agents;
 mod branches;
+mod checkpoints;
 mod handoff;
 mod queue;
 mod text_runs;
 mod titles;
-mod turn_changes;
 
-use turn_changes::TurnBase;
+use checkpoints::CheckpointState;
 
 pub use agents::{ChildAgent, ChildState, ChildStatus, MAX_WORKING_CHILDREN};
 
@@ -84,8 +84,10 @@ pub enum EngineError {
     NotRunning,
     #[error("Wait for the agent to finish first.")]
     Busy,
-    #[error("This turn's changes aren't recorded any more.")]
-    NoTurnSnapshot,
+    #[error("Another chat is working in this folder; wait for it to finish first.")]
+    FolderBusy,
+    #[error("There's no checkpoint of this turn.")]
+    NoCheckpoint,
     #[error("Send a prompt first.")]
     NothingToHandOff,
     #[error(transparent)]
@@ -116,9 +118,8 @@ pub struct Hooks {
     /// Where new worktrees go and how they're named; read as each is made
     /// (and as a worktree chat is deleted).
     pub worktrees: Box<dyn Fn() -> WorktreeOptions + Send + Sync>,
-    /// Where the checkout snapshots taken as turns start keep their objects;
-    /// what earlier launches left there is swept.
-    pub turn_snapshots: PathBuf,
+    /// Where turns' checkpoints keep their files.
+    pub checkpoints: PathBuf,
 }
 
 /// What a text run runs on.
@@ -188,6 +189,7 @@ pub struct Engine {
 struct Shared {
     store: Store,
     hooks: Hooks,
+    checkpoints: Checkpoints,
     state: Mutex<State>,
     /// VespCode's own MCP server, launched beside each chat's agent.
     mcp: Mutex<Option<McpServer>>,
@@ -209,9 +211,7 @@ struct State {
     /// own: its agent, still expecting to hear of it, is told with the next
     /// prompt.
     lost: HashMap<String, Vec<String>>,
-    /// Each chat's checkout as its latest prompted turn found it, since
-    /// launch: what that turn's changes are read against.
-    turn_bases: HashMap<String, watch::Receiver<TurnBase>>,
+    checkpoints: CheckpointState,
 }
 
 struct Live {
@@ -293,15 +293,14 @@ impl Engine {
         let engine = Self {
             shared: Arc::new(Shared {
                 store,
+                checkpoints: Checkpoints::new(hooks.checkpoints.clone()),
                 hooks,
                 state: Mutex::default(),
                 mcp: Mutex::default(),
             }),
         };
         engine.recover_handoffs();
-        // Earlier launches' turn snapshots: unreachable now.
-        let snapshots = engine.shared.hooks.turn_snapshots.clone();
-        std::thread::spawn(move || vespcode_git::sweep_turn_snapshots(&snapshots));
+        engine.sweep_checkpoints();
         engine
     }
 
@@ -479,7 +478,7 @@ impl Engine {
         state.sessions.remove(chat_id);
         state.summarizing.remove(chat_id);
         state.lost.remove(chat_id);
-        state.turn_bases.remove(chat_id);
+        state.checkpoints.forget(chat_id);
         self.store().delete_chat(chat_id)?;
         state.watchers.chats(ChatsUpdate::Removed { id: chat_id.into() });
         // A handoff shares its worktree: it stays while another chat works in it.
@@ -552,9 +551,6 @@ impl Engine {
         let (mut turn, chat) = self.store().start_turn(chat_id, prompt.as_deref(), attachments)?;
         // The last turn's guess at this prompt is spent.
         state.update_session(chat_id, |s| s.suggestion = None);
-        if prompt.is_some() {
-            self.snapshot_turn(state, &chat);
-        }
         let State {
             runs,
             sessions,
@@ -562,6 +558,7 @@ impl Engine {
             next_run,
             titling,
             lost,
+            checkpoints,
             ..
         } = &mut *state;
         for message in turn.user.iter().chain([&turn.assistant]) {
@@ -577,6 +574,7 @@ impl Engine {
 
         let Some(mut prompt) = prompt else {
             // The agent's own turn: its run is live.
+            self.begin_checkpoint(checkpoints, &chat, &turn);
             if let Some(live) = runs.get_mut(chat_id) {
                 live.turn = Some(turn);
                 live.stopped = false;
@@ -618,16 +616,6 @@ impl Engine {
             }
         }
 
-        if let Some(live) = runs.get_mut(chat_id)
-            && live.handle.send(prompt.clone(), paths.clone())
-        {
-            live.turn = Some(turn);
-            live.stopped = false;
-            delivered(self, watchers);
-            state.update_session(chat_id, |s| s.working = true);
-            return Ok(());
-        }
-
         // Its folder may have been deleted since; bring it back first.
         if let Some(worktree) = &chat.worktree
             && let Err(error) = vespcode_git::restore_worktree(Path::new(&chat.cwd), worktree)
@@ -636,6 +624,25 @@ impl Engine {
             self.fail_turn(watchers, &mut turn, message);
             return Ok(());
         }
+        self.begin_checkpoint(checkpoints, &chat, &turn);
+        let restored = checkpoints.restored_note(chat_id, &prompt);
+        if let Some(note) = &restored {
+            prompt = format!("{note}\n\n{prompt}");
+        }
+
+        if let Some(live) = runs.get_mut(chat_id)
+            && live.handle.send(prompt.clone(), paths.clone())
+        {
+            live.turn = Some(turn);
+            live.stopped = false;
+            delivered(self, watchers);
+            if restored.is_some() {
+                checkpoints.told(chat_id);
+            }
+            state.update_session(chat_id, |s| s.working = true);
+            return Ok(());
+        }
+
         if let Some(lost) = lost.remove(chat_id) {
             prompt = format!("{}\n\n{prompt}", lost_work_note(&lost));
         }
@@ -672,9 +679,15 @@ impl Engine {
                 );
                 tokio::spawn(self.clone().pump(chat_id.into(), id, run.events));
                 delivered(self, watchers);
+                if restored.is_some() {
+                    checkpoints.told(chat_id);
+                }
                 state.update_session(chat_id, |s| s.working = true);
             }
-            Err(error) => self.fail_turn(watchers, &mut turn, error.to_string()),
+            Err(error) => {
+                self.fail_turn(watchers, &mut turn, error.to_string());
+                self.end_checkpoint(checkpoints, chat_id, &turn.assistant.id);
+            }
         }
         Ok(())
     }
@@ -776,6 +789,7 @@ impl Engine {
         // The driver ends a turn the process died in; this is a fallback.
         if let Some(mut turn) = live.turn {
             self.fail_turn(&mut state.watchers, &mut turn, "The agent exited unexpectedly.".into());
+            self.end_checkpoint(&mut state.checkpoints, &chat_id, &turn.assistant.id);
         }
         for mut last in live.ended {
             let _ = self.store().flush(&mut last);
@@ -864,6 +878,7 @@ impl Engine {
             runs,
             sessions,
             watchers,
+            checkpoints,
             ..
         } = &mut *state;
         let live = runs.get_mut(chat_id).expect("checked above");
@@ -887,6 +902,7 @@ impl Engine {
             return;
         }
         let ended = live.turn.take().expect("recorded into it");
+        self.end_checkpoint(checkpoints, chat_id, &ended.assistant.id);
         live.after_tool.clear();
         // Its subagents still working in the background report into it.
         if has_running_spawn(&ended.assistant.parts) {
@@ -961,8 +977,8 @@ impl Engine {
         Ok(id)
     }
 
-    /// A chat's messages, a reply being written as far as it got, then
-    /// every change to them.
+    /// A chat's messages, a reply being written as far as it got, and its
+    /// turns' checkpoints, then every change to them.
     pub fn watch_messages(
         &self,
         chat_id: &str,
@@ -978,8 +994,11 @@ impl Engine {
                 }
             }
         }
+        let checkpoints = self.turn_checkpoints(chat_id);
         let id = state.watchers.id();
-        if sink(MessagesUpdate::Snapshot { messages }) {
+        if sink(MessagesUpdate::Snapshot { messages })
+            && (checkpoints.is_empty() || sink(MessagesUpdate::Checkpoints { checkpoints }))
+        {
             state
                 .watchers
                 .messages

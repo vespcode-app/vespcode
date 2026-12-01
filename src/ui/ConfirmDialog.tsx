@@ -18,6 +18,7 @@ export function ConfirmDialog({
     onConfirm,
     onClose,
     focusCancel = false,
+    disabled = false,
     variant = "destructive",
     children
 }: {
@@ -27,6 +28,8 @@ export function ConfirmDialog({
     onConfirm: () => Promise<unknown>;
     onClose: () => void;
     focusCancel?: boolean;
+    /** There's nothing to confirm (yet). */
+    disabled?: boolean;
     variant?: "destructive" | "default";
     children?: ReactNode;
 }) {
@@ -71,6 +74,7 @@ export function ConfirmDialog({
                     <Button
                         variant={variant}
                         loading={busy}
+                        disabled={disabled}
                         onClick={() => void confirm()}
                         autoFocus={!focusCancel}
                     >

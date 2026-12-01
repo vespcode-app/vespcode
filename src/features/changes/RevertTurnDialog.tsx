@@ -1,8 +1,6 @@
-import { ConfirmDialog, FileIcon, useLastNonNull } from "@/ui";
-import { LineCounts } from "./DiffFiles";
+import { ConfirmDialog, useLastNonNull } from "@/ui";
+import { FileList } from "./FileList";
 import { revertTurn, type RevertRequest } from "./turn";
-
-const LISTED = 8;
 
 /** Asks before undoing a turn's changes. Closed while `request` is null. */
 export function RevertTurnDialog({ request, onClose }: { request: RevertRequest | null; onClose: () => void }) {
@@ -36,20 +34,9 @@ export function RevertTurnDialog({ request, onClose }: { request: RevertRequest 
                         {added > 0 && `; the ${added} it added will be deleted`}.
                     </>
                 )}{" "}
-                The agent isn't told, and this can't be undone.
+                Edits made to {one ? "it" : "them"} since go too. The agent is told with your next prompt.
             </p>
-            {!one && files.length > 0 && (
-                <ul className="mt-3 flex flex-col gap-1 text-xs">
-                    {files.slice(0, LISTED).map((f) => (
-                        <li key={f.diff.name} className="flex min-w-0 items-center gap-2">
-                            <FileIcon name={f.diff.name} className="size-3.5" />
-                            <span className="min-w-0 flex-1 truncate text-text">{f.diff.name}</span>
-                            <LineCounts additions={f.additions} deletions={f.deletions} />
-                        </li>
-                    ))}
-                    {files.length > LISTED && <li className="text-muted">and {files.length - LISTED} more</li>}
-                </ul>
-            )}
+            {!one && files.length > 0 && <FileList files={files} />}
         </ConfirmDialog>
     );
 }

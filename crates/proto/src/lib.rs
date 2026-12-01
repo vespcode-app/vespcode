@@ -52,6 +52,7 @@ mod export {
         SignInStarted::export_all(&cfg).unwrap();
         GitRepo::export_all(&cfg).unwrap();
         GitChanges::export_all(&cfg).unwrap();
+        RestorePreview::export_all(&cfg).unwrap();
         GitHistoryPage::export_all(&cfg).unwrap();
         GitCommitDetail::export_all(&cfg).unwrap();
         NewWorktree::export_all(&cfg).unwrap();

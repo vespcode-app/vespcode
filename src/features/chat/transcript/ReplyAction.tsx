@@ -4,7 +4,7 @@ import { useCopy } from "@/lib/clipboard";
 import { cn } from "@/lib/cn";
 import { Tooltip } from "@/ui";
 
-/** A button in a reply's footer (copy, fork, the turn's changes), its tooltip below it. */
+/** A button under a reply or a prompt (copy, fork, the turn's changes), its tooltip below it. */
 export function ReplyAction({ tooltip, className, ...props }: ComponentProps<"button"> & { tooltip: ReactNode }) {
     return (
         <Tooltip>

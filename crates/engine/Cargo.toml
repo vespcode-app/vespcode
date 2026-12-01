@@ -10,6 +10,7 @@ vespcode-proto.workspace = true
 vespcode-harness.workspace = true
 vespcode-store.workspace = true
 vespcode-git.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 tokio.workspace = true

@@ -50,6 +50,11 @@ pub fn engine(app: &AppHandle, data_dir: &Path) -> Result<Engine, Box<dyn std::e
         prompt_suggestions: codex.state::<SettingsFile>().get().chat.prompt_suggestions,
         ..CodexOptions::default()
     });
+    // Up to 0.3.1 a turn's snapshot lasted a launch, and lived here.
+    let old_snapshots = data_dir.join("turn-snapshots");
+    if old_snapshots.is_dir() {
+        std::thread::spawn(move || std::fs::remove_dir_all(old_snapshots));
+    }
     let antigravity = Antigravity::new(AntigravityOptions::default);
     Ok(Engine::new(
         store,
@@ -66,7 +71,7 @@ pub fn engine(app: &AppHandle, data_dir: &Path) -> Result<Engine, Box<dyn std::e
                 let minutes = idle.state::<SettingsFile>().get().chat.idle_timeout_minutes;
                 Duration::from_secs(u64::from(minutes) * 60)
             }),
-            turn_snapshots: data_dir.join("turn-snapshots"),
+            checkpoints: data_dir.join("checkpoints"),
             worktrees: Box::new(move || {
                 let settings = worktrees.state::<SettingsFile>().get().worktrees;
                 WorktreeOptions {

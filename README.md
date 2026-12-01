@@ -18,7 +18,7 @@ Install and sign in to at least one of them before starting a chat.
 
 - **Chats**: several chats in tabs, each with its own agent, model and folder. Chats and their history survive restarts, and you can search inside a chat.
 - **Worktrees**: run a chat in its own git worktree so agents don't step on each other or on your checkout.
-- **Changes**: see what the last turn changed as a diff, and undo it.
+- **Changes**: see what any turn changed as a diff, and put the files back to before any prompt.
 - **Git**: branches, commit history with a graph, and committing from the app.
 - **Files**: a file tree, an editor with tabs, and text search across the folder.
 - **Terminal**: your shell in terminal tabs.

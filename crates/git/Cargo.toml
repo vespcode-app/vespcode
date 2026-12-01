@@ -8,9 +8,11 @@ publish = false
 [dependencies]
 vespcode-proto.workspace = true
 ignore = "0.4"
+serde.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+serde_json.workspace = true
 tempfile.workspace = true

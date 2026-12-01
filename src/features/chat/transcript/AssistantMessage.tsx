@@ -15,7 +15,7 @@ import { TurnParts } from "./Parts";
 import { isShowing } from "./showing";
 import { subagentState } from "./subagents";
 import { ThoughtIcon } from "./ThoughtIcon";
-import { TurnChanges } from "./TurnChanges";
+import { TurnChanges, type ReplyTurn } from "./TurnChanges";
 import { isPlumbing, isRunning } from "./tools";
 
 const formatDuration = (ms: number) => formatElapsed(ms, { round: true });
@@ -152,20 +152,20 @@ function toSections(parts: MessagePart[]): Section[] {
  * "Worked for 1m 5s" in that row's place, leaving the answer (and what the
  * agent asked or showed on the way); `fold={false}` keeps the work open.
  * Given `onFork`, a finished turn offers "Fork from here" under it; given
- * `turnOf`, what it changed in the checkout and an undo of that.
+ * `turn`, what it changed in the checkout.
  */
 export function AssistantMessage({
     message,
     fold = true,
     onFork,
-    turnOf
+    turn
 }: {
     message: Message;
     fold?: boolean;
     /** Forks the chat from this reply; may resolve once the fork is open. */
     onFork?: () => unknown;
-    /** The chat this is the latest reply of: its footer shows the turn's changes. */
-    turnOf?: string;
+    /** The turn it's the reply of: its footer shows what that changed. */
+    turn?: ReplyTurn;
 }) {
     const streaming = message.status === "streaming";
     const parts = message.parts;
@@ -230,11 +230,11 @@ export function AssistantMessage({
         sections.some((s) => s.work.some((p) => p.kind === "text" && foldText(p.text).includes(needle)));
     const open = userOpen ?? (expanded || running || found);
 
-    const footer = (answer || onFork || turnOf) && (
+    const footer = (answer || onFork || turn) && (
         <div className="-mt-1 flex h-6 items-center gap-0.5">
             {answer && <CopyButton text={answer} />}
             {onFork && <ForkButton onFork={onFork} />}
-            {turnOf && <TurnChanges chatId={turnOf} />}
+            {turn && <TurnChanges turn={turn} />}
         </div>
     );
 

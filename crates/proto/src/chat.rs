@@ -288,6 +288,25 @@ pub enum ChatsUpdate {
     TurnEnded { chat_id: String, status: DoneStatus },
 }
 
+/// A turn whose checkout was kept as the turn found it and left it: what it
+/// changed can be shown, and the files put back.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(optional_fields)]
+pub struct TurnCheckpoint {
+    /// The turn's reply.
+    pub message_id: String,
+    /// Its prompt; missing for a turn the agent started on its own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prompt_id: Option<String>,
+    /// What it changed, less files undone one by one; zeros until it ends.
+    pub files: u32,
+    pub additions: u32,
+    pub deletions: u32,
+    /// Its changes were undone, or the files restored to before it.
+    pub undone: bool,
+}
+
 /// What a `watch_messages` watcher hears about one chat: its messages once,
 /// then each change.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -299,4 +318,6 @@ pub enum MessagesUpdate {
     Upsert { message: Message },
     /// An event the streaming reply `message_id` folds in (`fold_event`).
     Event { message_id: String, event: AgentEvent },
+    /// The chat's checkpoints: every turn's, oldest first, sent whole as they change.
+    Checkpoints { checkpoints: Vec<TurnCheckpoint> },
 }

@@ -24,7 +24,7 @@ fn engine_with(
         text_model: Box::new(text_model),
         idle: Box::new(move || idle),
         worktrees: Box::new(WorktreeOptions::default),
-        turn_snapshots: dir.path().join("turn-snapshots"),
+        checkpoints: dir.path().join("checkpoints"),
     };
     let engine = Engine::new(Store::open(dir.path()).unwrap(), hooks);
     (dir, engine, seen)
@@ -575,7 +575,7 @@ async fn a_worktree_chat_runs_in_its_worktree_and_takes_it_when_deleted() {
         text_model: Box::new(|kind| (kind == TextUse::Branch).then(claude_text)),
         idle: Box::new(|| Duration::from_secs(60)),
         worktrees: Box::new(move || options.clone()),
-        turn_snapshots: dir.path().join("turn-snapshots"),
+        checkpoints: dir.path().join("checkpoints"),
     };
     let engine = Engine::new(Store::open(dir.path()).unwrap(), hooks);
 
@@ -631,7 +631,7 @@ async fn a_chat_runs_on_its_harness_and_switching_starts_a_new_session() {
         text_model: Box::new(|_| None),
         idle: Box::new(|| Duration::from_secs(60)),
         worktrees: Box::new(WorktreeOptions::default),
-        turn_snapshots: dir.path().join("turn-snapshots"),
+        checkpoints: dir.path().join("checkpoints"),
     };
     let engine = Engine::new(Store::open(dir.path()).unwrap(), hooks);
     let chat = engine.create_chat("/a".into(), ChatConfig::default()).unwrap();
@@ -684,7 +684,7 @@ fn two_harnesses(summary: Option<&str>) -> (tempfile::TempDir, Engine, Arc<Seen>
         text_model: Box::new(move |kind| (summaries && kind == TextUse::Handoff).then(claude_text)),
         idle: Box::new(|| Duration::from_secs(60)),
         worktrees: Box::new(WorktreeOptions::default),
-        turn_snapshots: dir.path().join("turn-snapshots"),
+        checkpoints: dir.path().join("checkpoints"),
     };
     let engine = Engine::new(Store::open(dir.path()).unwrap(), hooks);
     (dir, engine, on_claude, on_codex)
@@ -981,43 +981,230 @@ async fn stopping_a_parent_stops_its_children() {
     assert!(status.stopped);
 }
 
-#[tokio::test]
-async fn a_turns_changes_are_read_and_undone() {
-    let repo = tempfile::tempdir().unwrap();
-    let git = |args: &[&str]| {
-        std::process::Command::new("git")
-            .args(args)
-            .current_dir(repo.path())
-            .output()
-            .is_ok_and(|out| out.status.success())
-    };
-    // Without git there's nothing to snapshot with.
-    if !git(&["init", "-q"]) {
-        return;
+/// A repository with `a.txt` ("before") in it, and an engine whose turns each
+/// wait for [`Files`] to let them end; none without git.
+struct Files {
+    repo: tempfile::TempDir,
+    engine: Engine,
+    dir: tempfile::TempDir,
+    chat: Chat,
+}
+
+impl Files {
+    fn new() -> Option<Self> {
+        let repo = tempfile::tempdir().unwrap();
+        let init = std::process::Command::new("git").args(["init", "-q"]).current_dir(repo.path()).output();
+        // Without git there's nothing to check out.
+        if !init.is_ok_and(|out| out.status.success()) {
+            return None;
+        }
+        std::fs::write(repo.path().join("a.txt"), "before
+").unwrap();
+        let (dir, engine, _) = held_engine();
+        let cwd = repo.path().to_string_lossy().into_owned();
+        let chat = engine.create_chat(cwd, ChatConfig::default()).unwrap();
+        Some(Self { repo, engine, dir, chat })
     }
-    std::fs::write(repo.path().join("a.txt"), "before\n").unwrap();
-    let (_dir, engine, _) = engine(Duration::from_secs(60));
-    let chat = engine.create_chat(repo.path().to_string_lossy().into_owned(), ChatConfig::default()).unwrap();
-    // Nothing to read against before a prompt.
-    assert!(engine.turn_changes(&chat.id).await.unwrap().is_none());
-    assert!(matches!(engine.revert_turn(&chat.id, None).await, Err(EngineError::NoTurnSnapshot)));
 
-    engine.send(&chat.id, "go".into(), Vec::new()).unwrap();
-    settle(&engine, &chat.id).await;
-    assert!(engine.turn_changes(&chat.id).await.unwrap().unwrap().patch.is_empty());
+    /// Plays a turn that does `work` to the files; its prompt's id.
+    async fn turn(&self, prompt: &str, work: impl FnOnce(&Path)) -> String {
+        let id = &self.chat.id;
+        self.engine.send(id, prompt.into(), Vec::new()).unwrap();
+        // Its start is kept before the agent changes anything.
+        self.engine.turn_changes(id, None).await.unwrap();
+        work(self.repo.path());
+        self.engine.answer(id, "r1", approve()).unwrap();
+        settle(&self.engine, id).await;
+        // And its end before anything else does.
+        self.engine.turn_changes(id, None).await.unwrap();
+        let messages = self.engine.store().messages(id).unwrap();
+        messages[messages.len() - 2].id.clone()
+    }
 
-    std::fs::write(repo.path().join("a.txt"), "after\n").unwrap();
-    std::fs::write(repo.path().join("new.txt"), "new\n").unwrap();
-    let changes = engine.turn_changes(&chat.id).await.unwrap().unwrap();
-    assert!(changes.patch.contains("-before\n+after\n"), "{}", changes.patch);
-    assert!(changes.patch.contains("+++ b/new.txt"));
+    fn write(&self, name: &str, text: &str) {
+        std::fs::write(self.repo.path().join(name), text).unwrap();
+    }
 
-    let undone = engine.revert_turn(&chat.id, None).await.unwrap();
-    assert_eq!(undone, ["a.txt", "new.txt"]);
-    assert_eq!(std::fs::read_to_string(repo.path().join("a.txt")).unwrap(), "before\n");
-    assert!(!repo.path().join("new.txt").exists());
+    /// `name`'s text; none when it isn't there.
+    fn read(&self, name: &str) -> Option<String> {
+        std::fs::read_to_string(self.repo.path().join(name)).ok()
+    }
 
-    // The chat's snapshot goes with it.
-    engine.delete_chat(&chat.id).unwrap();
-    assert!(engine.state().turn_bases.is_empty());
+    async fn patch(&self, message_id: Option<&str>) -> String {
+        self.engine.turn_changes(&self.chat.id, message_id).await.unwrap().unwrap().patch
+    }
+
+    /// Each turn's files changed, and whether it's undone.
+    async fn turns(&self) -> Vec<(u32, bool)> {
+        self.engine.turn_changes(&self.chat.id, None).await.unwrap();
+        let checkpoints = self.engine.turn_checkpoints(&self.chat.id);
+        checkpoints.iter().map(|c| (c.files, c.undone)).collect()
+    }
+}
+
+
+#[tokio::test]
+async fn every_turn_keeps_its_changes() {
+    let Some(files) = Files::new() else { return };
+    let (engine, id) = (&files.engine, &files.chat.id);
+    // Nothing before a prompt.
+    assert!(engine.turn_changes(id, None).await.unwrap().is_none());
+    assert!(matches!(engine.revert_turn(id, None).await, Err(EngineError::NoCheckpoint)));
+
+    files.turn("one", |repo| std::fs::write(repo.join("a.txt"), "first\n").unwrap()).await;
+    files.turn("two", |repo| std::fs::write(repo.join("b.txt"), "second\n").unwrap()).await;
+    // The user's own edits after a turn aren't its.
+    files.write("mine.txt", "mine\n");
+    files.turn("three", |_| {}).await;
+
+    assert_eq!(files.turns().await, [(1, false), (1, false), (0, false)]);
+    let replies: Vec<String> = engine.turn_checkpoints(id).into_iter().map(|c| c.message_id).collect();
+    let first = files.patch(Some(&replies[0])).await;
+    assert!(first.contains("-before\n+first\n") && !first.contains("b.txt"), "{first}");
+    let second = files.patch(Some(&replies[1])).await;
+    assert!(second.contains("+++ b/b.txt") && !second.contains("mine.txt"), "{second}");
+    assert!(files.patch(None).await.is_empty());
+
+    // Watchers get them, and a fork has them too.
+    let (updates, sink) = collect();
+    engine.watch_messages(id, sink).unwrap();
+    assert!(matches!(&updates.lock().unwrap()[1], MessagesUpdate::Checkpoints { checkpoints } if checkpoints.len() == 3));
+    let fork = engine.fork(id, &replies[1]).await.unwrap();
+    let forked = engine.turn_checkpoints(&fork.id);
+    assert_eq!(forked.iter().map(|c| c.files).collect::<Vec<_>>(), [1, 1]);
+    let messages = engine.store().messages(&fork.id).unwrap();
+    assert_eq!(forked[1].prompt_id.as_ref(), Some(&messages[2].id));
+    assert_eq!(forked[1].message_id, messages[3].id);
+
+    // They go with their chat.
+    engine.delete_chat(id).unwrap();
+    assert!(engine.turn_checkpoints(id).is_empty());
+    assert_eq!(engine.turn_checkpoints(&fork.id).len(), 2);
+}
+
+#[tokio::test]
+async fn the_latest_turn_is_undone_and_redone() {
+    let Some(files) = Files::new() else { return };
+    let (engine, id) = (&files.engine, &files.chat.id);
+    files
+        .turn("one", |repo| {
+            std::fs::write(repo.join("a.txt"), "after\n").unwrap();
+            std::fs::write(repo.join("new.txt"), "new\n").unwrap();
+        })
+        .await;
+    files.write("mine.txt", "mine\n");
+
+    // One file.
+    assert_eq!(engine.revert_turn(id, Some(vec!["new.txt".into()])).await.unwrap(), ["new.txt"]);
+    assert_eq!(files.read("new.txt"), None);
+    assert_eq!(files.turns().await, [(1, false)]);
+    assert!(!files.patch(None).await.contains("new.txt"));
+    assert_eq!(engine.undo_restore(id).await.unwrap(), ["new.txt"]);
+    assert_eq!(files.turns().await, [(2, false)]);
+    assert!(matches!(engine.undo_restore(id).await, Err(EngineError::NoCheckpoint)));
+
+    // All of them; the user's own stays.
+    assert_eq!(engine.revert_turn(id, None).await.unwrap(), ["a.txt", "new.txt"]);
+    assert_eq!(files.read("a.txt").as_deref(), Some("before\n"));
+    assert_eq!(files.read("mine.txt").as_deref(), Some("mine\n"));
+    assert_eq!(files.turns().await, [(2, true)]);
+    assert!(matches!(engine.revert_turn(id, None).await, Err(EngineError::NoCheckpoint)));
+    assert_eq!(engine.undo_restore(id).await.unwrap(), ["a.txt", "new.txt"]);
+    assert_eq!(files.read("new.txt").as_deref(), Some("new\n"));
+    assert_eq!(files.turns().await, [(2, false)]);
+}
+
+#[tokio::test]
+async fn files_are_restored_to_before_any_prompt() {
+    let Some(files) = Files::new() else { return };
+    let (engine, id) = (&files.engine, &files.chat.id);
+    let write = |text: &'static str| move |repo: &Path| std::fs::write(repo.join("a.txt"), text).unwrap();
+    let one = files.turn("one", write("first\n")).await;
+    let two = files.turn("two", write("second\n")).await;
+    files.turn("three", write("third\n")).await;
+
+    let preview = engine.preview_restore(id, &two).await.unwrap();
+    assert!(preview.changes.patch.contains("-third\n+first\n"), "{}", preview.changes.patch);
+    assert_eq!(preview.branch, preview.branch_now);
+    assert_eq!(files.read("a.txt").as_deref(), Some("third\n"), "a preview touches nothing");
+
+    assert_eq!(engine.restore_checkpoint(id, &two).await.unwrap(), ["a.txt"]);
+    assert_eq!(files.read("a.txt").as_deref(), Some("first\n"));
+    assert_eq!(files.turns().await, [(1, false), (1, true), (1, true)]);
+    // Back further, then forward again.
+    engine.restore_checkpoint(id, &one).await.unwrap();
+    assert_eq!(files.read("a.txt").as_deref(), Some("before\n"));
+    assert_eq!(files.turns().await, [(1, true), (1, true), (1, true)]);
+    engine.undo_restore(id).await.unwrap();
+    assert_eq!(files.read("a.txt").as_deref(), Some("first\n"));
+    assert_eq!(files.turns().await, [(1, false), (1, true), (1, true)]);
+    engine.restore_checkpoint(id, &one).await.unwrap();
+
+    // The agent hears of it once, with the next prompt.
+    files.turn("four", |_| {}).await;
+    let reply = |engine: &Engine| {
+        let messages = engine.store().messages(id).unwrap();
+        match &messages.last().unwrap().parts[0] {
+            MessagePart::Text { text, .. } => text.clone(),
+            other => panic!("{other:?}"),
+        }
+    };
+    let text = reply(engine);
+    assert!(text.contains("put these files back") && text.contains(": a.txt.") && text.ends_with("four"), "{text}");
+    files.turn("five", |_| {}).await;
+    assert_eq!(reply(engine), "echo: five");
+    // A turn since: the way back is gone.
+    assert!(matches!(engine.undo_restore(id).await, Err(EngineError::NoCheckpoint)));
+    assert!(matches!(engine.restore_checkpoint(id, "nope").await, Err(EngineError::NoCheckpoint)));
+}
+
+#[tokio::test]
+async fn files_stay_put_while_an_agent_works_on_them() {
+    let Some(files) = Files::new() else { return };
+    let (engine, id) = (&files.engine, &files.chat.id);
+    let one = files.turn("one", |repo| std::fs::write(repo.join("a.txt"), "after\n").unwrap()).await;
+    let other = engine.create_chat(files.chat.cwd.clone(), ChatConfig::default()).unwrap();
+    engine.send(&other.id, "go".into(), Vec::new()).unwrap();
+    engine.turn_changes(&other.id, None).await.unwrap();
+    assert!(matches!(engine.restore_checkpoint(id, &one).await, Err(EngineError::FolderBusy)));
+    engine.interrupt(&other.id);
+    settle(engine, &other.id).await;
+
+    engine.send(id, "two".into(), Vec::new()).unwrap();
+    assert!(matches!(engine.restore_checkpoint(id, &one).await, Err(EngineError::Busy)));
+    assert!(matches!(engine.revert_turn(id, None).await, Err(EngineError::Busy)));
+    assert_eq!(files.read("a.txt").as_deref(), Some("after\n"));
+}
+
+#[tokio::test]
+async fn checkpoints_outlive_a_restart() {
+    let Some(files) = Files::new() else { return };
+    let one = files.turn("one", |repo| std::fs::write(repo.join("a.txt"), "after\n").unwrap()).await;
+    assert_eq!(files.turns().await, [(1, false)]);
+    // Cut short: the next turn's start is where it ended.
+    let id = files.chat.id.clone();
+    files.engine.send(&id, "two".into(), Vec::new()).unwrap();
+    files.engine.turn_changes(&id, None).await.unwrap();
+    files.write("b.txt", "cut short\n");
+    files.engine.close_all();
+    let Files { repo, engine, dir, chat } = files;
+    drop(engine);
+
+    let mock = Mock::new().script(|turn| vec![Step::Wait, Step::text(format!("echo: {}", turn.prompt))]);
+    let hooks = Hooks {
+        harnesses: vec![Arc::new(mock)],
+        text_model: Box::new(|_| None),
+        idle: Box::new(|| Duration::from_secs(60)),
+        worktrees: Box::new(WorktreeOptions::default),
+        checkpoints: dir.path().join("checkpoints"),
+    };
+    let store = Store::open(dir.path()).unwrap();
+    store.recover().unwrap();
+    let engine = Engine::new(store, hooks);
+    let files = Files { repo, engine, dir, chat };
+    files.turn("three", |_| {}).await;
+    assert_eq!(files.turns().await, [(1, false), (1, false), (0, false)]);
+    files.engine.restore_checkpoint(&id, &one).await.unwrap();
+    assert_eq!(files.read("a.txt").as_deref(), Some("before\n"));
+    assert_eq!(files.read("b.txt"), None);
 }

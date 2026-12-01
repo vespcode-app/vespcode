@@ -27,7 +27,7 @@ function Content({ tab }: { tab: PanelTab }) {
         return <FileTab key={tab.id} id={tab.id} cwd={tab.file.cwd} path={tab.file.path} />;
     }
     if (tab.kind === "diff" && tab.diff) {
-        return <ChangesTab key={tab.id} id={tab.id} cwd={tab.diff.cwd} chatId={tab.diff.chatId} />;
+        return <ChangesTab key={tab.id} id={tab.id} {...tab.diff} />;
     }
     if (tab.kind === "history" && tab.history) {
         return <HistoryTab key={tab.id} id={tab.id} cwd={tab.history.cwd} />;

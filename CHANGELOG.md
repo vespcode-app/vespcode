@@ -14,6 +14,9 @@ without a closing full stop.
 
 - Edit a queued prompt: it goes back to the composer
 - Open in terminal, in a folder's menu in the file tree
+- Checkpoints for every turn: each reply shows what it changed, after a restart too
+- Restore files to before any prompt, and take it back
+- The agent is told which files you undid or restored
 
 ### Changed
 

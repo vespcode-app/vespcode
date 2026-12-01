@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { Attachment, InputResponse, Message, MessagesUpdate, QueuedPrompt } from "@/proto";
+import type { Attachment, InputResponse, Message, MessagesUpdate, QueuedPrompt, TurnCheckpoint } from "@/proto";
 import { chatsApi, type Unwatch } from "@/features/chats/api";
 import { useChatsStore } from "@/features/chats/store";
 import { addDraftAttachments, composer, useComposerStore } from "@/features/composer/store";
@@ -15,6 +15,8 @@ import { setups, useSetups } from "./setup";
 /** A chat's messages. */
 type Transcript = {
     messages: Message[];
+    /** Its turns' checkpoints, oldest first. */
+    checkpoints: TurnCheckpoint[];
     /** Its snapshot came. */
     loaded: boolean;
 };
@@ -23,31 +25,35 @@ type Transcript = {
 const useChatStore = create<{ byChat: Record<string, Transcript> }>()(() => ({ byChat: {} }));
 
 /** The new-chat view's: there's nothing to come. */
-const BLANK: Transcript = { messages: [], loaded: true };
-const UNREAD: Transcript = { messages: [], loaded: false };
+const BLANK: Transcript = { messages: [], checkpoints: [], loaded: true };
+const UNREAD: Transcript = { messages: [], checkpoints: [], loaded: false };
 
 /** The chat's messages, while it's watched (`watchChat`); none for null. */
 export const useTranscript = (chatId: string | null) =>
     useChatStore((s) => (chatId ? (s.byChat[chatId] ?? UNREAD) : BLANK));
 
-function applyTo({ messages, loaded }: Transcript, update: MessagesUpdate): Transcript {
+function applyTo(transcript: Transcript, update: MessagesUpdate): Transcript {
+    const { messages } = transcript;
     switch (update.kind) {
         case "snapshot":
-            return { messages: update.messages, loaded: true };
+            // Its checkpoints follow, if there are any.
+            return { messages: update.messages, checkpoints: [], loaded: true };
         case "upsert": {
             const { message } = update;
             const at = messages.findIndex((m) => m.id === message.id);
-            return { messages: at < 0 ? [...messages, message] : messages.with(at, message), loaded };
+            return { ...transcript, messages: at < 0 ? [...messages, message] : messages.with(at, message) };
         }
         case "event":
             return {
+                ...transcript,
                 messages: messages.map((m) =>
                     m.id === update.messageId
                         ? { ...m, parts: stampEvent(foldEvent(m.parts, update.event), update.event, Date.now()) }
                         : m
-                ),
-                loaded
+                )
             };
+        case "checkpoints":
+            return { ...transcript, checkpoints: update.checkpoints };
     }
 }
 

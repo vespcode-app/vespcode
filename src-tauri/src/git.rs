@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use vespcode_proto::{GitChanges, GitCommitDetail, GitFileState, GitHistoryPage, GitRepo};
+use vespcode_proto::{GitChanges, GitCommitDetail, GitFileState, GitHistoryPage, GitRepo, RestorePreview};
 
 use crate::err;
 
@@ -105,18 +105,20 @@ pub async fn git_commit_detail(
         .map_err(err)
 }
 
-/// What changed in a chat's checkout since its latest prompted turn started,
-/// as a patch; null before a prompt since launch (or outside a checkout).
+/// What a chat's turn changed in its checkout, as a patch: the one
+/// `message_id` replies in, else the latest (so far, while it runs); null
+/// when no checkpoint of it was kept (outside a checkout).
 #[tauri::command]
 pub async fn git_turn_changes(
     engine: tauri::State<'_, vespcode_engine::Engine>,
     chat_id: String,
+    message_id: Option<String>,
 ) -> Result<Option<GitChanges>, String> {
-    engine.turn_changes(&chat_id).await.map_err(err)
+    engine.turn_changes(&chat_id, message_id.as_deref()).await.map_err(err)
 }
 
-/// Puts back what a chat's latest prompted turn changed: every file, or only
-/// `paths` (from the checkout's top folder). Returns the paths put back.
+/// Puts back what a chat's latest turn changed: every file, or only `paths`
+/// (from the checkout's top folder). Returns the paths put back.
 #[tauri::command]
 pub async fn git_revert_turn(
     engine: tauri::State<'_, vespcode_engine::Engine>,
@@ -124,4 +126,35 @@ pub async fn git_revert_turn(
     paths: Option<Vec<String>>,
 ) -> Result<Vec<String>, String> {
     engine.revert_turn(&chat_id, paths).await.map_err(err)
+}
+
+/// What [`git_restore_checkpoint`] would do.
+#[tauri::command]
+pub async fn git_restore_preview(
+    engine: tauri::State<'_, vespcode_engine::Engine>,
+    chat_id: String,
+    prompt_id: String,
+) -> Result<RestorePreview, String> {
+    engine.preview_restore(&chat_id, &prompt_id).await.map_err(err)
+}
+
+/// Puts a chat's checkout back to how its prompt `prompt_id` found it.
+/// Returns the paths put back.
+#[tauri::command]
+pub async fn git_restore_checkpoint(
+    engine: tauri::State<'_, vespcode_engine::Engine>,
+    chat_id: String,
+    prompt_id: String,
+) -> Result<Vec<String>, String> {
+    engine.restore_checkpoint(&chat_id, &prompt_id).await.map_err(err)
+}
+
+/// Takes a chat's latest restore or undo back, while no turn came since.
+/// Returns the paths put back.
+#[tauri::command]
+pub async fn git_undo_restore(
+    engine: tauri::State<'_, vespcode_engine::Engine>,
+    chat_id: String,
+) -> Result<Vec<String>, String> {
+    engine.undo_restore(&chat_id).await.map_err(err)
 }

@@ -30,15 +30,20 @@ export function openChangesTab(cwd: string | null = currentFolder()): string | n
 }
 
 /**
- * Shows what chat `chatId`'s latest turn changed in `cwd`'s checkout in a
- * diff tab of its own, the one already showing it if any.
+ * Shows what a turn of chat `chatId` changed in `cwd`'s checkout in a diff
+ * tab of its own, the one already showing it if any: an earlier `turn`, or
+ * whichever is the latest.
  */
-export function openTurnChangesTab(chatId: string, cwd: string): string {
-    const open = usePanelTabsStore.getState().tabs.find((t) => t.kind === "diff" && t.diff?.chatId === chatId);
+export function openTurnChangesTab(chatId: string, cwd: string, turn?: { messageId: string; number: number }): string {
+    const messageId = turn?.messageId;
+    const diff = { cwd, chatId, messageId };
+    const open = usePanelTabsStore
+        .getState()
+        .tabs.find((t) => t.kind === "diff" && t.diff?.chatId === chatId && t.diff.messageId === messageId);
     // A handed-off chat may have moved folders since.
-    if (open && open.diff?.cwd !== cwd) panelTabs.update(open.id, { detail: tildifyHome(cwd), diff: { cwd, chatId } });
+    if (open && open.diff?.cwd !== cwd) panelTabs.update(open.id, { detail: tildifyHome(cwd), diff });
     return panelTabs.reveal(
         (t) => t.id === open?.id,
-        () => ({ kind: "diff", title: "Last turn", detail: tildifyHome(cwd), diff: { cwd, chatId } })
+        () => ({ kind: "diff", title: turn ? `Turn ${turn.number}` : "Last turn", detail: tildifyHome(cwd), diff })
     );
 }

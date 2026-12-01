@@ -66,6 +66,20 @@ pub struct GitChanges {
     pub skipped: u32,
 }
 
+/// What putting a checkout's files back to a checkpoint would do.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(optional_fields)]
+pub struct RestorePreview {
+    /// From the files now to the checkpoint's.
+    pub changes: GitChanges,
+    /// The branch checked out then, and the one now; missing on a detached HEAD.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub branch: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub branch_now: Option<String>,
+}
+
 /// What a ref on a history row is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]

@@ -1,5 +1,6 @@
+import { dev } from "@/features/chats/dev";
 import { backend } from "@/lib/backend";
-import type { GitBranch, GitChanges, GitFileState, GitRepo } from "@/proto";
+import type { GitBranch, GitChanges, GitFileState, GitRepo, RestorePreview } from "@/proto";
 
 /**
  * Transport for a folder's branches (`src-tauri/src/git.rs`). Under a plain
@@ -10,8 +11,6 @@ import type { GitBranch, GitChanges, GitFileState, GitRepo } from "@/proto";
 const HOUR = 60 * 60 * 1000;
 const fake = {
     current: "main",
-    /** The made-up turn's changes were undone. */
-    reverted: false,
     branches: [
         { name: "main", age: 2 },
         { name: "feat/branch-picker", age: 0.2 },
@@ -75,20 +74,32 @@ export const gitApi = {
     changes: (cwd: string) =>
         backend<GitChanges | null>("git_changes", { cwd }, () => ({ root: cwd, patch: FAKE_PATCH, skipped: 0 })),
     /**
-     * What changed in a chat's checkout since its latest prompted turn
-     * started, as a patch; null before a prompt since launch, or outside a
-     * checkout.
+     * What a chat's turn changed in its checkout, as a patch: the one
+     * `messageId` replies in, else the latest (so far, while it runs). Null
+     * when there's no checkpoint of it.
      */
-    turnChanges: (chatId: string) =>
-        backend<GitChanges | null>("git_turn_changes", { chatId }, () =>
-            fake.reverted ? { root: "", patch: "", skipped: 0 } : { root: "", patch: FAKE_PATCH, skipped: 0 }
-        ),
-    /** Puts back what that turn changed: every file, or only `paths` (from the checkout's top folder). Resolves to the paths put back. */
+    turnChanges: (chatId: string, messageId?: string) =>
+        backend<GitChanges | null>("git_turn_changes", { chatId, messageId: messageId ?? null }, () => ({
+            root: "",
+            patch: FAKE_PATCH,
+            skipped: 0
+        })),
+    /** Puts back what the chat's latest turn changed: every file, or only `paths` (from the checkout's top folder). Resolves to the paths put back. */
     revertTurn: (chatId: string, paths?: string[]) =>
-        backend<string[]>("git_revert_turn", { chatId, paths: paths ?? null }, () => {
-            fake.reverted = true;
-            return paths ?? [];
-        }),
+        backend<string[]>("git_revert_turn", { chatId, paths: paths ?? null }, () => paths ?? dev.restore(chatId)),
+    /** What `restoreCheckpoint` would do. */
+    restorePreview: (chatId: string, promptId: string) =>
+        backend<RestorePreview>("git_restore_preview", { chatId, promptId }, () => ({
+            changes: { root: "", patch: FAKE_PATCH, skipped: 0 },
+            branch: fake.branches[1]!.name,
+            branchNow: fake.current
+        })),
+    /** Puts the chat's checkout back to how prompt `promptId` found it. Resolves to the paths put back. */
+    restoreCheckpoint: (chatId: string, promptId: string) =>
+        backend<string[]>("git_restore_checkpoint", { chatId, promptId }, () => dev.restore(chatId, promptId)),
+    /** Takes the chat's latest restore or undo back, while no turn came since. Resolves to the paths put back. */
+    undoRestore: (chatId: string) =>
+        backend<string[]>("git_undo_restore", { chatId }, () => dev.undoRestore(chatId)),
     /** Each uncommitted file at or under `cwd`, by its path from it; null outside a checkout. */
     status: (cwd: string) =>
         backend<Record<string, GitFileState> | null>("git_status", { cwd }, () => ({

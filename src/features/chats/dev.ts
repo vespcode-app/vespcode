@@ -14,6 +14,7 @@ import type {
     NewWorktree,
     Session,
     SlashCommand,
+    TurnCheckpoint,
     WorktreeStep
 } from "@/proto";
 import { COMPACT_BEFORE_EXPIRY_MS, PROMPT_CACHE_TTL_MS } from "@/features/chat/compaction";
@@ -33,6 +34,9 @@ type Sink<T> = (update: T) => void;
 
 const chats: Chat[] = [];
 const messages = new Map<string, Message[]>();
+const checkpoints = new Map<string, TurnCheckpoint[]>();
+/** Chats' checkpoints before their latest restore, to take it back. */
+const unrestored = new Map<string, TurnCheckpoint[]>();
 const sessions = new Map<string, Session>();
 const timers = new Map<string, number>();
 /** What each running turn still has to play, and what it waits on. */
@@ -213,6 +217,11 @@ seed();
 const emitChats = (update: ChatsUpdate) => chatSinks.forEach((sink) => sink(update));
 const emitMessages = (chatId: string, update: MessagesUpdate) =>
     messageSinks.get(chatId)?.forEach((sink) => sink(update));
+
+function setCheckpoints(chatId: string, next: TurnCheckpoint[]) {
+    checkpoints.set(chatId, next);
+    emitMessages(chatId, { kind: "checkpoints", checkpoints: next });
+}
 
 function chatOf(chatId: string): Chat {
     const chat = chats.find((c) => c.id === chatId);
@@ -413,6 +422,12 @@ function finish(chatId: string, status: "completed" | "interrupted") {
     if (!turn) return;
     scripts.delete(chatId);
     feed(chatId, turn.reply, { type: "done", status });
+    // Every scripted turn made the same edits (the fake patch in `git/api.ts`).
+    const list = messages.get(chatId) ?? [];
+    const prompt = list[list.findIndex((m) => m.id === turn.reply) - 1];
+    const made = { messageId: turn.reply, promptId: prompt?.id, files: 3, additions: 6, deletions: 4, undone: false };
+    unrestored.delete(chatId);
+    setCheckpoints(chatId, [...(checkpoints.get(chatId) ?? []), made]);
     // As the store does: a turn's end is its chat's latest activity.
     save({ ...chatOf(chatId), lastMessageAt: Date.now() });
     emitChats({ kind: "turnEnded", chatId, status });
@@ -612,6 +627,23 @@ export const dev = {
         setSession(chatId, { queued: [...sessionOf(chatId).queued].sort((a, b) => rank(a.id) - rank(b.id)) });
     },
 
+    /** Marks the turns from prompt `promptId` on (else the latest) as undone, and those before as not. */
+    restore(chatId: string, promptId?: string) {
+        const list = checkpoints.get(chatId) ?? [];
+        const at = promptId ? list.findIndex((c) => c.promptId === promptId) : list.length - 1;
+        unrestored.set(chatId, list);
+        setCheckpoints(chatId, list.map((c, i) => (i < at && !promptId ? c : { ...c, undone: i >= at })));
+        return ["src/app.ts", "notes/todo.md", "old.txt"];
+    },
+
+    undoRestore(chatId: string) {
+        const list = unrestored.get(chatId);
+        if (!list) throw new Error("There's no checkpoint of this turn.");
+        unrestored.delete(chatId);
+        setCheckpoints(chatId, list);
+        return ["src/app.ts", "notes/todo.md", "old.txt"];
+    },
+
     commands: () => DEV_COMMANDS,
 
     saveAttachment(name: string, data: string): Attachment {
@@ -633,6 +665,8 @@ export const dev = {
 
     watchMessages(chatId: string, sink: Sink<MessagesUpdate>) {
         sink({ kind: "snapshot", messages: (messages.get(chatId) ?? []).map((m) => ({ ...m })) });
+        const kept = checkpoints.get(chatId);
+        if (kept) sink({ kind: "checkpoints", checkpoints: kept });
         const sinks = messageSinks.get(chatId) ?? new Set();
         sinks.add(sink);
         messageSinks.set(chatId, sinks);

@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Virtualizer } from "@pierre/diffs/react";
 import { ArrowClockwiseIcon, ArrowUUpLeftIcon, GitDiffIcon, WarningIcon } from "@phosphor-icons/react";
 import { useWorking } from "@/features/chats/store";
+import { useTranscript } from "@/features/chat/store";
 import { closeTabOnShortcut } from "@/features/panel-tabs/keys";
 import { cn } from "@/lib/cn";
 import { holdLoading } from "@/lib/devLoading";
@@ -14,20 +15,45 @@ import { useChanges, type ChangesState } from "./useChanges";
 
 /**
  * A diff tab, a file at a time: the uncommitted changes in `cwd`'s checkout,
- * or with `chatId` what that chat's latest turn changed there, which can be
- * undone (all of it, or a file).
+ * or with `chatId` what a turn of that chat changed there: the one
+ * `messageId` replies in, else the latest, which can be undone (all of it, or
+ * a file).
  */
-export function ChangesTab({ id, cwd, chatId }: { id: string; cwd: string; chatId?: string }) {
-    return chatId ? <TurnTab id={id} cwd={cwd} chatId={chatId} /> : <UncommittedTab id={id} cwd={cwd} />;
+export function ChangesTab({
+    id,
+    cwd,
+    chatId,
+    messageId
+}: {
+    id: string;
+    cwd: string;
+    chatId?: string;
+    messageId?: string;
+}) {
+    if (!chatId) return <UncommittedTab id={id} cwd={cwd} />;
+    if (messageId) return <EarlierTurnTab id={id} chatId={chatId} messageId={messageId} />;
+    return <LastTurnTab id={id} cwd={cwd} chatId={chatId} />;
 }
 
 function UncommittedTab({ id, cwd }: { id: string; cwd: string }) {
     return <ChangesView id={id} state={useChanges(cwd)} empty="No uncommitted changes." />;
 }
 
-function TurnTab({ id, cwd, chatId }: { id: string; cwd: string; chatId: string }) {
+function EarlierTurnTab({ id, chatId, messageId }: { id: string; chatId: string; messageId: string }) {
+    return (
+        <ChangesView
+            id={id}
+            state={useTurnChanges(chatId, messageId)}
+            unrecorded="There's no checkpoint of this turn any more."
+            empty="This turn changed no files."
+        />
+    );
+}
+
+function LastTurnTab({ id, cwd, chatId }: { id: string; cwd: string; chatId: string }) {
     const state = useTurnChanges(chatId);
     const working = useWorking(chatId);
+    const undone = useTranscript(chatId).checkpoints.at(-1)?.undone;
     const [revert, setRevert] = useState<RevertRequest | null>(null);
     return (
         <>
@@ -35,10 +61,10 @@ function TurnTab({ id, cwd, chatId }: { id: string; cwd: string; chatId: string 
                 id={id}
                 state={state}
                 turn
-                unrecorded="No turn recorded yet. What this chat's next prompt changes shows here."
+                unrecorded="No turn recorded. What this chat's next prompt changes shows here."
                 empty={working ? "This turn hasn't changed any files yet." : "The last turn changed no files."}
                 // The agent's edits would land on top of a half-undone turn.
-                onRevert={working ? undefined : (files, whole) => setRevert({ chatId, cwd, files, whole })}
+                onRevert={working || undone ? undefined : (files, whole) => setRevert({ chatId, cwd, files, whole })}
             />
             <RevertTurnDialog request={revert} onClose={() => setRevert(null)} />
         </>
@@ -55,7 +81,7 @@ function ChangesView({
 }: {
     id: string;
     state: ChangesState;
-    /** A turn's changes, rather than the uncommitted ones. */
+    /** The last turn's changes, which can be undone. */
     turn?: boolean;
     /** What to say when there are no changes to read at all. */
     unrecorded?: string;
