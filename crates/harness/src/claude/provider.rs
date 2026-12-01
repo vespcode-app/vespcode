@@ -17,7 +17,7 @@ use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
 use tokio::process::{ChildStdin, Command};
 use tokio::sync::Notify;
 
-use super::{find, overrides};
+use super::{find, overrides, refresh_lock};
 use crate::HarnessError;
 use crate::cli::{self, failed, last_lines, output, output_ok, strip_ansi};
 
@@ -106,13 +106,10 @@ fn parse_account(text: &str) -> Option<ProviderAccount> {
 /// the single-use refresh token), when it has one that hasn't expired.
 /// `Ok(None)`: no subscription login to ask about (signed out, an API key).
 pub async fn oauth_token() -> Result<Option<String>, HarnessError> {
-    let Some(path) = overrides::config_dir().map(|d| d.join(".credentials.json")) else {
+    let Some(text) = saved_login().await? else {
         return Ok(None);
     };
-    let Ok(text) = tokio::fs::read_to_string(path).await else {
-        return Ok(None);
-    };
-    let json: Value = serde_json::from_str(&text).map_err(|_| failed("Claude's login file is unreadable."))?;
+    let json: Value = serde_json::from_str(text.trim()).map_err(|_| failed("Claude's saved login is unreadable."))?;
     let Some(oauth) = json.get("claudeAiOauth") else {
         return Ok(None);
     };
@@ -128,6 +125,25 @@ pub async fn oauth_token() -> Result<Option<String>, HarnessError> {
         return Err(failed("The login has expired; Claude renews it on its next turn."));
     }
     Ok(Some(token.to_owned()))
+}
+
+/// The login the CLI saved, as JSON: in the Keychain on macOS, else (and
+/// everywhere else) in `.credentials.json`.
+async fn saved_login() -> Result<Option<String>, HarnessError> {
+    #[cfg(target_os = "macos")]
+    let keychain = super::keychain::login().await;
+    #[cfg(not(target_os = "macos"))]
+    let keychain: Result<Option<String>, HarnessError> = Ok(None);
+    if let Ok(Some(login)) = keychain {
+        return Ok(Some(login));
+    }
+    let file = refresh_lock::config_dir().map(|d| d.join(".credentials.json"));
+    if let Some(file) = file
+        && let Ok(text) = tokio::fs::read_to_string(file).await
+    {
+        return Ok(Some(text));
+    }
+    keychain
 }
 
 /// `claude update`: installs the newest release, through the package
@@ -324,6 +340,14 @@ mod tests {
         assert_eq!(account.plan.as_deref(), Some("max"));
         assert!(!parse_account(r#"{"loggedIn": false}"#).unwrap().logged_in);
         assert!(parse_account("not json").is_none());
+    }
+
+    #[tokio::test]
+    #[ignore = "reads this machine's Claude subscription login"]
+    async fn live_login_is_found() {
+        // Not printed: an expired login is still one found.
+        assert!(!matches!(oauth_token().await, Ok(None)));
+        assert!(saved_login().await.unwrap().is_some());
     }
 
     #[test]

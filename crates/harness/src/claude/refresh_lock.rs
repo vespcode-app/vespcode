@@ -29,7 +29,7 @@ const SETTLE_MAX: Duration = Duration::from_secs(40);
 /// The folder the CLI keeps (and locks) its login in:
 /// `CLAUDE_SECURESTORAGE_CONFIG_DIR`, else `CLAUDE_CONFIG_DIR`, else
 /// `~/.claude`.
-fn config_dir() -> Option<PathBuf> {
+pub(super) fn config_dir() -> Option<PathBuf> {
     super::overrides::env_var("CLAUDE_SECURESTORAGE_CONFIG_DIR")
         .map(PathBuf::from)
         .or_else(super::overrides::config_dir)

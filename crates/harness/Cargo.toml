@@ -13,6 +13,10 @@ thiserror.workspace = true
 tokio.workspace = true
 base64 = "0.22"
 
+# Names Claude Code's Keychain item.
+[target.'cfg(target_os = "macos")'.dependencies]
+sha2 = "0.10"
+
 [dev-dependencies]
 tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
 filetime = "0.2"

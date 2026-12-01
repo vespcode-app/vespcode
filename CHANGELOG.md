@@ -29,6 +29,7 @@ without a closing full stop.
 
 - A requested secret is named in the transcript
 - On macOS, agents find your own tools (bun, node) when opened from the Dock
+- On macOS, Claude's plan usage shows: its login is read from the Keychain
 
 ## 0.3.1 — 2026-12-01
 

@@ -37,6 +37,8 @@
 
 mod approval;
 mod commands;
+#[cfg(target_os = "macos")]
+mod keychain;
 mod models;
 mod normalize;
 mod overrides;
