@@ -144,6 +144,13 @@ export const ACTIONS: readonly Action[] = [
         keywords: "new tab chat open create"
     },
     {
+        id: "splitChat",
+        category: "tabs",
+        label: "Split chat",
+        description: "Opens a new chat beside the shown one",
+        keywords: "split side by side pane column chat beside two"
+    },
+    {
         id: "closeTab",
         category: "tabs",
         label: "Close tab",

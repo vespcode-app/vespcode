@@ -12,6 +12,7 @@ without a closing full stop.
 
 ### New
 
+- Chats side by side: Split in a chat's header, or Open beside in its menu
 - A Vespa theme, black and yellow
 - Syntax colours in replies' code blocks, matching the editor's
 

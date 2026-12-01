@@ -12,72 +12,91 @@ import { newChatConfig } from "./config";
 import { foldEvent, stampEvent } from "./fold";
 import { setups, useSetups } from "./setup";
 
-type ChatState = {
-    /** The chat whose messages these are. */
-    chatId: string | null;
+/** A chat's messages. */
+type Transcript = {
     messages: Message[];
     /** Its snapshot came. */
     loaded: boolean;
-    apply: (chatId: string, update: MessagesUpdate) => void;
 };
 
-export const useChatStore = create<ChatState>()((set, get) => ({
-    chatId: null,
-    messages: [],
-    loaded: false,
-    apply: (chatId, update) => {
-        if (chatId !== get().chatId) return;
-        switch (update.kind) {
-            case "snapshot":
-                return set({ messages: update.messages, loaded: true });
-            case "upsert": {
-                const { message } = update;
-                return set((s) => {
-                    const at = s.messages.findIndex((m) => m.id === message.id);
-                    if (at < 0) return { messages: [...s.messages, message] };
-                    return { messages: s.messages.with(at, message) };
-                });
-            }
-            case "event":
-                return set((s) => ({
-                    messages: s.messages.map((m) =>
-                        m.id === update.messageId
-                            ? { ...m, parts: stampEvent(foldEvent(m.parts, update.event), update.event, Date.now()) }
-                            : m
-                    )
-                }));
+/** The watched chats' transcripts, by chat id. */
+const useChatStore = create<{ byChat: Record<string, Transcript> }>()(() => ({ byChat: {} }));
+
+/** The new-chat view's: there's nothing to come. */
+const BLANK: Transcript = { messages: [], loaded: true };
+const UNREAD: Transcript = { messages: [], loaded: false };
+
+/** The chat's messages, while it's watched (`watchChat`); none for null. */
+export const useTranscript = (chatId: string | null) =>
+    useChatStore((s) => (chatId ? (s.byChat[chatId] ?? UNREAD) : BLANK));
+
+function applyTo({ messages, loaded }: Transcript, update: MessagesUpdate): Transcript {
+    switch (update.kind) {
+        case "snapshot":
+            return { messages: update.messages, loaded: true };
+        case "upsert": {
+            const { message } = update;
+            const at = messages.findIndex((m) => m.id === message.id);
+            return { messages: at < 0 ? [...messages, message] : messages.with(at, message), loaded };
         }
+        case "event":
+            return {
+                messages: messages.map((m) =>
+                    m.id === update.messageId
+                        ? { ...m, parts: stampEvent(foldEvent(m.parts, update.event), update.event, Date.now()) }
+                        : m
+                ),
+                loaded
+            };
     }
-}));
+}
 
-/** The open watch: its chat, and a promise settled once it's registered. */
-let watching: { chatId: string | null; ready: Promise<void>; stop?: Unwatch } = {
-    chatId: null,
-    ready: Promise.resolve()
-};
+/** An open watch: how many want it, and a promise settled once it's registered. */
+type Watch = { users: number; ready: Promise<void>; stop?: Unwatch };
+
+const watches = new Map<string, Watch>();
 
 /**
- * Shows `chatId`'s messages (none for null), watching them; resolves once
- * the watch is registered, so nothing sent after is missed. The same chat
- * again keeps the watch it has.
+ * Watches the chat's messages until released. `ready` resolves once the
+ * watch is registered, so nothing sent after is missed. A chat watched
+ * already shares the watch it has.
  */
-export function attach(chatId: string | null): Promise<void> {
-    if (watching.chatId === chatId) return watching.ready;
-    watching.stop?.();
-    useChatStore.setState({ chatId, messages: [], loaded: chatId === null });
-    const current: typeof watching = { chatId, ready: Promise.resolve() };
-    watching = current;
-    if (chatId) {
-        current.ready = chatsApi
-            .watchMessages(chatId, (update) => useChatStore.getState().apply(chatId, update))
+export function watchChat(chatId: string): { ready: Promise<void>; release: () => void } {
+    let watch = watches.get(chatId);
+    if (!watch) {
+        const opened: Watch = { users: 0, ready: Promise.resolve() };
+        watch = opened;
+        watches.set(chatId, opened);
+        useChatStore.setState((s) => ({ byChat: { ...s.byChat, [chatId]: UNREAD } }));
+        opened.ready = chatsApi
+            .watchMessages(chatId, (update) => {
+                if (watches.get(chatId) !== opened) return;
+                useChatStore.setState((s) => ({
+                    byChat: { ...s.byChat, [chatId]: applyTo(s.byChat[chatId] ?? UNREAD, update) }
+                }));
+            })
             .then((stop) => {
-                // Replaced meanwhile: this one's no longer wanted.
-                if (watching === current) current.stop = stop;
+                // Let go of meanwhile: this one's no longer wanted.
+                if (watches.get(chatId) === opened) opened.stop = stop;
                 else stop();
             })
             .catch((error: unknown) => console.warn("[chat]", error));
     }
-    return current.ready;
+    const held = watch;
+    held.users++;
+    let released = false;
+    const release = () => {
+        if (released) return;
+        released = true;
+        if (--held.users > 0) return;
+        watches.delete(chatId);
+        held.stop?.();
+        useChatStore.setState((s) => {
+            const { [chatId]: _, ...byChat } = s.byChat;
+            return { byChat };
+        });
+    };
+    return { ready: held.ready, release };
 }
 
 const warn = (title: string) => (error: unknown) =>
@@ -115,15 +134,14 @@ async function createChat(cwd: string, prompt: string, attachments: Attachment[]
 }
 
 /**
- * Sends a prompt (and files) to the open chat; from the new-chat view, first
+ * Sends a prompt (and files) to the chat; from the new-chat view (null), first
  * makes a chat in the folder picked for it (in a worktree of its own, when
  * picked) and opens that. While the chat's turn runs the prompt waits in
  * its queue.
  */
-export async function send(prompt: string, attachments: Attachment[] = []) {
+export async function send(chatId: string | null, prompt: string, attachments: Attachment[] = []) {
     const text = prompt.trim();
     if (!text && attachments.length === 0) return;
-    let chatId = useChatsStore.getState().activeChatId;
     if (!chatId) {
         const cwd = useChatsStore.getState().newChatCwd;
         if (!cwd) {
@@ -147,50 +165,34 @@ export async function send(prompt: string, attachments: Attachment[] = []) {
         }
         tabs.started(chatId);
     }
-    await attach(chatId);
-    await chatsApi.send(chatId, text, attachments).catch(warn("Couldn't send"));
-}
-
-/** The open chat's id, for actions on it. */
-const openChat = () => useChatsStore.getState().activeChatId;
-
-/** Stops the open chat's running turn. */
-export function stop() {
-    const chatId = openChat();
-    if (chatId) void chatsApi.interrupt(chatId);
-}
-
-/** Answers what the open chat's turn waits on. */
-export function answer(requestId: string, response: InputResponse) {
-    const chatId = openChat();
-    if (chatId) void chatsApi.answer(chatId, requestId, response).catch(warn("Couldn't answer"));
-}
-
-/** The open chat's queue and background tasks. */
-export const queue = {
-    cancel: (id: string) => {
-        const chatId = openChat();
-        if (chatId) void chatsApi.cancelQueued(chatId, id).catch(warn("Couldn't remove it"));
-    },
-    sendNow: (id: string) => {
-        const chatId = openChat();
-        if (chatId) void chatsApi.sendQueuedNow(chatId, id).catch(warn("Couldn't send"));
-    },
-    reorder: (ids: string[]) => {
-        const chatId = openChat();
-        if (chatId) void chatsApi.reorderQueued(chatId, ids).catch(warn("Couldn't reorder"));
-    },
-    stopTask: (taskId: string) => {
-        const chatId = openChat();
-        if (chatId) void chatsApi.stopTask(chatId, taskId).catch(warn("Couldn't stop it"));
+    const watch = watchChat(chatId);
+    try {
+        await watch.ready;
+        await chatsApi.send(chatId, text, attachments).catch(warn("Couldn't send"));
+    } finally {
+        watch.release();
     }
+}
+
+/** Stops the chat's running turn. */
+export const stop = (chatId: string) => void chatsApi.interrupt(chatId);
+
+/** Answers what the chat's turn waits on. */
+export const answer = (chatId: string, requestId: string, response: InputResponse) =>
+    void chatsApi.answer(chatId, requestId, response).catch(warn("Couldn't answer"));
+
+/** A chat's queue and background tasks. */
+export const queue = {
+    cancel: (chatId: string, id: string) =>
+        void chatsApi.cancelQueued(chatId, id).catch(warn("Couldn't remove it")),
+    sendNow: (chatId: string, id: string) => void chatsApi.sendQueuedNow(chatId, id).catch(warn("Couldn't send")),
+    stopTask: (chatId: string, taskId: string) =>
+        void chatsApi.stopTask(chatId, taskId).catch(warn("Couldn't stop it"))
 };
 
-/** The open chat's turn is running. */
-export const useChatBusy = () =>
-    useChatsStore((s) => !!s.activeChatId && !!s.sessions[s.activeChatId]?.working);
-
 // A worktree chat's setup ends once its agent answers.
-useChatStore.subscribe((s) => {
-    if (s.chatId) setups.observe(s.chatId, s.messages);
+useChatStore.subscribe((s, before) => {
+    for (const [chatId, transcript] of Object.entries(s.byChat)) {
+        if (transcript !== before.byChat[chatId]) setups.observe(chatId, transcript.messages);
+    }
 });

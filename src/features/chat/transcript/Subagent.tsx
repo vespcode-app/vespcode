@@ -1,7 +1,8 @@
 import { CaretRightIcon, TerminalWindowIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/cn";
 import { formatElapsed } from "@/lib/time";
-import { chats, useActiveChat } from "@/features/chats/store";
+import { usePaneChat } from "@/features/chats/pane";
+import { chats } from "@/features/chats/store";
 import { HARNESS_LABELS, harnessOf, HarnessMark, useCatalog } from "@/features/models";
 import { ActiveHarnessMark } from "@/features/models/ActiveHarnessMark";
 import { CARD_DWELL } from "@/features/sidebar/ChatRow";
@@ -128,7 +129,7 @@ function SubagentCard({
     state: SubagentPhase;
     elapsed: number | null;
 }) {
-    const config = useActiveChat()?.config;
+    const config = usePaneChat()?.config;
     const harness = config ? harnessOf(config) : "claude";
     const catalog = useCatalog(harness);
     // A model the spawn named, by its label when the catalog knows it; else the chat's.

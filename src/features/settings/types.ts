@@ -49,6 +49,7 @@ export type KeyboardSettings = {
     goBack: string;
     goForward: string;
     newTab: string;
+    splitChat: string;
     closeTab: string;
     nextTab: string;
     previousTab: string;
@@ -274,9 +275,10 @@ export const DEFAULT_SETTINGS: Settings = {
         searchInFiles: "Mod+Shift+F",
         findInChat: "Mod+F",
         maximizeTabsPanel: "Mod+Shift+M",
-        goBack: "Mod+[",
-        goForward: "Mod+]",
+        goBack: "Alt+Left",
+        goForward: "Alt+Right",
         newTab: "Mod+T",
+        splitChat: "Mod+Shift+D",
         closeTab: "Mod+W",
         nextTab: "Ctrl+Tab",
         previousTab: "Ctrl+Shift+Tab",

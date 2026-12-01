@@ -2,6 +2,7 @@ import { useState } from "react";
 import { EyeIcon, EyeSlashIcon } from "@phosphor-icons/react";
 import type { SecretRequest } from "@/proto";
 import { chatsApi } from "@/features/chats/api";
+import { useChatPane } from "@/features/chats/pane";
 import { errorMessage } from "@/lib/errors";
 import { Button, Input, toast } from "@/ui";
 import { cardClassName } from "./cards";
@@ -15,6 +16,7 @@ export function SecretCard({ request }: { request: SecretRequest }) {
     const [value, setValue] = useState("");
     const [visible, setVisible] = useState(false);
     const [busy, setBusy] = useState(false);
+    const { focused } = useChatPane();
     const answer = async (secret: string | null) => {
         setBusy(true);
         try {
@@ -40,7 +42,7 @@ export function SecretCard({ request }: { request: SecretRequest }) {
                 <Input
                     type={visible ? "text" : "password"}
                     value={value}
-                    autoFocus
+                    autoFocus={focused}
                     autoComplete="off"
                     spellCheck={false}
                     placeholder={`${request.placeholder ?? "Paste it here"} (never shown in chat)`}

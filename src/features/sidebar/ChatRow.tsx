@@ -12,6 +12,7 @@ import {
     PencilSimpleIcon,
     PushPinIcon,
     PushPinSlashIcon,
+    SquareSplitHorizontalIcon,
     TabsIcon,
     TrashIcon
 } from "@phosphor-icons/react";
@@ -19,7 +20,7 @@ import { activity, chats, chatTitle, useChatsStore, useWorking } from "@/feature
 import { handOff, handoffBlocked } from "@/features/chat/handoff";
 import { useHasDraft } from "@/features/composer/store";
 import { HarnessMark } from "@/features/models";
-import { tabs } from "@/features/tabs/store";
+import { tabs, useRoomBeside } from "@/features/tabs/store";
 import { cn } from "@/lib/cn";
 import { timeAgo, useMinuteClock } from "@/lib/time";
 import type { Chat } from "@/proto";
@@ -42,7 +43,7 @@ export const CARD_DWELL = 300;
  * since its last activity, with a dot while it has unread replies. The title
  * shimmers while it works. Idle chats are dimmed, so the others stand out.
  * The "⋯" button (on hover, over the status) and a right-click open the
- * same menu: Open in new tab, Rename (in place), Pin, Archive, Delete. A
+ * same menu: Open in new tab or beside, Rename (in place), Pin, Archive, Delete. A
  * click shows it in the shown tab; with Ctrl/Cmd, or the middle button, it
  * opens in a tab of its own behind that one. Resting on it shows
  * its card (`ChatCard`) beside the sidebar; a click or a menu hides it.
@@ -293,7 +294,7 @@ function RowStatus({ chat, status }: { chat: Chat; status: ChatStatus }) {
     );
 }
 
-/** A chat's menu: Open in new tab (unless it's the shown one), Rename, Pin, Archive, Delete. The sidebar's rows and the chat's header share it. */
+/** A chat's menu: Open in new tab or beside the shown one (unless it is that), Rename, Pin, Archive, Delete. The sidebar's rows and the chat's header share it. */
 export function ChatMenuItems({
     chat,
     onRename,
@@ -311,12 +312,19 @@ export function ChatMenuItems({
     const working = useWorking(chat.id);
     const blocked = handoffBlocked(working, chat.lastMessageAt != null);
     const shown = useChatsStore((s) => s.activeChatId === chat.id);
+    const room = useRoomBeside();
     return (
         <>
             {!shown && (
                 <Menu.Item onClick={() => tabs.open(chat.id)}>
                     <TabsIcon />
                     Open in new tab
+                </Menu.Item>
+            )}
+            {!shown && (
+                <Menu.Item disabled={!room} onClick={() => tabs.openBeside(chat.id)}>
+                    <SquareSplitHorizontalIcon />
+                    Open beside
                 </Menu.Item>
             )}
             <Menu.Item onClick={onRename}>

@@ -11,7 +11,7 @@ type ChatsState = {
     chats: Chat[];
     /** Chats' live state (running, queued prompts, background tasks, context), by chat id. */
     sessions: Record<string, Session>;
-    /** The chat the main pane shows; null for the new-chat view. Survives a reload. */
+    /** The chat the main pane shows (of several side by side, the focused one); null for the new-chat view. Survives a reload. */
     activeChatId: string | null;
     /** Where the new-chat view's next chat will run. Survives a reload. */
     newChatCwd: string | null;
@@ -113,11 +113,6 @@ export const useChatsStore = create<ChatsState>()(
         }
     )
 );
-
-/** The chat the main pane shows, if any. */
-export function useActiveChat(): Chat | undefined {
-    return useChatsStore((s) => s.chats.find((c) => c.id === s.activeChatId));
-}
 
 /** A chat's live state; undefined while it has none. */
 export const useSession = (chatId: string | null | undefined) =>

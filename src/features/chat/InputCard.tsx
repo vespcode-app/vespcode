@@ -1,4 +1,4 @@
-import { use, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { use, useEffect, useEffectEvent, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import {
     ArrowLeftIcon,
     ChatCircleDotsIcon,
@@ -10,6 +10,7 @@ import {
 } from "@phosphor-icons/react";
 import type { InputRequest, InputResponse, UserInputAnswer, UserInputQuestion } from "@/proto";
 import { cn } from "@/lib/cn";
+import { useChatPane } from "@/features/chats/pane";
 import { Button } from "@/ui";
 import { cardClassName } from "./cards";
 import type { InputPart } from "./fold";
@@ -140,9 +141,12 @@ function QuestionsCard({
     const last = step === questions.length - 1;
     const answered = labelsOf(draft).length > 0;
 
-    useEffect(() => {
-        rootRef.current?.focus();
-    }, [step]);
+    // Not from a pane that hasn't the focus: the user may be typing in another.
+    const { focused } = useChatPane();
+    const takeKeys = useEffectEvent(() => {
+        if (focused) rootRef.current?.focus();
+    });
+    useEffect(() => takeKeys(), [step]);
 
     if (!question) return null;
 

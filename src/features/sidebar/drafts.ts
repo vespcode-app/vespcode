@@ -1,5 +1,6 @@
 import { useChatsStore } from "@/features/chats";
 import { isNewDraftKey, useComposerStore } from "@/features/composer/store";
+import { useShownChats } from "@/features/tabs/panes";
 
 /** A new-chat draft as the sidebar lists it. */
 export type NewChatDraft = {
@@ -24,7 +25,7 @@ export function useNewChatDrafts(): NewChatDraft[] {
     const openKey = useComposerStore((s) => s.newDraftId);
     const parked = useComposerStore((s) => s.parked);
     const openCwd = useChatsStore((s) => s.newChatCwd);
-    const viewing = useChatsStore((s) => s.activeChatId === null);
+    const viewing = useShownChats().has(null);
 
     const keys = new Set([openKey, ...Object.keys(drafts), ...Object.keys(attachments)]);
     const list: (NewChatDraft & { at: number })[] = [];

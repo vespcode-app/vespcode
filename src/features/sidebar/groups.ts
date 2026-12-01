@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useChatsStore } from "@/features/chats";
 import { useHiddenFolders, useProjects } from "@/features/projects";
+import { useShownChats } from "@/features/tabs/panes";
 import type { Chat } from "@/proto";
 import { LIVE, type LiveStatus } from "./status";
 import { isUnread, useSidebarStore } from "./store";
@@ -25,7 +26,7 @@ export type Statuses = {
 /**
  * Every chat's status: asking while its turn waits on the user, working
  * while it runs, unread when it replied since the user last left it
- * (`isUnread`; never the open chat, which is being read), else idle.
+ * (`isUnread`; never a chat on screen, which is being read), else idle.
  */
 export function useStatuses(): Statuses {
     const chats = useChatsStore((s) => s.chats);
@@ -37,7 +38,7 @@ export function useStatuses(): Statuses {
             .sort()
             .join("\n")
     );
-    const openId = useChatsStore((s) => s.activeChatId);
+    const shown = useShownChats();
     const seen = useSidebarStore((s) => s.seen);
     const since = useSidebarStore((s) => s.since);
     const hidden = useHiddenFolders();
@@ -53,13 +54,13 @@ export function useStatuses(): Statuses {
         const counts: Counts = { asking: 0, working: 0, unread: 0 };
         for (const chat of chats) {
             const status =
-                live.get(chat.id) ?? (chat.id !== openId && isUnread(chat, seen, since) ? "unread" : null);
+                live.get(chat.id) ?? (!shown.has(chat.id) && isUnread(chat, seen, since) ? "unread" : null);
             if (!status) continue;
             of.set(chat.id, status);
             if (!chat.archived && !hidden.has(chat.cwd)) counts[status]++;
         }
         return { of, counts };
-    }, [chats, liveKey, openId, seen, since, hidden]);
+    }, [chats, liveKey, shown, seen, since, hidden]);
 }
 
 /** The filter in effect: the picked status, while some chat still has it. */

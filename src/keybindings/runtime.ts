@@ -15,21 +15,23 @@ const handlers = new Map<ActionId, ShortcutHandler[]>();
 
 /**
  * Runs `handler` on the action's shortcut while the calling component is
- * mounted. The handler may change every render; the latest one runs.
+ * mounted (and `enabled`). The handler may change every render; the latest
+ * one runs.
  */
-export function useShortcut(id: ActionId, handler: ShortcutHandler) {
+export function useShortcut(id: ActionId, handler: ShortcutHandler, enabled = true) {
     const ref = useRef(handler);
     useLayoutEffect(() => {
         ref.current = handler;
     });
     useEffect(() => {
+        if (!enabled) return;
         const run: ShortcutHandler = () => ref.current();
         const list = handlers.get(id) ?? [];
         handlers.set(id, [...list, run]);
         return () => {
             handlers.set(id, (handlers.get(id) ?? []).filter((h) => h !== run));
         };
-    }, [id]);
+    }, [id, enabled]);
 }
 
 /** Whether something handles `id` now. */

@@ -1,25 +1,64 @@
 import { useState } from "react";
-import { CaretDownIcon } from "@phosphor-icons/react";
+import { CaretDownIcon, NotePencilIcon, SquareSplitHorizontalIcon, XIcon } from "@phosphor-icons/react";
 import type { Chat } from "@/proto";
 import { cn } from "@/lib/cn";
-import { chats, chatTitle, useActiveChat, useChatsStore } from "@/features/chats/store";
+import { useChatPane, usePaneChat } from "@/features/chats/pane";
+import { chats, chatTitle, UNTITLED } from "@/features/chats/store";
 import { HarnessMark } from "@/features/models";
 import { ChatMenuItems, DeleteChatDialog, useChatRename, useKeepFocus } from "@/features/sidebar";
-import { Menu } from "@/ui";
-import { useChatStore } from "./store";
+import { tabs, useCanSplit } from "@/features/tabs/store";
+import { IconButton, Menu } from "@/ui";
+import { useTranscript } from "./store";
 import { findSpawnIn, subagentName } from "./transcript/subagents";
 
 /**
- * The main column's head while a chat is open: its title after its agent's
- * mark, then the subagent threads open in it, `title / a / b`. Each crumb
- * but the last steps back out to it. With no subagent open, the title opens
- * the chat's menu (the sidebar row's "⋯"); Rename edits it in place.
+ * A pane's head while a chat is open in it, or others are beside it: the
+ * chat's title after its agent's mark, then the subagent threads open in it,
+ * `title / a / b`. Each crumb but the last steps back out to it. With no
+ * subagent open, the title opens the chat's menu (the sidebar row's "⋯");
+ * Rename edits it in place. At its end, what splits the pane and closes it;
+ * of several side by side, those without the focus are dimmed.
  */
 export function ChatHeader() {
-    const chat = useActiveChat();
-    const messages = useChatStore((s) => s.messages);
-    const path = useChatsStore((s) => s.subagent);
-    if (!chat) return null;
+    const pane = useChatPane();
+    const chat = usePaneChat();
+    const canSplit = useCanSplit(pane.tabId);
+    if (!chat && !pane.split) return null;
+    return (
+        <header className="flex h-9 min-w-0 shrink-0 items-center gap-1.5 pr-2 pl-3">
+            <div
+                className={cn(
+                    "flex min-w-0 flex-1 items-center gap-1.5 transition-opacity duration-150",
+                    pane.split && !pane.focused && "opacity-55"
+                )}
+            >
+                {chat ? (
+                    <Crumbs chat={chat} path={pane.subagent} />
+                ) : (
+                    <>
+                        <NotePencilIcon className="size-3.5 shrink-0 text-muted" />
+                        <h1 className="truncate text-[13px] text-text">{UNTITLED}</h1>
+                    </>
+                )}
+            </div>
+            <div className="flex shrink-0 items-center gap-0.5">
+                {canSplit && (
+                    <IconButton label="Split" shortcut="splitChat" onClick={tabs.split}>
+                        <SquareSplitHorizontalIcon className="size-4" />
+                    </IconButton>
+                )}
+                {pane.split && (
+                    <IconButton label="Close pane" onClick={() => tabs.unsplit(pane.tabId)}>
+                        <XIcon className="size-3.5" />
+                    </IconButton>
+                )}
+            </div>
+        </header>
+    );
+}
+
+function Crumbs({ chat, path }: { chat: Chat; path: string[] }) {
+    const { messages } = useTranscript(chat.id);
     const crumbs = [
         chatTitle(chat),
         ...path.map((id) => {
@@ -28,7 +67,7 @@ export function ChatHeader() {
         })
     ];
     return (
-        <header className="flex h-9 min-w-0 shrink-0 items-center gap-1.5 px-3">
+        <>
             {/* With no subagent open, the title's menu carries the mark. */}
             {path.length > 0 && <HarnessMark harness={chat.config.harness} className="size-3.5 shrink-0" />}
             {crumbs.map((name, depth) => {
@@ -55,7 +94,7 @@ export function ChatHeader() {
                     </span>
                 );
             })}
-        </header>
+        </>
     );
 }
 

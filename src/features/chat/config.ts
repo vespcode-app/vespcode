@@ -1,6 +1,6 @@
 import type { ChatConfig } from "@/proto";
 import { chatsApi } from "@/features/chats/api";
-import { useActiveChat } from "@/features/chats/store";
+import { usePaneChat } from "@/features/chats/pane";
 import { useComposerStore } from "@/features/composer/store";
 import { defaultConfig, fitToCatalogs, useCatalogs } from "@/features/models";
 import { type Catalogs, useCatalogStore } from "@/features/models/catalog";
@@ -24,12 +24,12 @@ export function newChatConfig(): ChatConfig {
 }
 
 /**
- * What the composer's pickers show and edit: the open chat's config (saved
+ * What the composer's pickers show and edit: the pane's chat's config (saved
  * on the chat; model and effort apply from its next prompt, access and plan
  * mode at once), or in the new-chat view the next chat's.
  */
 export function useChatConfig(): [ChatConfig, (config: ChatConfig) => void] {
-    const chat = useActiveChat();
+    const chat = usePaneChat();
     const catalogs = useCatalogs();
     const picked = useComposerStore((s) => s.newChatConfig);
     const settings = useSettingsStore((s) => s.settings);

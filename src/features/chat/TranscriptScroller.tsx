@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Message } from "@/proto";
 import { cn } from "@/lib/cn";
+import { useChatPane } from "@/features/chats/pane";
 import { useShortcut } from "@/keybindings";
 import { FindBar } from "./FindBar";
 import { useTranscriptFind } from "./find";
@@ -36,7 +37,8 @@ function scrollToPlace(scroller: HTMLElement, content: HTMLElement, place: Place
 
 /**
  * The transcript's scroller: messages down the lane, its scrollbar kept
- * clear of it. While scrolled to the end it stays there as `follow` changes.
+ * clear of it. While scrolled to the end it stays there as `follow` changes
+ * or the view is resized.
  * Given `id`, one left scrolled elsewhere comes back there when next shown.
  * Given `minimap`, its prompts run as ticks down the left edge. The find
  * shortcut opens find-in-chat over its top right corner.
@@ -95,7 +97,7 @@ export function TranscriptScroller({
     }, [follow]);
 
     const find = useTranscriptFind(scrollerRef, contentRef, pinnedRef);
-    useShortcut("findInChat", find.start);
+    useShortcut("findInChat", find.start, useChatPane().focused);
 
     const items = useMemo(() => (minimap ? minimapItems(minimap) : []), [minimap]);
     const [ticks] = useState(() => new Map<string, HTMLSpanElement>());
@@ -126,7 +128,9 @@ export function TranscriptScroller({
         const el = scrollerRef.current;
         const content = contentRef.current;
         if (!el || !content) return;
-        const observer = new ResizeObserver(() => {
+        const observer = new ResizeObserver((entries) => {
+            // Text reflows as the view is resized: at the end, it stays there.
+            if (pinnedRef.current && entries.some((e) => e.target === el)) el.scrollTop = el.scrollHeight;
             if (heldRef.current) holdPlace(heldRef.current.place);
             scheduleMark();
         });

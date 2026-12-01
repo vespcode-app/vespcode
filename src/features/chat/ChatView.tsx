@@ -3,7 +3,8 @@ import type { Attachment, BackgroundTask, ChatConfig, Handoff, HandoffMode, Mess
 import { cn } from "@/lib/cn";
 import { holdLoading } from "@/lib/devLoading";
 import { useMinuteClock } from "@/lib/time";
-import { useActiveChat, useChatsStore, useSession, workDir } from "@/features/chats/store";
+import { useChatPane, usePaneChat } from "@/features/chats/pane";
+import { useChatsStore, useSession, useWorking, workDir } from "@/features/chats/store";
 import { Composer, ContextMeter, UsageWarning, useCommands, useComposerStore, type CompactAction } from "@/features/composer";
 import { WorkspacePicker } from "@/features/git";
 import { harnessOf } from "@/features/models";
@@ -18,7 +19,7 @@ import { ChatCwd, KnownFiles, LiveTasks } from "./transcript/context";
 import { foldPath, fullPath, parseFileRef, resolveFileRef } from "./transcript/filePaths";
 import { pathOf } from "./transcript/tools";
 import { UserMessage } from "./transcript/UserMessage";
-import { answer, queue, send, stop, useChatBusy, useChatStore } from "./store";
+import { answer, queue, send, stop, useTranscript } from "./store";
 import { setups, useChatSetup, useDraftSetup, type WorktreeSetup } from "./setup";
 import { WorktreeDivider } from "./transcript/WorktreeDivider";
 import { ContinuedDividers, HandoffDivider } from "./transcript/HandoffDivider";
@@ -46,17 +47,16 @@ const NO_HANDOFFS: readonly Handoff[] = [];
 const MORPH_MS = 320;
 
 /**
- * The main pane: the open chat's transcript with the composer under it, or,
+ * A pane's chat: its transcript with the composer under it, or,
  * in the new-chat view (and before a chat's first prompt), the composer
  * centred under a heading. Under the composer sits the folder the chat
  * works in: picked in the new-chat view, fixed once the chat exists.
  */
 export function ChatView() {
-    const chat = useActiveChat();
-    const messages = useChatStore((s) => s.messages);
-    const loaded = useChatStore((s) => s.loaded);
-    const messagesOf = useChatStore((s) => s.chatId);
-    const busy = useChatBusy();
+    const pane = useChatPane();
+    const chat = usePaneChat();
+    const { messages, loaded } = useTranscript(pane.chatId);
+    const busy = useWorking(chat?.id);
     const session = useSession(chat?.id);
     const newChatCwd = useChatsStore((s) => s.newChatCwd);
     // Where the agent works: a chat's worktree, else its folder.
@@ -73,7 +73,7 @@ export function ChatView() {
     const lastReply = messages.findLast((m) => m.role === "assistant");
     const waiting = lastReply?.status === "streaming" ? pendingInput(lastReply.parts) : undefined;
     // The subagent thread shown in place of the chat's, if any.
-    const openSpawn = useChatsStore((s) => s.subagent.at(-1));
+    const openSpawn = pane.subagent.at(-1);
 
     // A conversation to carry on: another model hands it off.
     const hasPrompt = messages.some((m) => m.role === "user");
@@ -92,7 +92,7 @@ export function ChatView() {
     const compactAction: CompactAction | undefined =
         chat && commands.some((c) => c.kind === "command" && c.name === "compact")
             ? {
-                  run: () => void send("/compact"),
+                  run: () => void send(chat.id, "/compact"),
                   // Nothing to compact yet, or the agent is mid-turn.
                   disabled: !lastReply || busy
               }
@@ -117,10 +117,10 @@ export function ChatView() {
         }
         if (compactFirst && !prompt.trimStart().startsWith("/")) {
             // The prompt waits in the queue until the compaction's turn ends.
-            void send("/compact").then(() => send(prompt, attachments));
+            void send(pane.chatId, "/compact").then(() => send(pane.chatId, prompt, attachments));
             return;
         }
-        void send(prompt, attachments);
+        void send(pane.chatId, prompt, attachments);
     };
 
     const composer = (
@@ -130,8 +130,8 @@ export function ChatView() {
                 <QueuedTray
                     queued={session.queued}
                     held={session.held}
-                    onSendNow={queue.sendNow}
-                    onCancel={queue.cancel}
+                    onSendNow={(id) => queue.sendNow(session.chatId, id)}
+                    onCancel={(id) => queue.cancel(session.chatId, id)}
                 />
             )}
             {failedSetup && (
@@ -139,12 +139,12 @@ export function ChatView() {
                     <WorktreeDivider setup={failedSetup} />
                 </div>
             )}
-            {waiting && (
+            {chat && waiting && (
                 <ChatCwd value={cwd || undefined}>
                     <InputCard
                         key={waiting.requestId}
                         part={waiting}
-                        onAnswer={(response) => answer(waiting.requestId, response)}
+                        onAnswer={(response) => answer(chat.id, waiting.requestId, response)}
                     />
                 </ChatCwd>
             )}
@@ -165,7 +165,7 @@ export function ChatView() {
                 onConfigChange={setConfig}
                 handoff={handoff}
                 onSend={onSend}
-                onStop={stop}
+                onStop={chat && (() => stop(chat.id))}
                 busy={busy}
             />
             <div className="mt-1.5 flex items-center gap-1">
@@ -186,7 +186,11 @@ export function ChatView() {
                 />
                 <span className="ml-auto flex items-center gap-1">
                     {session && (
-                        <BackgroundTasks tasks={session.tasks} messages={messages} onStop={queue.stopTask} />
+                        <BackgroundTasks
+                            tasks={session.tasks}
+                            messages={messages}
+                            onStop={(taskId) => queue.stopTask(session.chatId, taskId)}
+                        />
                     )}
                     <ContextMeter
                         context={chat?.context}
@@ -207,10 +211,8 @@ export function ChatView() {
     // blinks out between the two.
     const wantCentred = !pendingSetup && messages.length === 0;
     const settled = !!pendingSetup || !chat || loaded;
-    // A chat whose messages haven't come (just picked, they're still the last
-    // chat's): placeholders where they will be.
-    const opening =
-        !!chat && (holdLoading("chat") || messagesOf !== chat.id || (!loaded && messages.length === 0));
+    // A chat whose messages haven't come: placeholders where they will be.
+    const opening = !!chat && (holdLoading("chat") || (!loaded && messages.length === 0));
     const [centred, setCentred] = useState(wantCentred);
     const compact = useSettingsStore((s) => s.settings.chat.compactTranscript);
     const width = useSettingsStore((s) => s.settings.chat.transcriptWidth);
@@ -321,13 +323,14 @@ export function ChatView() {
     return (
         // A chat brings its header (h-9) in above this view: the extra foot
         // keeps the centred composer where it is without one, so it doesn't
-        // jump as the header comes in ahead of the morph.
+        // jump as the header comes in ahead of the morph. Side by side, the
+        // new-chat view has a header too.
         <div
             ref={rootRef}
             // The `compact:` variant's switch (`src/index.css`).
             data-compact={compact || undefined}
             style={{ "--lane-width": LANE_WIDTHS[width] } as CSSProperties}
-            className={cn("relative flex h-full w-full flex-col", centred && (chat ? "pb-25" : "pb-16"))}
+            className={cn("relative flex h-full w-full flex-col", centred && (chat || pane.split ? "pb-25" : "pb-16"))}
         >
             {top}
             {(centred || pendingSetup || !openSpawn || opening) && (

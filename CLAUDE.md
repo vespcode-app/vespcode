@@ -31,6 +31,7 @@ Branch `rework/app` is a from-scratch rebuild: app shell, settings, themes, font
 
 - `src/features/<name>/` — feature modules (settings, theme, fonts, updater, git). Each mounts a `use*Runtime()` hook in `App.tsx`.
 - `src/layout/` — app chrome (TopBar, Sidebar, WindowControls).
+- Chats side by side: a pane is a tab (`Split` in `src/features/tabs/store.ts`, widths in `panes.ts`), and the focused one is the active tab, so `activeChatId` means the focused pane's chat. Inside a pane (`ChatPanes.tsx`) use `useChatPane()` / `usePaneChat()` instead, and size by container (`@lg/pane:`, `cqw`), never the viewport.
 - `src/ui/` — shared UI kit (from the `vite-template` repo); reuse these before writing new primitives. Compound components: sub-parts hang off the root (`Modal.Content`, `Menu.Item`, `Input.Group`); sizes share one scale (`xs`–`xl`, 28–44px). Hooks live in their own `use*.ts`. The app is wrapped in `Tooltip.Provider` and `ModalStack` (`useModalStack()`) in `main.tsx`.
 - `src/keybindings/` — action registry (`actions.ts`) + runtime; bindings live in settings.
 - `src/lib/backend.ts` — use `backend(command, args, devFallback?)` instead of raw `invoke`.

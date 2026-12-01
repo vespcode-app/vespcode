@@ -1,6 +1,6 @@
 import type { ComponentType } from "react";
 import { useBrowserRuntime } from "@/features/browser";
-import { ChatHeader, ChatView, useChatRuntime, useIdleCompactionRuntime } from "@/features/chat";
+import { ChatPanes, useIdleCompactionRuntime } from "@/features/chat";
 import { useChatsRuntime } from "@/features/chats";
 import { useEditorRuntime } from "@/features/editor";
 import { useFilesRuntime } from "@/features/files";
@@ -43,7 +43,6 @@ export function App() {
     useKeybindingsRuntime();
     useUpdaterRuntime();
     useChatsRuntime();
-    useChatRuntime();
     useIdleCompactionRuntime();
     useNotificationsRuntime();
     useSidebarRuntime();
@@ -89,7 +88,7 @@ export function App() {
 }
 
 /**
- * The chat: whatever room the panels leave. While the tabs panel is maximized
+ * The chat, or several side by side: whatever room the panels leave. While the tabs panel is maximized
  * it has none; its content keeps its width meanwhile, anchored away from the
  * tabs panel, so it's covered and uncovered rather than reflowed.
  */
@@ -105,12 +104,9 @@ function Main() {
         >
             <div
                 style={{ minWidth: maximized || sliding ? mainWidth : undefined }}
-                className="flex min-w-0 flex-1 flex-col"
+                className="flex min-w-0 flex-1"
             >
-                <ChatHeader />
-                <div className="min-h-0 flex-1">
-                    <ChatView />
-                </div>
+                <ChatPanes />
             </div>
         </main>
     );

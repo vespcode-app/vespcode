@@ -22,10 +22,12 @@ export const BOX_INSET = 4;
 /** The width the panels and main column share: the window's, less the dock and the box's frame. */
 const roomWidth = () => window.innerWidth - DOCK_WIDTH - BOX_INSET - 2;
 
-/** The main column never gets narrower than this beside shown panels. */
-const MAIN_MIN_WIDTH = 300;
-/** Panels shrink toward their minimums before the main column gets narrower than this. */
+/** A chat in the main column never gets narrower than this beside shown panels. */
+export const PANE_MIN_WIDTH = 300;
+/** Panels shrink toward their minimums before a chat on its own gets narrower than this. */
 const MAIN_COMFORT_WIDTH = 560;
+/** The same for each of several chats side by side. */
+const PANE_COMFORT_WIDTH = 420;
 
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
 
@@ -49,6 +51,10 @@ type LayoutState = {
      * recently used gives up width first, then hides.
      */
     usedAt: Record<Panel, number>;
+    /** How many chats the main column is to show side by side; the tabs store's to set. Not persisted. */
+    panes: number;
+    /** When chats were last put side by side, or the line between them moved: they give way as panels do. */
+    splitUsedAt: number;
     /** An edge is being dragged: widths follow the pointer, unanimated. */
     resizing: boolean;
     /** The tabs panel takes the main column's room too; the other panels stay. Not persisted. */
@@ -65,29 +71,42 @@ type LayoutState = {
     setWidth: (panel: Panel, width: number) => void;
     /** Marks a panel the most recently used, so it's the last to give way. */
     touch: (panel: Panel) => void;
+    setPanes: (panes: number) => void;
+    /** Marks the chats side by side the most recently used. */
+    touchSplit: () => void;
     setResizing: (resizing: boolean) => void;
     /** Maximizes the tabs panel (opening it if need be), or restores it. */
     toggleMaximized: () => void;
 };
 
-type FitInput = Pick<LayoutState, "open" | "widths" | "usedAt">;
+type SavedLayout = Pick<LayoutState, "open" | "widths" | "usedAt" | "splitUsedAt">;
+type FitInput = SavedLayout & Pick<LayoutState, "panes">;
 
 /** Open panels, least recently used first. */
 const byUse = (panels: Panel[], state: FitInput) =>
     [...panels].sort((a, b) => state.usedAt[a] - state.usedAt[b]);
 
 /**
- * Which open panels the window has room for: while the main column's and the
- * panels' minimums don't fit, the least recently used hides. A hidden panel
- * stays open and comes back once there's room.
+ * Which open panels the window has room for, and how many chats side by side
+ * the main column keeps room for: while their minimums don't fit, the least
+ * recently used panel hides, or a chat does if it's the split that is. What's
+ * hidden stays open and comes back once there's room.
  */
-function fitPanels(viewport: number, state: FitInput): Record<Panel, boolean> {
+function fitPanels(
+    viewport: number,
+    state: FitInput
+): { visible: Record<Panel, boolean>; panes: number } {
     const visible = { ...state.open };
+    // More chats than the window alone has room for don't cost panels theirs.
+    let panes = clamp(Math.floor(viewport / PANE_MIN_WIDTH), 1, state.panes);
     for (;;) {
         const open = PANELS.filter((p) => visible[p]);
-        const minimum = open.reduce((sum, p) => sum + PANEL_WIDTHS[p].min, MAIN_MIN_WIDTH);
-        if (minimum <= viewport || open.length === 0) return visible;
-        visible[byUse(open, state)[0]!] = false;
+        const minimum = open.reduce((sum, p) => sum + PANEL_WIDTHS[p].min, panes * PANE_MIN_WIDTH);
+        if (minimum <= viewport) return { visible, panes };
+        const oldest = byUse(open, state)[0];
+        if (panes > 1 && (!oldest || state.splitUsedAt <= state.usedAt[oldest])) panes--;
+        else if (oldest) visible[oldest] = false;
+        else return { visible, panes };
     }
 }
 
@@ -105,14 +124,15 @@ export type PanelLayout = {
 
 /**
  * Each shown panel's width: its preference, unless the main column would go
- * under its comfortable width. Then panels give way, least recently used
+ * under a comfortable width for the chats in it. Then panels give way, least recently used
  * first, down to their minimums; past that the main column shrinks to its own.
  */
 function panelLayout(viewport: number, state: FitInput, maximize = false): PanelLayout {
-    const visible = fitPanels(viewport, state);
+    const { visible, panes } = fitPanels(viewport, state);
     const shown = PANELS.filter((p) => visible[p]);
     const minimums = shown.reduce((sum, p) => sum + PANEL_WIDTHS[p].min, 0);
-    const main = clamp(viewport - minimums, MAIN_MIN_WIDTH, MAIN_COMFORT_WIDTH);
+    const comfort = panes > 1 ? panes * PANE_COMFORT_WIDTH : MAIN_COMFORT_WIDTH;
+    const main = clamp(viewport - minimums, panes * PANE_MIN_WIDTH, comfort);
 
     const widths = perPanel(() => 0);
     for (const p of shown) widths[p] = clampWidth(p, state.widths[p]);
@@ -152,7 +172,7 @@ type SavedV0 = {
     usedAt?: { left?: number; right?: number; files?: number };
 };
 
-const migrateV0 = (saved: SavedV0): Partial<FitInput> => ({
+const migrateV0 = (saved: SavedV0): Partial<SavedLayout> => ({
     open: {
         chats: saved.sidebarOpen ?? true,
         tabs: saved.rightSidebarOpen ?? false,
@@ -184,12 +204,14 @@ export const useLayoutStore = create<LayoutState>()(
             };
             const shownNow = (panel: Panel) => {
                 const state = get();
-                return state.open[panel] && fitPanels(roomWidth(), state)[panel];
+                return state.open[panel] && fitPanels(roomWidth(), state).visible[panel];
             };
             return {
                 open: { chats: true, tabs: false, files: false },
                 widths: perPanel((p) => PANEL_WIDTHS[p].default),
                 usedAt: perPanel(() => 0),
+                panes: 1,
+                splitUsedAt: 0,
                 resizing: false,
                 maximized: false,
                 sliding: false,
@@ -218,6 +240,8 @@ export const useLayoutStore = create<LayoutState>()(
                 setWidth: (panel, width) =>
                     set((s) => ({ widths: { ...s.widths, [panel]: clampWidth(panel, width) } })),
                 touch: (panel) => set((s) => ({ usedAt: { ...s.usedAt, [panel]: Date.now() } })),
+                setPanes: (panes) => set((s) => (s.panes === panes ? s : { panes })),
+                touchSplit: () => set({ splitUsedAt: Date.now() }),
                 setResizing: (resizing) => set({ resizing })
             };
         },
@@ -225,18 +249,24 @@ export const useLayoutStore = create<LayoutState>()(
             name: "vespcode.layout",
             version: 1,
             storage: createJSONStorage(() => localStorage),
-            partialize: (s): FitInput => ({ open: s.open, widths: s.widths, usedAt: s.usedAt }),
+            partialize: (s): SavedLayout => ({
+                open: s.open,
+                widths: s.widths,
+                usedAt: s.usedAt,
+                splitUsedAt: s.splitUsedAt
+            }),
             migrate: (saved, version) =>
                 (version === 0 ? migrateV0(saved as SavedV0) : saved) as LayoutState,
             // Fills panels the save doesn't know; a width from before the limits changed snaps into them.
             merge: (saved, current) => {
-                const s = (saved ?? {}) as Partial<FitInput>;
+                const s = (saved ?? {}) as Partial<SavedLayout>;
                 const widths = { ...current.widths, ...s.widths };
                 return {
                     ...current,
                     open: { ...current.open, ...s.open },
                     widths: perPanel((p) => clampWidth(p, widths[p])),
-                    usedAt: { ...current.usedAt, ...s.usedAt }
+                    usedAt: { ...current.usedAt, ...s.usedAt },
+                    splitUsedAt: s.splitUsedAt ?? current.splitUsedAt
                 };
             }
         }
@@ -260,7 +290,13 @@ const useViewportWidth = () => useSyncExternalStore(subscribeResize, roomWidth);
 export function usePanelLayout(): PanelLayout {
     const viewport = useViewportWidth();
     const state = useLayoutStore(
-        useShallow((s) => ({ open: s.open, widths: s.widths, usedAt: s.usedAt }))
+        useShallow((s) => ({
+            open: s.open,
+            widths: s.widths,
+            usedAt: s.usedAt,
+            panes: s.panes,
+            splitUsedAt: s.splitUsedAt
+        }))
     );
     const maximized = useLayoutStore((s) => s.maximized);
     return useMemo(() => panelLayout(viewport, state, maximized), [viewport, state, maximized]);

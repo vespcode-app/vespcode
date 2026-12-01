@@ -1,4 +1,2 @@
-export { ChatHeader } from "./ChatHeader";
-export { ChatView } from "./ChatView";
-export { useChatRuntime } from "./useChatRuntime";
+export { ChatPanes } from "./ChatPanes";
 export { useIdleCompactionRuntime } from "./useIdleCompactionRuntime";

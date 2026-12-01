@@ -130,9 +130,21 @@ function firstInView(matches: StaticRange[], scroller: HTMLElement): number {
     return Math.min(low, matches.length - 1);
 }
 
-function clearHighlights() {
-    CSS.highlights.delete(ALL);
-    CSS.highlights.delete(CURRENT);
+/** What each transcript has marked: they share the page's highlights. */
+const marked = { [ALL]: new Map<object, StaticRange[]>(), [CURRENT]: new Map<object, Range[]>() };
+
+/** Marks `ranges` for `owner` under `name`, in place of what it had marked. */
+function mark(name: typeof ALL | typeof CURRENT, owner: object, ranges: AbstractRange[]) {
+    const all = marked[name] as Map<object, AbstractRange[]>;
+    if (ranges.length) all.set(owner, ranges);
+    else all.delete(owner);
+    if (all.size === 0) {
+        CSS.highlights.delete(name);
+        return;
+    }
+    const highlight = new Highlight(...[...all.values()].flat());
+    if (name === CURRENT) highlight.priority = 1;
+    CSS.highlights.set(name, highlight);
 }
 
 export type TranscriptFind = {
@@ -185,13 +197,8 @@ export function useTranscriptFind(
             const range = matches[index] ? liveRange(matches[index]) : null;
             indexRef.current = matches[index] ? index : -1;
             setResult({ count: matches.length, index: indexRef.current });
-            if (!range) {
-                CSS.highlights.delete(CURRENT);
-                return;
-            }
-            const current = new Highlight(range);
-            current.priority = 1;
-            CSS.highlights.set(CURRENT, current);
+            mark(CURRENT, matchesRef, range ? [range] : []);
+            if (!range) return;
 
             const scroller = scrollerRef.current;
             if (!reveal || !scroller) return;
@@ -211,7 +218,7 @@ export function useTranscriptFind(
         const scan = (fresh: boolean) => {
             const matches = findMatches(content, needle);
             matchesRef.current = matches;
-            CSS.highlights.set(ALL, new Highlight(...matches));
+            mark(ALL, matchesRef, matches);
             const scroller = scrollerRef.current;
             if ((fresh || indexRef.current < 0) && scroller) go(firstInView(matches, scroller), fresh);
             else go(Math.min(indexRef.current, matches.length - 1), false);
@@ -227,7 +234,8 @@ export function useTranscriptFind(
         return () => {
             observer.disconnect();
             window.clearTimeout(timer);
-            clearHighlights();
+            mark(ALL, matchesRef, []);
+            mark(CURRENT, matchesRef, []);
             matchesRef.current = [];
             indexRef.current = -1;
         };

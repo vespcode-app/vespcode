@@ -88,7 +88,7 @@ function SubagentBar({ spawn, streaming }: { spawn: ToolPart; streaming: boolean
     return (
         <div className="flex min-h-12 items-center gap-3 rounded-[22px] border border-border bg-surface py-2 ps-3 pe-2 text-sm">
             <SubagentAvatar state={state} />
-            <div className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-3">
+            <div className="flex min-w-0 flex-1 flex-col @lg/pane:flex-row @lg/pane:items-center @lg/pane:gap-3">
                 <span className="min-w-0 truncate font-medium text-text">{subagentName(spawn)}</span>
                 <span
                     role="status"

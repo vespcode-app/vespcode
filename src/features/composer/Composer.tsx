@@ -1,8 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import type { EditorView } from "@codemirror/view";
 import { PaperclipIcon } from "@phosphor-icons/react";
 import type { Attachment, ChatConfig, SlashCommand } from "@/proto";
 import { AttachmentChip, attachFile, isImage, useImageViewer } from "@/features/chats";
+import { useChatPane } from "@/features/chats/pane";
 import { harnessOf, ModelPicker, type PickerHandoff } from "@/features/models";
 import { useSettingsStore, type BusySend } from "@/features/settings";
 import { cn } from "@/lib/cn";
@@ -29,6 +30,9 @@ import { tagPieces, type FoundTag } from "./tags";
 const MORPH_MS = 200;
 /** The frame's height easing, so the field slides in step with the edge. */
 const MORPH_EASING = "cubic-bezier(0.22,1,0.36,1)";
+
+/** The least of the model's name (px) the one-row shape shows: short of it, the box goes two rows. */
+const MIN_MODEL_NAME = 56;
 
 /** What sending while a turn runs is called, by `chat.busySend`. */
 const BUSY_COPY: Record<BusySend, { placeholder: string; action: string; tooltip: string }> = {
@@ -183,10 +187,13 @@ export function Composer({
     /** Puts `text` in the field, the caret at its end. */
     const fill = (text: string) => fieldRef.current?.setText(text);
 
-    // Runs on mount too, so a fresh chat view starts with the caret here.
-    useEffect(() => {
-        fieldRef.current?.focus("end");
-    }, [focusToken, chatId]);
+    // Runs on mount too, so a fresh chat view starts with the caret here;
+    // of several side by side, the focused one's.
+    const { focused } = useChatPane();
+    const takeCaret = useEffectEvent(() => {
+        if (focused) fieldRef.current?.focus("end");
+    });
+    useEffect(() => takeCaret(), [focusToken, chatId]);
 
     // Decides the shape. The text (or the placeholder, while there's none)
     // is measured on one line in a hidden span and compared against the room
@@ -212,6 +219,10 @@ export function Composer({
                 controls.scrollWidth > controls.clientWidth ||
                 Array.from(buttons).some((button) => button.scrollWidth > button.clientWidth);
             if (overflowing) crampedAtRef.current = Math.max(crampedAtRef.current, deckWidth);
+            // Or the model's name cut to next to nothing: until the deck is wider by what it lacks.
+            const name = controls.querySelector("[data-model-name]");
+            const lacks = name ? Math.min(name.scrollWidth, MIN_MODEL_NAME) - name.clientWidth : 0;
+            if (lacks > 0) crampedAtRef.current = Math.max(crampedAtRef.current, deckWidth + lacks - 1);
         }
         const style = getComputedStyle(field);
         const padding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);

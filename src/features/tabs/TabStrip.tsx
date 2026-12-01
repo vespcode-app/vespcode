@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
-import { CaretDownIcon, NotePencilIcon, PlusIcon, XIcon } from "@phosphor-icons/react";
+import { CaretDownIcon, NotePencilIcon, PlusIcon, SquareSplitHorizontalIcon, XIcon } from "@phosphor-icons/react";
 import { chatTitle, UNTITLED, useAsking, useChatsStore, useWorking } from "@/features/chats";
 import type { HarnessId } from "@/proto";
 import { HarnessMark } from "@/features/models";
@@ -8,14 +8,16 @@ import { CARD_DWELL } from "@/features/sidebar/ChatRow";
 import { useShortcut } from "@/keybindings";
 import { cn } from "@/lib/cn";
 import { ContextMenu, IconButton, iconButtonClassName, Menu, Tooltip } from "@/ui";
-import { isLoneNewTab, tabs, useTabsStore, type Tab } from "./store";
+import { usePanes } from "./panes";
+import { isLoneNewTab, splitOf, tabs, useCanSplit, useRoomBeside, useTabsStore, type Tab } from "./store";
 import { tabClassName, tabCloseClassName, tabPressProps, useRevealActive, useSidewaysWheel, useTabDrag } from "./strip";
 
 /**
  * The open chats as tabs across the top bar, browser-like: a press shows one,
  * dragging reorders, middle-click or × closes, right-click for more. A chat
  * picked elsewhere (the sidebar, a link) shows in the shown tab, which keeps
- * its own back and forward; a new tab is asked for (`tabs.open`, "+"). Past
+ * its own back and forward; a new tab is asked for (`tabs.open`, "+"). Tabs
+ * side by side carry a mark, and those on screen with the shown one are lit. Past
  * its room the strip scrolls (the wheel scrolls it sideways) and a menu after
  * it lists the tabs out of view; then "+" opens the new-chat view and an
  * empty strip still drags the window.
@@ -25,11 +27,13 @@ export function TabStrip() {
     const active = useTabsStore((s) => s.activeId);
     const scroller = useRef<HTMLDivElement>(null);
     const lone = isLoneNewTab(list);
+    const panes = usePanes();
     const hidden = useHiddenTabs(scroller, list);
     // The "more tabs" button takes room from the strip as it comes and goes.
     const overflowing = hidden.length > 0;
 
     useShortcut("newTab", tabs.openNew);
+    useShortcut("splitChat", tabs.split);
     useShortcut("closeTab", () => {
         if (lone) return false;
         tabs.close(active);
@@ -64,6 +68,7 @@ export function TabStrip() {
                         key={tab.id}
                         tab={tab}
                         active={tab.id === active}
+                        onScreen={panes.some((p) => p.tabId === tab.id)}
                         closable={!lone}
                         onPointerDown={(event) => drag(event, index)}
                     />
@@ -178,16 +183,20 @@ function TabIcon({ tab, harness }: { tab: Tab; harness: HarnessId | undefined })
 function TabItem({
     tab,
     active,
+    onScreen,
     closable,
     onPointerDown
 }: {
     tab: Tab;
     active: boolean;
+    /** Shown, or beside the shown one. */
+    onScreen: boolean;
     closable: boolean;
     onPointerDown: (event: ReactPointerEvent<HTMLElement>) => void;
 }) {
     const { chat, title, working, asking } = useTabChat(tab);
     const [menuOpen, setMenuOpen] = useState(false);
+    const split = useTabsStore((s) => !!splitOf(s.splits, tab.id));
 
     return (
         <Tooltip disabled={!chat || menuOpen} disableHoverablePopup>
@@ -204,10 +213,21 @@ function TabItem({
                         close: closable ? () => tabs.close(tab.id) : undefined,
                         onPointerDown
                     })}
-                    className={cn(tabClassName(active), "w-48 min-w-24 gap-2")}
+                    className={cn(
+                        tabClassName(active),
+                        "w-48 min-w-24 gap-2",
+                        onScreen && !active && "bg-raised text-text"
+                    )}
                 >
                     <TabIcon tab={tab} harness={chat?.config.harness} />
                     <TabTitle title={title} working={working && !asking} />
+                    {split && (
+                        <SquareSplitHorizontalIcon
+                            role="img"
+                            aria-label="Side by side"
+                            className="size-3 shrink-0 text-muted/75"
+                        />
+                    )}
                     {closable && (
                         <button
                             type="button"
@@ -242,8 +262,24 @@ function TabItem({
 function TabMenuItems({ tab, closable }: { tab: Tab; closable: boolean }) {
     const list = useTabsStore((s) => s.tabs);
     const last = list.at(-1)?.id === tab.id;
+    const split = useTabsStore((s) => splitOf(s.splits, tab.id));
+    const active = useTabsStore((s) => s.activeId);
+    const canSplit = useCanSplit(active);
+    const room = useRoomBeside();
     return (
         <>
+            {split?.ids.includes(active) ? (
+                <Menu.Item onClick={() => tabs.unsplit(tab.id)}>Close pane</Menu.Item>
+            ) : tab.id === active ? (
+                <Menu.Item disabled={!canSplit} onClick={tabs.split}>
+                    Split
+                </Menu.Item>
+            ) : (
+                <Menu.Item disabled={!room} onClick={() => tabs.moveBeside(tab.id)}>
+                    Open beside
+                </Menu.Item>
+            )}
+            <Menu.Separator />
             <Menu.Item disabled={!closable} onClick={() => tabs.close(tab.id)}>
                 Close
             </Menu.Item>

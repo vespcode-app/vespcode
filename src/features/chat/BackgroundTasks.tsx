@@ -4,7 +4,8 @@ import { CaretRightIcon, RobotIcon, TerminalWindowIcon, WaveformIcon, type Icon 
 import type { BackgroundTask, BackgroundTaskKind, Message, ToolCall } from "@/proto";
 import { cn } from "@/lib/cn";
 import { formatElapsed, useNow } from "@/lib/time";
-import { chats, taskStartedAt, useChatsStore } from "@/features/chats/store";
+import { useChatPane } from "@/features/chats/pane";
+import { chats, taskStartedAt } from "@/features/chats/store";
 import { openTaskOutput } from "@/features/terminal";
 import { ActiveHarnessMark } from "@/features/models/ActiveHarnessMark";
 import { chipTriggerClassName, popupClassName } from "@/ui/chip";
@@ -38,6 +39,7 @@ export function BackgroundTasks({
     onStop: (taskId: string) => void;
 }) {
     const [open, setOpen] = useState(false);
+    const { chatId } = useChatPane();
     if (tasks.length === 0) return null;
     return (
         <Popover.Root open={open} onOpenChange={setOpen}>
@@ -60,7 +62,6 @@ export function BackgroundTasks({
                             }}
                             onOpenShell={(task, command) => {
                                 setOpen(false);
-                                const chatId = useChatsStore.getState().activeChatId;
                                 if (chatId) openTaskOutput(chatId, task, command);
                             }}
                         />

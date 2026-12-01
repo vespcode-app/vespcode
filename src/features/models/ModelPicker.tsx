@@ -126,7 +126,8 @@ export function ModelPicker({
                 ) : (
                     <HarnessMark harness={harness} className="size-3.5 shrink-0" />
                 )}
-                <span className="truncate">{model.label}</span>
+                {/* The composer keeps some of it in view (`measure`). */}
+                <span data-model-name className="truncate">{model.label}</span>
                 {reasoning && (
                     // Yields first under pressure, so the model name truncates last.
                     <span className="min-w-0 shrink-[1000] truncate text-muted/75">
