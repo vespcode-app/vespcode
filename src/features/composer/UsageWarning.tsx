@@ -1,7 +1,7 @@
 import { XIcon } from "@phosphor-icons/react";
 import { create } from "zustand";
 import type { ChatConfig, Model, UsageWindow } from "@/proto";
-import { limitName, resetsIn, tightestWindow, TONE_TEXT, usageTone } from "@/features/claude/usage";
+import { limitName, resetsIn, tightestWindow, TONE_TEXT, usageTone, windowParts } from "@/features/claude/usage";
 import { harnessOf, resolveModel, useCatalog } from "@/features/models";
 import type { Provider } from "@/features/providers/makeProvider";
 import { PROVIDERS } from "@/features/providers/registry";
@@ -15,18 +15,18 @@ const WARN_AT = 0.8;
 
 type Level = "close" | "closer" | "reached";
 
-const level = (used: number): Level => (used >= 1 ? "reached" : usageTone(used) === "danger" ? "closer" : "close");
+const level = (used: number): Level => (used >= 1 ? "reached" : used > 0.9 ? "closer" : "close");
 
 /** Warnings closed with ✕, by window: gone until it resets or gets a level worse. */
 const useDismissed = create<Record<string, true>>()(() => ({}));
 
 /**
  * Whether a window counts against `model`. One for the whole plan ("Week")
- * always does; one for some models ("Week · Opus", "5 hours · Claude & GPT")
+ * always does; one for some models ("Week · Fable", "5 hours · Claude & GPT")
  * does when the model's name has every word of one of its names.
  */
 function appliesTo(window: UsageWindow, model: Model | undefined): boolean {
-    const scope = window.label.split(" · ")[1];
+    const { scope } = windowParts(window);
     if (!scope) return true;
     if (!model) return false;
     const name = `${model.id} ${model.label}`.toLowerCase();
@@ -38,9 +38,9 @@ function appliesTo(window: UsageWindow, model: Model | undefined): boolean {
 
 /**
  * A row on the composer's shelf once the plan the chat's model runs on is
- * close to a usage limit: which window, how full, and when it resets. Its
- * ring is amber from 80%, red past 90%. A click opens Settings › Providers; ✕ closes it until
- * the window resets or gets worse.
+ * close to a usage limit: which window, how full, and when it resets, with a
+ * ring in its tone (`usageTone`). A click opens Settings › Providers; ✕ closes
+ * it until the window resets or gets worse.
  */
 export function UsageWarning({ config }: { config: ChatConfig }) {
     const harness = harnessOf(config);
@@ -69,7 +69,7 @@ function Warning({ provider, model }: { provider: Provider; model: Model | undef
     return (
         <div className={shelfSectionClassName}>
             <div role="status" className={shelfRowClassName}>
-                <Ring fraction={top.used} className={TONE_TEXT[usageTone(top.used)]} />
+                <Ring fraction={top.used} className={TONE_TEXT[usageTone(top, now)]} />
                 <button
                     type="button"
                     onClick={() => settings.open("providers")}

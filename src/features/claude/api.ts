@@ -22,7 +22,7 @@ export const claudeApi = cliProviderApi(
         usage: [
             { label: "Session", used: 0.42, resetsAt: new Date(Date.now() + 2 * 3_600_000).toISOString() },
             { label: "Week", used: 0.18, resetsAt: new Date(Date.now() + 4 * 86_400_000).toISOString() },
-            { label: "Week · Opus", used: 0.07 }
+            { label: "Week · Fable", used: 0.07, resetsAt: new Date(Date.now() + 4 * 86_400_000).toISOString() }
         ],
         update: () =>
             new Promise((resolve) =>

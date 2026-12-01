@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { ArrowClockwiseIcon, ArrowSquareOutIcon } from "@phosphor-icons/react";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { PLAN_LABELS, resetsIn, TONE_BG, USAGE_FRESH_MS, usageTone } from "@/features/claude/usage";
+import { PLAN_LABELS, resetsIn, USAGE_FRESH_MS } from "@/features/claude/usage";
+import { UsageBar } from "@/features/claude/UsageBar";
 import { availableUpdate, type Provider } from "@/features/providers/makeProvider";
-import { cn } from "@/lib/cn";
 import { holdLoading } from "@/lib/devLoading";
 import { isTauri } from "@/lib/platform";
+import { useMinuteClock } from "@/lib/time";
 import { Button, Input, Skeleton, Tooltip } from "@/ui";
 import { SettingRow, SettingsSection, SwitchRow } from "../SettingsSection";
 import { useSetting } from "../store";
@@ -148,6 +149,7 @@ export function UsageSection({
     const error = holdLoading("usage") ? undefined : failed;
     const loading = provider.useUsage((s) => s.loading);
     const { refreshUsage } = provider;
+    const now = useMinuteClock();
     useEffect(() => {
         void refreshUsage({ maxAge: USAGE_FRESH_MS });
     }, [refreshUsage]);
@@ -212,19 +214,11 @@ export function UsageSection({
                             key={window.label}
                             label={window.label}
                             keywords="usage limits rate plan session weekly"
-                            description={resetsIn(window.resetsAt)}
+                            description={resetsIn(window.resetsAt, now)}
                             controlClassName="w-56 gap-2.5"
                             control={
                                 <>
-                                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-border">
-                                        <div
-                                            className={cn(
-                                                "h-full rounded-full transition-[width] duration-300",
-                                                TONE_BG[usageTone(window.used)]
-                                            )}
-                                            style={{ width: `${Math.min(percent, 100)}%` }}
-                                        />
-                                    </div>
+                                    <UsageBar window={window} now={now} className="flex-1" />
                                     <span className="w-9 text-right text-xs text-muted tabular-nums">{percent}%</span>
                                 </>
                             }

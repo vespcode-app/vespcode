@@ -24,6 +24,9 @@ without a closing full stop.
 
 - Queued prompts and usage limits share a shelf behind the composer
 - Questions, approvals, plans and secrets are on that shelf too, and all that wait can be answered in any order
+- Plan usage shows where each limit is heading, and when one runs out before it resets
+- Usage turns amber for a limit that won't last, rather than any past 70%
+- One usage popover for the dock's agents: it slides between them, says which ring is which, and can sign in
 
 ### Fixed
 

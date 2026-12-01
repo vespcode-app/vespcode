@@ -45,8 +45,10 @@ export type UsageState = {
     /** What went wrong on the last read; earlier windows are kept. */
     error?: string;
     loading: boolean;
-    /** When the last read finished (ms). */
+    /** When the last read finished, failed or not (ms). */
     checkedAt?: number;
+    /** When `windows` were read (ms). */
+    readAt?: number;
 };
 
 /** Reads are cheap but usage endpoints answer 429 when asked too often. */
@@ -152,7 +154,7 @@ export function makeProvider(name: string, api: ProviderApi) {
         inflight = api
             .usage()
             .then(
-                (windows) => useUsage.setState({ windows, error: undefined }),
+                (windows) => useUsage.setState({ windows, error: undefined, readAt: Date.now() }),
                 (error: unknown) => useUsage.setState({ error: errorMessage(error) })
             )
             .finally(() => {
