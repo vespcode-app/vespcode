@@ -10,6 +10,10 @@ without a closing full stop.
 
 ## Unreleased
 
+### Fixed
+
+- On macOS, agents find your own tools (bun, node) when opened from the Dock
+
 ## 0.3.1 — 2026-12-01
 
 ### New

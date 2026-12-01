@@ -17,6 +17,8 @@ mod menu;
 mod migration;
 mod search;
 mod settings;
+#[cfg(target_os = "macos")]
+mod shell_path;
 mod sign_in;
 mod task_output;
 mod terminal;
@@ -33,6 +35,11 @@ use tauri_plugin_window_state::StateFlags;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Before anything else: it writes the environment, and what's started
+    // later inherits it.
+    // SAFETY: nothing has started a thread yet.
+    #[cfg(target_os = "macos")]
+    let shell_path = unsafe { shell_path::adopt() };
     let context = tauri::generate_context!();
     // Before the window and the store exist: they hold what this moves.
     let migration = migration::prepare(&context.config().identifier);
@@ -80,6 +87,10 @@ pub fn run() {
             }
         })
         .setup(move |app| {
+            #[cfg(target_os = "macos")]
+            if let Err(e) = &shell_path {
+                log::warn!("PATH is as the system gave it: {e}");
+            }
             app.manage(migration);
             let data_dir = data_dir(app)?;
             let settings_file = settings::SettingsFile::open(&data_dir)?;
