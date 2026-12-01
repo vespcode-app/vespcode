@@ -8,8 +8,8 @@ import { useSettingsStore } from "@/features/settings";
 import { pendingInput } from "../fold";
 import { foldText } from "../find";
 import { FindNeedle, LiveTasks } from "./context";
-import { lineClassName, panelTransition, verbClassName } from "./line";
-import { drawsAny, endsInGroup } from "./blocks";
+import { lineClassName, noteClassName, panelTransition, verbClassName } from "./line";
+import { drawsAny } from "./blocks";
 import { CopyButton, ReplyAction } from "./ReplyAction";
 import { TurnParts } from "./Parts";
 import { isShowing } from "./showing";
@@ -30,24 +30,20 @@ function HeaderRow({ children }: { children: ReactNode }) {
     return <div className="border-b border-border pb-2">{children}</div>;
 }
 
-/** Over a turn in progress, where "Worked for" lands once it ends: "Working for 1m 5s", or "Waiting for you" while it asks something. */
-function WorkingHeader({ since, waiting }: { since: number; waiting: boolean }) {
+/**
+ * Under a turn in progress, from its first moment to its last: "Working",
+ * "Thinking" while nothing at its tail is live, or "Waiting for you" while it
+ * asks something, then how long the turn has run. It never leaves while the
+ * turn runs, so the wait between two calls changes a word rather than adding
+ * and removing a row.
+ */
+function StatusRow({ since, label, waiting }: { since: number; label: string; waiting: boolean }) {
     const now = useNow();
-    return (
-        <HeaderRow>
-            <div className={headerClassName}>
-                {waiting ? "Waiting for you" : `Working for ${formatDuration(now - since)}`}
-            </div>
-        </HeaderRow>
-    );
-}
-
-/** Under a running turn while nothing at its tail is live: a shimmering "Thinking". */
-function ActivityRow({ label }: { label: string }) {
     return (
         <div className={lineClassName}>
             <ThoughtIcon className="size-3.5 shrink-0 text-muted/70" />
-            <span className={cn(verbClassName, "shimmer")}>{label}</span>
+            <span className={cn(verbClassName, !waiting && "shimmer")}>{waiting ? "Waiting for you" : label}</span>
+            <span className={noteClassName}>{formatDuration(now - since)}</span>
         </div>
     );
 }
@@ -76,7 +72,7 @@ function tailIsLive(parts: MessagePart[]): boolean {
 }
 
 /** How long a running turn's tail must sit idle before "Thinking" shows under it. */
-const IDLE_MS = 500;
+const IDLE_MS = 2000;
 
 /**
  * Whether the turn has been idle for `IDLE_MS`, at the same tail: the gap
@@ -151,8 +147,8 @@ function toSections(parts: MessagePart[]): Section[] {
 /**
  * What the agent did and said in one turn, in order: markdown, and thoughts
  * and tool calls grouped (consecutive file edits on one line), and errors.
- * While the turn runs, "Working for 1m 5s" sits over it and "Thinking" under
- * it whenever nothing else there is live. Once done, its work folds behind
+ * While the turn runs, one row sits under it: "Working 1m 5s", or "Thinking"
+ * whenever nothing else there is live. Once done, its work folds behind
  * "Worked for 1m 5s" in that row's place, leaving the answer (and what the
  * agent asked or showed on the way); `fold={false}` keeps the work open.
  * Given `onFork`, a finished turn offers "Fork from here" under it; given
@@ -200,15 +196,14 @@ export function AssistantMessage({
     );
 
     if (streaming) {
-        const rest = parts.slice(leadCount);
-        // After a group, the wait is a row in it; else it stands under the turn.
-        const inGroup = idle && endsInGroup(rest, show);
         return (
             <div className={STACK}>
-                <TurnParts parts={parts.slice(0, leadCount)} streaming />
-                <WorkingHeader since={message.createdAt} waiting={waiting} />
-                <TurnParts parts={rest} streaming pending={inGroup} />
-                {idle && !inGroup && <ActivityRow label={finalOnly ? "Working" : "Thinking"} />}
+                <TurnParts parts={parts} streaming />
+                <StatusRow
+                    since={message.createdAt}
+                    label={idle && !finalOnly ? "Thinking" : "Working"}
+                    waiting={waiting}
+                />
             </div>
         );
     }

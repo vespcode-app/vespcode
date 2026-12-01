@@ -20,35 +20,19 @@ function ErrorChip({ message }: { message: string }) {
 }
 
 /**
- * A turn's parts, in order: markdown, thoughts and tool calls grouped
+ * A turn's parts, in order: markdown, thoughts and tool calls a line each
  * (consecutive file edits on one line), what the agent asked, compactions,
  * subagents, and errors. Also a subagent's thread, under its row.
  */
-export function TurnParts({
-    parts,
-    streaming,
-    pending = false
-}: {
-    parts: MessagePart[];
-    streaming: boolean;
-    /** The turn runs with nothing live at its tail: its last group shows "Thinking". */
-    pending?: boolean;
-}) {
-    const last = parts.length - 1;
+export function TurnParts({ parts, streaming }: { parts: MessagePart[]; streaming: boolean }) {
     const lastText = parts.findLastIndex((p) => p.kind === "text");
     const show = useSettingsStore((s) => s.settings.chat.toolCalls);
 
     const render = (block: Block): ReactNode => {
         if (block.kind === "group") {
             return (
-                <ToolGroup
-                    // Keyed by where it starts, so it keeps its fold state as it grows.
-                    key={`g${block.first}`}
-                    items={block.items}
-                    // Open while it's the tail of a running turn.
-                    active={streaming && block.last === last}
-                    streaming={streaming}
-                />
+                // Keyed by where it starts, so its lines keep their fold state as it grows.
+                <ToolGroup key={`g${block.first}`} items={block.items} streaming={streaming} />
             );
         }
         if (block.kind === "agents") {
@@ -77,5 +61,5 @@ export function TurnParts({
         }
     };
 
-    return <>{toBlocks(parts, streaming, show, pending).map(render)}</>;
+    return <>{toBlocks(parts, streaming, show).map(render)}</>;
 }

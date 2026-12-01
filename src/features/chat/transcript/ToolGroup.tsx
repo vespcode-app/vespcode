@@ -1,4 +1,4 @@
-import { Fragment, use, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { use, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Collapsible } from "@base-ui/react/collapsible";
 import { parseDiffFromFile } from "@pierre/diffs";
 import {
@@ -33,12 +33,14 @@ import { Shown } from "./Shown";
 import { ThoughtIcon } from "./ThoughtIcon";
 import {
     blockClassName,
+    codeTargetClassName,
+    describedTargetClassName,
     descriptionClassName,
     lineBodyClassName,
     lineClassName,
     noteClassName,
     panelTransition,
-    quietTargetClassName,
+    softTargetClassName,
     targetClassName,
     verbClassName
 } from "./line";
@@ -60,11 +62,9 @@ import {
     searchTarget,
     shortPath,
     skillOf,
-    summarize,
     thoughtPreview,
     toolSearch,
     type GroupItem,
-    type LineCounts,
     type ToolIcon,
     type ToolPart
 } from "./tools";
@@ -72,94 +72,54 @@ import {
 /** Output past this many lines folds into a "N more lines" row. */
 const MAX_LINES = 24;
 
-/** A group's header: what the group did, then a chevron that turns as it opens. */
-function FoldHeader({ children }: { children: ReactNode }) {
-    return (
-        <Collapsible.Trigger className="group/header flex h-6 max-w-full compact:h-5 items-center gap-1.5 text-left text-[13px] text-muted/85 transition-colors hover:text-text/80">
-            {children}
-            <CaretRightIcon
-                weight="bold"
-                className="size-3 shrink-0 opacity-80 transition-transform duration-200 group-data-panel-open/header:rotate-90"
-            />
-        </Collapsible.Trigger>
-    );
-}
-
 /**
- * A run of consecutive tool calls and thoughts behind one quiet summary —
- * "Thought process · Ran 3 commands · edited 2 files · 1 failed" — opening
- * onto a line per item: a small muted icon, the verb, what it acted on.
- *
- * Open while `active` (the group is the tail of a turn still running), then
- * folded; a click makes it the user's either way. The header stays muted
- * even when a call failed: agents routinely fail probes mid-work, so the
- * failed item and the summary's count carry the red, not the whole step.
+ * A run of consecutive tool calls and thoughts, a line each: a small muted
+ * icon, the verb, what it acted on. Neighbours of a kind (reads, changes,
+ * searches) share one line. Nothing folds them away while the turn runs; a
+ * finished turn folds its work as a whole (`AssistantMessage`).
  */
-export function ToolGroup({
-    items,
-    active,
-    streaming
-}: {
-    items: GroupItem[];
-    active: boolean;
-    streaming: boolean;
-}) {
-    const [userOpen, setUserOpen] = useState<boolean>();
-    // Settings › Chats can keep thoughts or tool output open; their group
-    // stays open with them.
-    const expanded = useSettingsStore(
-        (s) =>
-            (s.settings.chat.toolOutputExpanded && items.some((i) => i.kind !== "thought")) ||
-            (s.settings.chat.reasoningExpanded && items.some((i) => i.kind === "thought"))
-    );
-
+export function ToolGroup({ items, streaming }: { items: GroupItem[]; streaming: boolean }) {
     return (
-        <Collapsible.Root open={userOpen ?? (active || expanded)} onOpenChange={setUserOpen}>
-            <FoldHeader>
-                <span className={cn("min-w-0 truncate", active && "shimmer")}>
-                    {summarize(items, streaming, diffCounts).map((s, i) => (
-                        <Fragment key={i}>
-                            {i > 0 && " · "}
-                            <span className={cn(s.danger && "text-danger")}>{s.text}</span>
-                            {s.counts && (
-                                <>
-                                    {" "}
-                                    <Counts added={s.counts.added} removed={s.counts.removed} />
-                                </>
-                            )}
-                        </Fragment>
-                    ))}
-                </span>
-            </FoldHeader>
-            <Collapsible.Panel className={panelTransition}>
-                <div className="flex flex-col pt-1">
-                    {items.map((item) => (
-                        <Item
-                            // A run keeps its first call's key, so the row
-                            // stays put (and keeps its fold) as it grows.
-                            key={itemKey(item)}
-                            item={item}
-                            streaming={streaming}
-                        />
-                    ))}
-                </div>
-            </Collapsible.Panel>
-        </Collapsible.Root>
+        <div className="flex flex-col">
+            {items.map((item) => (
+                // A run keeps its first call's key, so the row stays put (and keeps its fold) as it grows.
+                <Item key={itemKey(item)} item={item} streaming={streaming} />
+            ))}
+        </div>
     );
 }
 
 /**
  * A line's icon, muted. A failure shows only as the red "failed" at the
- * line's end, so a failed probe doesn't turn the whole line red.
+ * line's end, so a failed probe doesn't turn the whole line red. On a line
+ * that opens, a caret takes the icon's place on hover and while it's open:
+ * always in the same spot, however long the line.
  */
-function LineIcon({ icon: Icon }: { icon: ToolIcon }) {
-    return <Icon className="size-3.5 shrink-0 text-muted/70 transition-colors group-hover/item:text-muted" />;
+function LineIcon({ icon: Icon, open }: { icon: ToolIcon; open?: boolean }) {
+    if (open === undefined) return <Icon className="size-3.5 shrink-0 text-muted/70" />;
+    return (
+        <span className="relative size-3.5 shrink-0">
+            <Icon
+                className={cn(
+                    "size-3.5 text-muted/70 transition-opacity group-hover/item:opacity-0",
+                    open && "opacity-0"
+                )}
+            />
+            <CaretRightIcon
+                weight="bold"
+                className={cn(
+                    "absolute inset-0 m-auto size-3 text-muted opacity-0 transition-[opacity,transform] duration-200 group-hover/item:opacity-100",
+                    open && "rotate-90 opacity-100"
+                )}
+            />
+        </span>
+    );
 }
 
 /** A file on a line: its icon and name. */
 function FileName({ path }: { path: string }) {
     return (
-        <span className="flex min-w-0 items-center gap-1.5 text-muted transition-colors group-hover/item:text-text/80">
+        <span className="flex min-w-0 items-center gap-1.5 text-text/90 transition-colors group-hover/item:text-text">
             <FileIcon name={path} className="size-[13px] shrink-0" />
             <span className="min-w-0 truncate">{baseName(path)}</span>
         </span>
@@ -176,12 +136,6 @@ function Counts({ added, removed }: { added: number; removed: number }) {
             {removed > 0 && <span className="text-danger">−{removed}</span>}
         </span>
     );
-}
-
-/** A change's lines added and removed, for the header's totals. */
-function diffCounts(part: ToolPart): LineCounts | undefined {
-    const change = changeOf(part);
-    return change && { added: change.additions, removed: change.deletions };
 }
 
 /** Room kept for the "+N" chip when not everything fits: its width and the gap before it. */
@@ -235,7 +189,7 @@ function FittedFiles({ entries }: { entries: { key: string; node: ReactNode }[] 
                 </span>
             ))}
             {hidden > 0 && (
-                <span className="shrink-0 rounded bg-surface px-1 text-xs text-muted/85 tabular-nums">+{hidden}</span>
+                <span className={noteClassName}>+{hidden}</span>
             )}
         </span>
     );
@@ -420,14 +374,15 @@ function Item({ item, streaming }: { item: GroupItem; streaming: boolean }) {
     const live = running || (item.kind === "thought" && item.live);
 
     let label: string;
-    let quiet = false;
+    // The label is a command's description rather than a verb.
+    let described = false;
     let target: ReactNode = null;
     const notes: string[] = [];
     if (item.kind === "thought") {
         label = item.live ? "Thinking" : "Thought";
         const preview = thoughtPreview(item.part.text, item.live);
         // Open, the thought itself is under the line.
-        if (preview && !open) target = <span className={targetClassName}>{preview}</span>;
+        if (preview && !open) target = <span className={softTargetClassName}>{preview}</span>;
     } else if (item.kind === "edits") {
         // A run of only writes says so, as a lone write's line does.
         const writes = item.parts.every((p) => p.call.kind === "writeFile");
@@ -463,14 +418,14 @@ function Item({ item, streaming }: { item: GroupItem; streaming: boolean }) {
     } else if (item.kind === "searches") {
         label = running ? "Searching" : "Searched";
         const patterns = [...new Set(item.parts.flatMap((p) => searchTarget(p.call) ?? []))];
-        target = <span className={targetClassName}>{patterns.join(", ")}</span>;
+        target = <span className={codeTargetClassName}>{patterns.join(", ")}</span>;
         const hits = runHits(item.parts);
         if (hits) notes.push(hits);
     } else {
         // Repeats say it as the first run did ("(second run)" isn't news), with the latest outcome.
         const content = lineContent({ ...shown!, call: item.part.call }, running, cwd, chatName);
         label = content.label;
-        quiet = !!content.quiet;
+        described = !!content.described;
         const path = pathOf(call!);
         if (path) {
             const change = changeOf(shown!);
@@ -483,7 +438,8 @@ function Item({ item, streaming }: { item: GroupItem; streaming: boolean }) {
             const range = readRange(call!);
             if (range) notes.push(range);
         } else if (content.detail) {
-            target = <span className={quiet ? quietTargetClassName : targetClassName}>{content.detail}</span>;
+            const className = described ? describedTargetClassName : content.code ? codeTargetClassName : targetClassName;
+            target = <span className={className}>{content.detail}</span>;
         }
         if (content.note) notes.push(content.note);
         if (item.repeats) notes.push(`×${item.repeats.length + 1}`);
@@ -514,17 +470,13 @@ function Item({ item, streaming }: { item: GroupItem; streaming: boolean }) {
               : ThoughtIcon;
     const line = (
         <>
-            <LineIcon icon={icon} />
-            <span className={cn(quiet ? descriptionClassName : verbClassName, live && "shimmer")}>{label}</span>
+            <LineIcon icon={icon} open={body ? open : undefined} />
+            <span className={cn(described ? descriptionClassName : verbClassName, live && "shimmer")}>{label}</span>
             {target}
             {notes.length > 0 && <span className={noteClassName}>{notes.join(" · ")}</span>}
             {shown && <Duration part={shown} running={running} />}
             {failed && <span className="shrink-0 text-xs text-danger">{failureOf(shown)}</span>}
-            {denied && (
-                <span className="shrink-0 rounded-[5px] border border-border bg-raised px-1.5 text-xs leading-4 text-muted">
-                    denied
-                </span>
-            )}
+            {denied && <span className={noteClassName}>denied</span>}
         </>
     );
 
@@ -712,6 +664,28 @@ function CallBody({ part }: { part: ToolPart }): ReactNode {
     const invocation = invocationOf(part, cwd);
     const output = part.output?.trim() ? part.output : "";
     if (!invocation && !output) return null;
+    if (call.kind === "exec") {
+        // A command's block ends with how it went: its exit when it failed, and how long it took.
+        const took =
+            part.startedAt !== undefined && part.endedAt !== undefined
+                ? formatElapsed(part.endedAt - part.startedAt, { round: true })
+                : undefined;
+        const failure = part.isError && !isDenied(part) ? failureOf(part) : undefined;
+        return (
+            <div className="mt-0.5 mb-2 overflow-hidden rounded-[9px] border border-border/80 bg-surface">
+                <div className="flex flex-col gap-1.5 overflow-x-auto px-3 py-2 font-mono text-xs leading-[18px]">
+                    <Lines text={invocation} className="text-text/80" />
+                    {output && <Lines text={output} className={part.isError ? "text-danger/80" : "text-muted/85"} />}
+                </div>
+                {(failure || took) && (
+                    <div className="flex gap-2.5 border-t border-border/70 px-3 py-1 text-xs text-muted/70 tabular-nums">
+                        {failure && <span className="text-danger">{failure}</span>}
+                        {took && <span>{took}</span>}
+                    </div>
+                )}
+            </div>
+        );
+    }
     return (
         <div className={cn(blockClassName, "flex flex-col gap-1.5 font-mono text-xs leading-[18px]")}>
             {invocation && <Lines text={invocation} className="text-text/80" />}
