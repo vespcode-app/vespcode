@@ -54,6 +54,7 @@ export function ImageViewer({
                     )}
                 />
                 <DialogPrimitive.Popup
+                    data-slot="modal"
                     ref={popupRef}
                     initialFocus={popupRef}
                     aria-label={image?.name ?? "Image"}

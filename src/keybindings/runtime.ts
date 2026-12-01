@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
+import { usePaletteStore } from "@/features/palette/store";
 import { useSettingsStore } from "@/features/settings/store";
 import { isMac } from "@/lib/platform";
 import { ACTIONS, type ActionId } from "./actions";
@@ -35,7 +36,12 @@ export function useShortcut(id: ActionId, handler: ShortcutHandler, enabled = tr
 }
 
 /** Whether something handles `id` now. */
-const canRunAction = (id: ActionId) => !!handlers.get(id)?.length;
+export const canRunAction = (id: ActionId) => !!handlers.get(id)?.length;
+
+/** Does what `id`'s shortcut does, if something handles it now. */
+export function runAction(id: ActionId) {
+    handlers.get(id)?.at(-1)?.();
+}
 
 /** The pressed combo in `canonical` spelling; null for a lone modifier or an unknown key. */
 function comboOf(event: KeyboardEvent): string | null {
@@ -46,8 +52,8 @@ function comboOf(event: KeyboardEvent): string | null {
 /**
  * The one keydown listener behind every shortcut. It listens on `window` in
  * the bubble phase, so a component that handles a key itself
- * (`preventDefault`) wins. With the settings window open, only its own
- * toggle and `always` actions run. Mount once, at the root.
+ * (`preventDefault`) wins. With the settings window or the command palette
+ * open, only its own toggle and `always` actions run. Mount once, at the root.
  */
 export function useKeybindingsRuntime() {
     useEffect(() => {
@@ -56,10 +62,12 @@ export function useKeybindingsRuntime() {
             const combo = comboOf(event);
             if (!combo) return;
             const { settings, isOpen } = useSettingsStore.getState();
+            const paletteOpen = usePaletteStore.getState().isOpen;
 
             for (const action of ACTIONS) {
                 if (canonical(settings.keyboard[action.id]) !== combo) continue;
                 if (isOpen && action.id !== "openSettings" && !action.always) continue;
+                if (paletteOpen && action.id !== "commandPalette" && !action.always) continue;
                 const run = handlers.get(action.id)?.at(-1);
                 if (!run) continue;
                 // Held down, a toggle swallows the repeats without flickering.

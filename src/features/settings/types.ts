@@ -40,6 +40,7 @@ export type UpdatesSettings = {
  */
 export type KeyboardSettings = {
     openSettings: string;
+    commandPalette: string;
     toggleSidebar: string;
     toggleRightSidebar: string;
     toggleFilePanel: string;
@@ -276,6 +277,7 @@ export const DEFAULT_SETTINGS: Settings = {
     },
     keyboard: {
         openSettings: "Mod+,",
+        commandPalette: "Mod+Shift+P",
         toggleSidebar: "Mod+B",
         toggleRightSidebar: "Mod+Alt+B",
         toggleFilePanel: "Mod+Shift+E",

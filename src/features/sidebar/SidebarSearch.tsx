@@ -1,7 +1,6 @@
 import { FolderPlusIcon, MagnifyingGlassIcon, NotePencilIcon, XIcon } from "@phosphor-icons/react";
-import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { chats } from "@/features/chats";
-import { projects } from "@/features/projects";
+import { pickProject } from "@/features/projects";
 import { isTauri } from "@/lib/platform";
 import { IconButton } from "@/ui";
 import { useSidebarStore } from "./store";
@@ -10,11 +9,6 @@ import { useSidebarStore } from "./store";
 export function SidebarSearch() {
     const query = useSidebarStore((s) => s.query);
     const setQuery = useSidebarStore((s) => s.setQuery);
-
-    const addProject = async () => {
-        const picked = await openDialog({ directory: true, title: "Add a project" });
-        if (typeof picked === "string") projects.add(picked);
-    };
 
     return (
         <div className="flex shrink-0 items-center gap-1 px-2 pt-2 pb-1">
@@ -60,7 +54,7 @@ export function SidebarSearch() {
                 label="Add project"
                 // No native dialog in a browser-only run.
                 disabled={!isTauri}
-                onClick={() => void addProject()}
+                onClick={() => void pickProject()}
                 className="size-7 shrink-0 rounded-md"
             >
                 <FolderPlusIcon className="size-4" />

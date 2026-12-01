@@ -20,6 +20,7 @@ without a closing full stop.
 - Checkpoints go with their chat, or after 30 days (a chat's latest stays)
 - The agent is told which files you undid or restored
 - An agent's todo list shows above the composer as it works
+- Command palette (`Ctrl+Shift+P`, `⌘⇧P` on macOS): find chats, commands, files, settings and themes
 - Keep computer awake, in Settings › General: no sleep while agents work
 
 ### Changed

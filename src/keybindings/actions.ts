@@ -35,6 +35,13 @@ export const ACTIONS: readonly Action[] = [
         keywords: "settings preferences options open close"
     },
     {
+        id: "commandPalette",
+        category: "general",
+        label: "Command palette",
+        description: "Finds chats, commands, files and settings by name",
+        keywords: "command palette quick open search run launcher jump"
+    },
+    {
         id: "toggleSidebar",
         category: "general",
         label: "Toggle sidebar",

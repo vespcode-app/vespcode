@@ -5,6 +5,7 @@ import { useChatsRuntime } from "@/features/chats";
 import { useEditorRuntime } from "@/features/editor";
 import { useFilesRuntime } from "@/features/files";
 import { useNotificationsRuntime } from "@/features/notifications";
+import { CommandPalette } from "@/features/palette";
 import { SettingsModal, useSettingsRuntime } from "@/features/settings";
 import { useArchiveRuntime, useSidebarRuntime } from "@/features/sidebar";
 import { useTerminalRuntime } from "@/features/terminal";
@@ -81,6 +82,7 @@ export function App() {
                 </div>
             </div>
             <SettingsModal />
+            <CommandPalette />
             <MigrationDialog />
             <Toaster />
         </div>

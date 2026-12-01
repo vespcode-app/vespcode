@@ -216,6 +216,7 @@ impl Default for UpdatesSettings {
 #[serde(rename_all = "camelCase", default)]
 pub struct KeyboardSettings {
     pub open_settings: String,
+    pub command_palette: String,
     pub toggle_sidebar: String,
     pub toggle_right_sidebar: String,
     pub toggle_file_panel: String,
@@ -250,6 +251,7 @@ impl Default for KeyboardSettings {
     fn default() -> Self {
         Self {
             open_settings: "Mod+,".into(),
+            command_palette: "Mod+Shift+P".into(),
             toggle_sidebar: "Mod+B".into(),
             toggle_right_sidebar: "Mod+Alt+B".into(),
             toggle_file_panel: "Mod+Shift+E".into(),

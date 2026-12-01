@@ -66,6 +66,7 @@ function ModalContent({
             />
             <DialogPrimitive.Viewport className="fixed inset-x-0 top-9 bottom-0 flex items-center justify-center p-4">
                 <DialogPrimitive.Popup
+                    data-slot="modal"
                     className={withBase(
                         cn(
                             "relative flex max-h-full w-full flex-col gap-4 rounded-md border border-border bg-surface p-4 text-text shadow-2xl shadow-shadow/50 outline-none",
