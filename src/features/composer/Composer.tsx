@@ -442,7 +442,8 @@ export function Composer({
                     "@container/composer relative flex w-full flex-col gap-1.5 rounded-[22px] border border-border bg-surface p-1.5",
                     "transition-colors",
                     dragging
-                        ? "border-accent/60 bg-accent/5"
+                        ? // Opaque: the shelf is tucked under it.
+                          "border-accent/60 bg-[color-mix(in_srgb,var(--accent)_5%,var(--bg))]"
                         : "focus-within:border-[color-mix(in_srgb,var(--border)_75%,var(--muted))]",
                     className
                 )}

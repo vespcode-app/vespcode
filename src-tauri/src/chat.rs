@@ -266,9 +266,10 @@ pub fn chat_stop_task(engine: State<'_, Engine>, chat_id: String, task_id: Strin
     engine.stop_task(&chat_id, &task_id).map_err(err)
 }
 
+/// Drops the queued prompt `id`; false if it was sent already.
 #[tauri::command]
-pub fn chat_queue_cancel(engine: State<'_, Engine>, chat_id: String, id: String) {
-    engine.cancel_queued(&chat_id, &id);
+pub fn chat_queue_cancel(engine: State<'_, Engine>, chat_id: String, id: String) -> bool {
+    engine.cancel_queued(&chat_id, &id)
 }
 
 /// Stops the running turn and sends the queued prompt `id` next.

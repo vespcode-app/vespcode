@@ -199,8 +199,11 @@ async fn send_now_stops_the_turn_and_jumps_the_queue() {
     assert!(matches!(&messages[2].parts[0], MessagePart::Text { text, .. } if text == "b"));
 
     let last = engine.state().sessions[&chat.id].queued[1].id.clone();
-    engine.cancel_queued(&chat.id, &last);
+    assert!(engine.cancel_queued(&chat.id, &last));
     assert_eq!(queued(&engine, &chat.id), ["a"]);
+    // Dropped, or sent: no longer there to take back.
+    assert!(!engine.cancel_queued(&chat.id, &last));
+    assert!(!engine.cancel_queued(&chat.id, &id));
 }
 
 /// The first turn calls tools `t1` and `t2` and waits; each answer finishes

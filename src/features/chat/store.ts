@@ -1,8 +1,8 @@
 import { create } from "zustand";
-import type { Attachment, InputResponse, Message, MessagesUpdate } from "@/proto";
+import type { Attachment, InputResponse, Message, MessagesUpdate, QueuedPrompt } from "@/proto";
 import { chatsApi, type Unwatch } from "@/features/chats/api";
 import { useChatsStore } from "@/features/chats/store";
-import { composer, useComposerStore } from "@/features/composer/store";
+import { addDraftAttachments, composer, useComposerStore } from "@/features/composer/store";
 import { git } from "@/features/git/store";
 import { settings } from "@/features/settings";
 import { tabs } from "@/features/tabs/store";
@@ -185,6 +185,20 @@ export const answer = (chatId: string, requestId: string, response: InputRespons
 export const queue = {
     cancel: (chatId: string, id: string) =>
         void chatsApi.cancelQueued(chatId, id).catch(warn("Couldn't remove it")),
+    /** Takes a prompt off the queue and back to the composer, ahead of what's typed there. */
+    edit: async (chatId: string, item: QueuedPrompt) => {
+        try {
+            // Too late: it was sent meanwhile.
+            if (!(await chatsApi.cancelQueued(chatId, item.id))) return;
+        } catch (error) {
+            warn("Couldn't edit it")(error);
+            return;
+        }
+        const text = [item.prompt, composer.draft(chatId)].filter((part) => part.trim()).join("\n\n");
+        composer.setDraft(chatId, text);
+        if (item.attachments?.length) addDraftAttachments(chatId, item.attachments);
+        composer.focus();
+    },
     sendNow: (chatId: string, id: string) => void chatsApi.sendQueuedNow(chatId, id).catch(warn("Couldn't send")),
     stopTask: (chatId: string, taskId: string) =>
         void chatsApi.stopTask(chatId, taskId).catch(warn("Couldn't stop it"))

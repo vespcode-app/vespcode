@@ -1,14 +1,14 @@
 import { XIcon } from "@phosphor-icons/react";
 import { create } from "zustand";
 import type { ChatConfig, Model, UsageWindow } from "@/proto";
-import { resetsIn, tightestWindow, TONE_TEXT, usageTone } from "@/features/claude/usage";
+import { limitName, resetsIn, tightestWindow, TONE_TEXT, usageTone } from "@/features/claude/usage";
 import { harnessOf, resolveModel, useCatalog } from "@/features/models";
 import type { Provider } from "@/features/providers/makeProvider";
 import { PROVIDERS } from "@/features/providers/registry";
 import { settings } from "@/features/settings";
-import { cn } from "@/lib/cn";
 import { useMinuteClock } from "@/lib/time";
 import { IconButton, Ring } from "@/ui";
+import { shelfRowClassName } from "./shelfClassNames";
 
 /** How much of a window is used before the composer says so. */
 const WARN_AT = 0.8;
@@ -37,9 +37,9 @@ function appliesTo(window: UsageWindow, model: Model | undefined): boolean {
 }
 
 /**
- * A line above the composer once the plan the chat's model runs on is close
- * to a usage limit: which window, how full, and when it resets. Amber from
- * 80%, red past 90%. A click opens Settings › Providers; ✕ closes it until
+ * A row on the composer's shelf once the plan the chat's model runs on is
+ * close to a usage limit: which window, how full, and when it resets. Its
+ * ring is amber from 80%, red past 90%. A click opens Settings › Providers; ✕ closes it until
  * the window resets or gets worse.
  */
 export function UsageWarning({ config }: { config: ChatConfig }) {
@@ -59,30 +59,25 @@ function Warning({ provider, model }: { provider: Provider; model: Model | undef
     const over = !!top?.resetsAt && Date.parse(top.resetsAt) <= now;
     if (!top || !key || top.used < WARN_AT || dismissed || over) return null;
 
-    const reached = top.used >= 1;
-    const tone = usageTone(top.used);
-    const percent = Math.min(Math.floor(top.used * 100), 99);
+    const name = limitName(top);
+    const text =
+        top.used >= 1
+            ? `${name[0]!.toUpperCase()}${name.slice(1)} reached`
+            : `${Math.floor(top.used * 100)}% of ${name} used`;
     const reset = resetsIn(top.resetsAt, now);
 
     return (
-        <div
-            role="status"
-            className={cn(
-                "mb-2 flex min-h-8 items-center gap-2 rounded-xl border py-1 pr-1 pl-2.5 text-[13px]",
-                "transition-[opacity,translate] duration-200 ease-out starting:translate-y-1 starting:opacity-0",
-                tone === "danger" ? "border-danger/25 bg-danger/8" : "border-warning/25 bg-warning/8"
-            )}
-        >
-            <Ring fraction={top.used} className={TONE_TEXT[tone]} />
+        <div role="status" className={shelfRowClassName}>
+            <Ring fraction={top.used} className={TONE_TEXT[usageTone(top.used)]} />
             <button
                 type="button"
                 onClick={() => settings.open("providers")}
-                className="flex min-w-0 flex-1 items-baseline gap-2 rounded-sm text-left outline-none hover:underline focus-visible:underline"
+                className="group/limit flex min-w-0 flex-1 items-baseline justify-between gap-3 rounded-sm text-left outline-none"
             >
-                <span className="truncate text-text">
-                    {provider.name} · {top.label} limit {reached ? "reached" : `${percent}% used`}
+                <span className="truncate text-text tabular-nums group-hover/limit:underline group-focus-visible/limit:underline">
+                    {text}
                 </span>
-                {reset && <span className="shrink-0 text-xs text-muted">{reset}</span>}
+                {reset && <span className="shrink-0 text-xs text-muted tabular-nums">{reset}</span>}
             </button>
             <IconButton label="Dismiss" side="top" onClick={() => useDismissed.setState({ [key]: true })}>
                 <XIcon className="size-3.5" />

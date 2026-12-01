@@ -589,8 +589,10 @@ export const dev = {
     },
 
     cancelQueued(chatId: string, id: string) {
-        const queued = sessionOf(chatId).queued.filter((q) => q.id !== id);
+        const before = sessionOf(chatId).queued;
+        const queued = before.filter((q) => q.id !== id);
         setSession(chatId, { queued, held: sessionOf(chatId).held && queued.length > 0 });
+        return queued.length < before.length;
     },
 
     sendQueuedNow(chatId: string, id: string) {

@@ -8,13 +8,17 @@ use vespcode_proto::{MessagePart, QueuedPrompt};
 use crate::{Engine, Result, State};
 
 impl Engine {
-    /// Drops a queued prompt.
-    pub fn cancel_queued(&self, chat_id: &str, id: &str) {
+    /// Drops a queued prompt; false if it's no longer queued (it was sent).
+    pub fn cancel_queued(&self, chat_id: &str, id: &str) -> bool {
         let mut state = self.state();
-        state.update_session(chat_id, |s| {
-            s.queued.retain(|q| q.id != id);
-            s.held &= !s.queued.is_empty();
-        });
+        let was_queued = state.sessions.get(chat_id).is_some_and(|s| s.queued.iter().any(|q| q.id == id));
+        if was_queued {
+            state.update_session(chat_id, |s| {
+                s.queued.retain(|q| q.id != id);
+                s.held &= !s.queued.is_empty();
+            });
+        }
+        was_queued
     }
 
     /// Puts the queue in `order` (queued ids); ids it leaves out keep their

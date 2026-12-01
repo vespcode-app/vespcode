@@ -21,6 +21,23 @@ export function usageTone(used: number): "danger" | "warning" | "accent" {
     return used > 0.9 ? "danger" : used > 0.7 ? "warning" : "accent";
 }
 
+const SPAN_NAMES: Record<string, string> = {
+    Session: "session",
+    Hour: "hourly",
+    Day: "daily",
+    Week: "weekly",
+    Month: "monthly",
+    Limit: ""
+};
+
+/** A window's limit, mid-sentence: "session limit", "weekly limit for Opus", "5-hour limit". */
+export function limitName(window: UsageWindow): string {
+    const [span, scope] = window.label.split(" · ");
+    const counted = /^(\d+) (day|hour|minute)s$/.exec(span);
+    const name = counted ? `${counted[1]}-${counted[2]}` : (SPAN_NAMES[span] ?? span);
+    return `${name && `${name} `}limit${scope ? ` for ${scope}` : ""}`;
+}
+
 /** "Resets in 2h 5m", "Resets in 3d". */
 export function resetsIn(iso: string | undefined, now = Date.now()): string | undefined {
     if (!iso) return undefined;

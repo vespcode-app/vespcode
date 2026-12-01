@@ -124,8 +124,9 @@ export const chatsApi = {
     stopTask: (chatId: string, taskId: string) =>
         backend<void>("chat_stop_task", { chatId, taskId }, () => dev.stopTask(chatId, taskId)),
 
+    /** False if the prompt was sent already. */
     cancelQueued: (chatId: string, id: string) =>
-        backend<void>("chat_queue_cancel", { chatId, id }, () => dev.cancelQueued(chatId, id)),
+        backend<boolean>("chat_queue_cancel", { chatId, id }, () => dev.cancelQueued(chatId, id)),
 
     /** Stops the running turn and sends the queued prompt next. */
     sendQueuedNow: (chatId: string, id: string) =>

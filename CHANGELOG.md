@@ -10,6 +10,14 @@ without a closing full stop.
 
 ## Unreleased
 
+### New
+
+- Edit a queued prompt: it goes back to the composer
+
+### Changed
+
+- Queued prompts and usage limits share a shelf behind the composer
+
 ### Fixed
 
 - On macOS, agents find your own tools (bun, node) when opened from the Dock

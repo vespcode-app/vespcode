@@ -5,7 +5,7 @@ import { holdLoading } from "@/lib/devLoading";
 import { useMinuteClock } from "@/lib/time";
 import { useChatPane, usePaneChat } from "@/features/chats/pane";
 import { useChatsStore, useSession, useWorking, workDir } from "@/features/chats/store";
-import { Composer, ContextMeter, UsageWarning, useCommands, useComposerStore, type CompactAction } from "@/features/composer";
+import { Composer, ContextMeter, Shelf, UsageWarning, useCommands, useComposerStore, type CompactAction } from "@/features/composer";
 import { WorkspacePicker } from "@/features/git";
 import { harnessOf } from "@/features/models";
 import { Skeleton, toast } from "@/ui";
@@ -30,7 +30,7 @@ import { SecretCard } from "./SecretCard";
 import { BackgroundTasks } from "./BackgroundTasks";
 import { autoCompactAt, isStaleForCompact, useCompactionSettings } from "./compaction";
 import { IdleCompactNotice } from "./IdleCompactNotice";
-import { QueuedTray } from "./SessionTrays";
+import { QueueShelf } from "./QueueShelf";
 import { SubagentView } from "./SubagentView";
 
 const LANE_WIDTHS: Record<TranscriptWidth, string> = {
@@ -126,14 +126,6 @@ export function ChatView() {
     const composer = (
         <>
             {session?.secrets[0] && <SecretCard key={session.secrets[0].id} request={session.secrets[0]} />}
-            {session && (
-                <QueuedTray
-                    queued={session.queued}
-                    held={session.held}
-                    onSendNow={(id) => queue.sendNow(session.chatId, id)}
-                    onCancel={(id) => queue.cancel(session.chatId, id)}
-                />
-            )}
             {failedSetup && (
                 <div className="mb-3 px-1">
                     <WorktreeDivider setup={failedSetup} />
@@ -148,7 +140,6 @@ export function ChatView() {
                     />
                 </ChatCwd>
             )}
-            <UsageWarning config={config} />
             {stale && chat?.lastMessageAt != null && (
                 <IdleCompactNotice
                     tokens={chat.context?.tokens ?? 0}
@@ -158,6 +149,19 @@ export function ChatView() {
                     onChange={(on) => setKeepFull(on ? null : staleKey)}
                 />
             )}
+            <Shelf>
+                <UsageWarning config={config} />
+                {session && (
+                    <QueueShelf
+                        key={session.chatId}
+                        queued={session.queued}
+                        held={session.held}
+                        onEdit={(item) => void queue.edit(session.chatId, item)}
+                        onSendNow={(id) => queue.sendNow(session.chatId, id)}
+                        onCancel={(id) => queue.cancel(session.chatId, id)}
+                    />
+                )}
+            </Shelf>
             <Composer
                 chatId={chat?.id ?? null}
                 cwd={cwd}
