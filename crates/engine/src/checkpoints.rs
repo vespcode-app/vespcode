@@ -16,10 +16,12 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
 use vespcode_git::{Checkpoint, Restored};
 use vespcode_proto::{Chat, GitChanges, Message, MessagesUpdate, RestorePreview, TurnCheckpoint};
-use vespcode_store::Turn;
+use vespcode_store::{Turn, now_ms};
 
 use crate::{Engine, EngineError, Result};
 
+/// How long a turn's checkpoint is kept, but for a chat's latest, in millis.
+const MAX_AGE_MS: i64 = 30 * 24 * 60 * 60 * 1000;
 /// Files the agent's note names, at most.
 const MAX_NOTED: usize = 50;
 
@@ -429,18 +431,39 @@ impl Engine {
         }
     }
 
-    /// Drops what no chat's checkpoints need any more, in the background.
+    /// The chat's being deleted: its checkpoints' files go with a later
+    /// launch's sweep. Best-effort.
+    pub(crate) fn drop_checkpoints(&self, chat_id: &str) {
+        match self.records(chat_id) {
+            Ok(records) => {
+                let records: Vec<Record> = records.into_iter().map(|(_, record)| record).collect();
+                self.shared.checkpoints.mark_stale(checkpoints_of(&records));
+            }
+            Err(error) => eprintln!("[engine] checkpoints of {chat_id}: {error}"),
+        }
+    }
+
+    /// Drops old checkpoints, and (in the background) the files none needs
+    /// any more. For the start of a launch.
     pub(crate) fn sweep_checkpoints(&self) {
+        match self.store().prune_checkpoints::<Record>(now_ms() - MAX_AGE_MS) {
+            Ok(pruned) => self.shared.checkpoints.mark_stale(checkpoints_of(&pruned)),
+            Err(error) => eprintln!("[engine] dropping old checkpoints: {error}"),
+        }
         let engine = self.clone();
         std::thread::spawn(move || match engine.store().all_checkpoints::<Record>() {
             Ok(records) => {
-                let live: Vec<Checkpoint> = records.into_iter().flat_map(|r| [Some(r.start), r.end]).flatten().collect();
+                let live: Vec<Checkpoint> = checkpoints_of(&records).cloned().collect();
                 engine.shared.checkpoints.sweep(&live);
             }
             // Not knowing what's wanted, all of it is.
             Err(error) => eprintln!("[engine] reading checkpoints: {error}"),
         });
     }
+}
+
+fn checkpoints_of(records: &[Record]) -> impl Iterator<Item = &Checkpoint> {
+    records.iter().flat_map(|r| std::iter::once(&r.start).chain(&r.end))
 }
 
 /// Where the turn `prompt_id` started is among `records`.

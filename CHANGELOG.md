@@ -16,6 +16,7 @@ without a closing full stop.
 - Open in terminal, in a folder's menu in the file tree
 - Checkpoints for every turn: each reply shows what it changed, after a restart too
 - Restore files to before any prompt, and take it back
+- Checkpoints go with their chat, or after 30 days (a chat's latest stays)
 - The agent is told which files you undid or restored
 
 ### Changed

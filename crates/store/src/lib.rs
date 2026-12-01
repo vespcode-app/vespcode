@@ -66,6 +66,11 @@ const MIGRATIONS: &[&str] = &[r#"
         data TEXT NOT NULL
     );
     CREATE INDEX checkpoints_by_chat ON checkpoints(chat_id);
+"#, r#"
+    -- Epoch millis of the reply, so old ones are found without reading it.
+    ALTER TABLE checkpoints ADD COLUMN created_at INTEGER NOT NULL DEFAULT 0;
+    UPDATE checkpoints SET created_at =
+        (SELECT json_extract(m.data, '$.createdAt') FROM messages m WHERE m.id = message_id);
 "#];
 
 pub struct Store {
@@ -325,7 +330,8 @@ impl Store {
     /// keeps its place.
     pub fn save_checkpoint(&self, chat_id: &str, message_id: &str, data: &impl serde::Serialize) -> Result<()> {
         self.db().execute(
-            "INSERT INTO checkpoints (message_id, chat_id, data) VALUES (?1, ?2, ?3)
+            "INSERT INTO checkpoints (message_id, chat_id, data, created_at)
+             VALUES (?1, ?2, ?3, (SELECT json_extract(data, '$.createdAt') FROM messages WHERE id = ?1))
              ON CONFLICT(message_id) DO UPDATE SET data = excluded.data",
             params![message_id, chat_id, serde_json::to_string(data)?],
         )?;
@@ -342,6 +348,17 @@ impl Store {
             Ok((message_id, serde_json::from_str(&data)?))
         })
         .collect()
+    }
+
+    /// Deletes those of replies started before `before` (epoch millis), but
+    /// for each chat's latest. Returns what was deleted.
+    pub fn prune_checkpoints<T: serde::de::DeserializeOwned>(&self, before: i64) -> Result<Vec<T>> {
+        query_json(
+            &self.db(),
+            "DELETE FROM checkpoints WHERE created_at < ?1
+             AND rowid NOT IN (SELECT MAX(rowid) FROM checkpoints GROUP BY chat_id) RETURNING data",
+            [before],
+        )
     }
 
     /// Every chat's.
@@ -669,6 +686,51 @@ mod tests {
         let chat = store.chat(&chat.id).unwrap().unwrap();
         assert_eq!(chat.session_id.as_deref(), Some("s1"));
         assert_eq!(store.journal.read(&chat.id).unwrap().len(), 6);
+    }
+
+    #[test]
+    fn old_checkpoints_are_pruned_but_for_each_chats_latest() {
+        let dir = tempfile::tempdir().unwrap();
+        let reply = |id: &str, at: i64| Message {
+            id: id.into(),
+            role: MessageRole::Assistant,
+            parts: Vec::new(),
+            attachments: Vec::new(),
+            created_at: at,
+            status: Some(MessageStatus::Complete),
+            duration_ms: None,
+        };
+        // Saved before checkpoints had a time of their own.
+        {
+            let db = Connection::open(dir.path().join(DB)).unwrap();
+            for sql in &MIGRATIONS[..2] {
+                db.execute_batch(sql).unwrap();
+            }
+            db.pragma_update(None, "user_version", 2).unwrap();
+            db.execute("INSERT INTO chats VALUES ('a', 0, '{}')", []).unwrap();
+            upsert_message(&db, "a", &reply("a1", 10)).unwrap();
+            db.execute("INSERT INTO checkpoints VALUES ('a1', 'a', '1')", []).unwrap();
+        }
+        let store = Store::open(dir.path()).unwrap();
+        for (id, at) in [("a2", 20), ("a3", 90)] {
+            store.save_message("a", &reply(id, at)).unwrap();
+            store.save_checkpoint("a", id, &at).unwrap();
+        }
+        // Saved again: still as old as its reply.
+        store.save_checkpoint("a", "a2", &21).unwrap();
+        // Idle for long: its latest stays.
+        store.db().execute("INSERT INTO chats VALUES ('b', 0, '{}')", []).unwrap();
+        for (id, at) in [("b1", 10), ("b2", 20)] {
+            store.save_message("b", &reply(id, at)).unwrap();
+            store.save_checkpoint("b", id, &at).unwrap();
+        }
+
+        let mut pruned: Vec<i64> = store.prune_checkpoints(50).unwrap();
+        pruned.sort_unstable();
+        assert_eq!(pruned, [1, 10, 21]);
+        assert_eq!(store.checkpoints::<i64>("a").unwrap(), [("a3".to_owned(), 90)]);
+        assert_eq!(store.checkpoints::<i64>("b").unwrap(), [("b2".to_owned(), 20)]);
+        assert!(store.prune_checkpoints::<i64>(50).unwrap().is_empty());
     }
 
     #[test]

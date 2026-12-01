@@ -18,7 +18,8 @@
 //!   checkpoint gives up after [`CHECKPOINT_TIMEOUT`].
 //!
 //! Objects are kept alive by refs made only for collecting garbage
-//! ([`Checkpoints::sweep`]). Ones borrowed from the repository aren't: if it
+//! ([`Checkpoints::sweep`]), which is when checkpoints were dropped
+//! ([`Checkpoints::mark_stale`]) or enough of it piled up. Ones borrowed from the repository aren't: if it
 //! collects them (history rewritten long ago), restoring says so and touches
 //! nothing.
 
@@ -55,9 +56,13 @@ const MAX_PATH_ARGUMENT_BYTES: usize = 16 * 1024;
 
 /// Loose objects (those starting `17`, as git samples them) past which a
 /// store is worth collecting; git's own threshold, 6700 in all.
-const GC_SAMPLE: usize = if cfg!(test) { 0 } else { 27 };
-/// A store or index younger than this may be in use by a turn just starting.
+const GC_SAMPLE: usize = 27;
+/// A store or index younger than this may be in use by a turn just starting;
+/// so may objects (the same, as git's `gc` takes it).
 const SWEEP_GRACE: Duration = Duration::from_secs(60 * 60);
+const PRUNE_GRACE: &str = "--prune=1.hour.ago";
+/// In a store that checkpoints were dropped from since it was last collected.
+const STALE: &str = "stale";
 /// An index no checkpoint has used for this long goes.
 const INDEX_MAX_AGE: Duration = Duration::from_secs(30 * 24 * 60 * 60);
 /// Where a store's refs go, each named after its tree.
@@ -147,7 +152,8 @@ impl CheckpointStore {
         cmd.env("GIT_OBJECT_DIRECTORY", self.dir.join("objects"));
     }
 
-    /// The index kept for the checkout at `root`.
+    /// The index kept for the checkout at `root`. Beside it, the tree last
+    /// written from it ([`tree_file`]).
     fn index(&self, root: &str) -> PathBuf {
         self.dir.join(format!("index-{:016x}", fnv(root)))
     }
@@ -321,13 +327,33 @@ impl Checkpoints {
         Ok(Restored { before, paths })
     }
 
+    /// Notes that `dropped` aren't wanted any more: the next sweep collects
+    /// what only they used.
+    pub fn mark_stale<'a>(&self, dropped: impl IntoIterator<Item = &'a Checkpoint>) {
+        let stores: HashSet<&str> = dropped.into_iter().map(|c| c.store.as_str()).collect();
+        for store in stores {
+            let dir = self.dir.join(store);
+            if dir.is_dir()
+                && let Err(error) = std::fs::write(dir.join(STALE), "")
+            {
+                eprintln!("[git] marking {}: {error}", dir.display());
+            }
+        }
+    }
+
     /// Deletes the stores none of `live` (every checkpoint still wanted) is
-    /// in, and collects the others' garbage once there's enough of it. For
-    /// the start of a launch; blocking.
+    /// in, and collects the others' garbage when some were dropped, or
+    /// there's enough of it. For the start of a launch, before any checkpoint
+    /// is taken; blocking.
     pub fn sweep(&self, live: &[Checkpoint]) {
-        let mut trees: HashMap<&str, HashSet<&str>> = HashMap::new();
+        let mut trees: HashMap<&str, HashSet<String>> = HashMap::new();
         for checkpoint in live {
-            trees.entry(&checkpoint.store).or_default().insert(&checkpoint.tree);
+            trees.entry(&checkpoint.store).or_default().insert(checkpoint.tree.clone());
+        }
+        // Before the first collection, which turns may start during: what the
+        // indexes name is taken to be there, and goes in their checkpoints.
+        for (store, trees) in &mut trees {
+            trees.extend(index_trees(&self.dir.join(store)));
         }
         let Ok(entries) = std::fs::read_dir(&self.dir) else {
             return;
@@ -539,6 +565,7 @@ async fn write_tree(
         }
         result => result?,
     };
+    tokio::fs::write(tree_file(index), &tree).await.map_err(io_error)?;
     Ok((tree, skipped))
 }
 
@@ -637,7 +664,8 @@ async fn run_with(mut cmd: std::process::Command, stdin: Option<Vec<u8>>) -> Res
     Ok(out)
 }
 
-/// A store's indexes unused for long, and those a restore left behind.
+/// A store's indexes (and their trees) unused for long, and those a restore
+/// left behind.
 fn sweep_indexes(store: &Path) {
     let Ok(entries) = std::fs::read_dir(store) else {
         return;
@@ -658,17 +686,52 @@ fn sweep_indexes(store: &Path) {
     }
 }
 
-/// Collects a store's garbage, when there's enough: all but `trees`.
-fn collect(store: &Path, trees: &HashSet<&str>) -> Result<(), GitError> {
+/// Where the tree last written from `index` is kept.
+fn tree_file(index: &Path) -> PathBuf {
+    index.with_extension("tree")
+}
+
+/// The trees last written from a store's indexes.
+fn index_trees(store: &Path) -> Vec<String> {
+    let Ok(entries) = std::fs::read_dir(store) else {
+        return Vec::new();
+    };
+    let paths = entries.flatten().map(|e| e.path());
+    paths
+        .filter(|p| p.extension().is_some_and(|e| e == "tree"))
+        .filter_map(|p| std::fs::read_to_string(p).ok())
+        .filter(|tree| !tree.is_empty())
+        .collect()
+}
+
+/// Collects a store's garbage, all but `trees`, when some were dropped or
+/// there's enough of it.
+fn collect(store: &Path, trees: &HashSet<String>) -> Result<(), GitError> {
+    let stale = store.join(STALE);
+    // Dropped just now, its objects may still be too young to go: later.
+    let dropped = older_than(&stale, SWEEP_GRACE);
     let loose = std::fs::read_dir(store.join("objects").join("17")).map_or(0, Iterator::count);
-    if loose <= GC_SAMPLE {
+    if !dropped && loose <= GC_SAMPLE {
         return Ok(());
     }
+    if dropped {
+        // First, so one dropped meanwhile marks it again.
+        std::fs::remove_file(&stale).map_err(io_error)?;
+    }
+    let collected = collect_now(store, trees);
+    if dropped && collected.is_err() {
+        let _ = std::fs::write(&stale, "");
+    }
+    collected
+}
+
+fn collect_now(store: &Path, trees: &HashSet<String>) -> Result<(), GitError> {
+    let trees: HashSet<&str> = trees.iter().map(String::as_str).collect();
     // Refs to exactly the trees wanted; one that's gone can't have one.
     let listed = git_blocking(store, &["--git-dir=.", "for-each-ref", "--format=%(objectname)", REFS])?.checked()?;
     let refs: HashSet<&str> = listed.lines().collect();
     let mut updates = String::new();
-    for tree in refs.difference(trees) {
+    for tree in refs.difference(&trees) {
         updates += &format!("delete {REFS}{tree}\n");
     }
     for tree in trees.difference(&refs) {
@@ -685,8 +748,7 @@ fn collect(store: &Path, trees: &HashSet<&str>) -> Result<(), GitError> {
         }
         Output::from(child.wait_with_output().map_err(spawn_error)?).checked()?;
     }
-    git_blocking(store, &["--git-dir=.", "-c", "gc.autoDetach=false", "gc", "--quiet", "--prune=1.day.ago"])?
-        .checked()?;
+    git_blocking(store, &["--git-dir=.", "-c", "gc.autoDetach=false", "gc", "--quiet", PRUNE_GRACE])?.checked()?;
     Ok(())
 }
 
@@ -1282,29 +1344,101 @@ mod tests {
         assert!(checkpoints.take(dir.path()).await.unwrap().is_none());
     }
 
-    #[tokio::test]
-    async fn sweeping_keeps_what_is_live() {
-        let Some((tmp, repo, checkpoints)) = fixture().await else { return };
-        std::fs::write(repo.join("live.txt"), "live\n").unwrap();
-        let live = checkpoints.now(&repo).await;
-        // Enough garbage for a collection.
-        for i in 0..600 {
-            std::fs::write(repo.join(format!("{i}.txt")), format!("{i}\n")).unwrap();
+    /// Makes everything in `dir` two hours old.
+    fn age(dir: &Path) {
+        let at = SystemTime::now() - 2 * SWEEP_GRACE;
+        for entry in std::fs::read_dir(dir).unwrap().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                age(&path);
+                continue;
+            }
+            // Git's objects are read-only.
+            let mut permissions = std::fs::metadata(&path).unwrap().permissions();
+            let read_only = permissions.readonly();
+            #[allow(clippy::permissions_set_readonly_false)]
+            permissions.set_readonly(false);
+            std::fs::set_permissions(&path, permissions.clone()).unwrap();
+            std::fs::File::options().write(true).open(&path).unwrap().set_modified(at).unwrap();
+            permissions.set_readonly(read_only);
+            std::fs::set_permissions(&path, permissions).unwrap();
         }
-        checkpoints.now(&repo).await;
-        let store = checkpoints.store_of(&live).unwrap().dir;
-        assert!(std::fs::read_dir(store.join("objects/17")).unwrap().count() > GC_SAMPLE);
-        let stray = tmp.path().join("checkpoints/stray");
-        std::fs::create_dir_all(&stray).unwrap();
+    }
 
+    /// Whether the store has `object` itself.
+    fn has(store: &Path, object: &str) -> bool {
+        git_blocking(store, &["--git-dir=.", "cat-file", "-e", object]).unwrap().ok()
+    }
+
+    /// The object `path` is in `checkpoint`.
+    fn object(store: &Path, checkpoint: &Checkpoint, path: &str) -> String {
+        let spec = format!("{}:{path}", checkpoint.tree);
+        git_blocking(store, &["--git-dir=.", "rev-parse", &spec]).unwrap().checked().unwrap().trim().to_owned()
+    }
+
+    #[tokio::test]
+    async fn what_dropped_checkpoints_alone_used_is_collected() {
+        let Some((_tmp, repo, checkpoints)) = fixture().await else { return };
+        std::fs::write(repo.join("a.txt"), "dropped\n").unwrap();
+        let dropped = checkpoints.now(&repo).await;
+        std::fs::write(repo.join("a.txt"), "live\n").unwrap();
+        let live = checkpoints.now(&repo).await;
+        let store = checkpoints.store_of(&live).unwrap().dir;
+        let gone = object(&store, &dropped, "a.txt");
+        let kept = object(&store, &live, "a.txt");
+
+        // Nothing dropped, and little garbage: left alone.
+        age(&store);
         checkpoints.sweep(std::slice::from_ref(&live));
-        assert!(stray.is_dir(), "too young to be sure");
-        let refs = git_blocking(&store, &["--git-dir=.", "for-each-ref"]).unwrap().stdout;
-        assert!(refs.contains(&live.tree), "{refs}");
+        assert!(has(&store, &gone));
+        // Dropped just now: not yet.
+        checkpoints.mark_stale([&dropped]);
+        checkpoints.sweep(std::slice::from_ref(&live));
+        assert!(has(&store, &gone) && store.join(STALE).exists());
+
+        age(&store);
+        checkpoints.sweep(std::slice::from_ref(&live));
+        assert!(!has(&store, &gone), "its space is back");
+        assert!(!store.join(STALE).exists());
+        assert!(has(&store, &kept));
+        std::fs::write(repo.join("a.txt"), "later\n").unwrap();
         checkpoints.restore(&live, None).await.unwrap();
-        assert!(!repo.join("1.txt").exists());
-        assert_eq!(read(repo.join("live.txt")), "live\n");
-        assert_eq!(checkpoints.now(&repo).await.tree, live.tree);
+        assert_eq!(read(repo.join("a.txt")), "live\n");
+    }
+
+    #[tokio::test]
+    async fn what_the_index_names_outlives_its_checkpoints() {
+        let Some((_tmp, repo, checkpoints)) = fixture().await else { return };
+        let live = checkpoints.now(&repo).await;
+        std::fs::write(repo.join("a.txt"), "current\n").unwrap();
+        let dropped = checkpoints.now(&repo).await;
+        let store = checkpoints.store_of(&live).unwrap().dir;
+        let named = object(&store, &dropped, "a.txt");
+        checkpoints.mark_stale([&dropped]);
+        age(&store);
+        checkpoints.sweep(std::slice::from_ref(&live));
+        assert!(!store.join(STALE).exists());
+        // The file is as the index last saw it, so git won't store it again.
+        assert!(has(&store, &named));
+        let next = checkpoints.now(&repo).await;
+        std::fs::write(repo.join("a.txt"), "later\n").unwrap();
+        checkpoints.restore(&next, None).await.unwrap();
+        assert_eq!(read(repo.join("a.txt")), "current\n");
+    }
+
+    #[tokio::test]
+    async fn a_store_nothing_needs_goes() {
+        let Some((tmp, repo, checkpoints)) = fixture().await else { return };
+        let dropped = checkpoints.now(&repo).await;
+        let store = checkpoints.store_of(&dropped).unwrap().dir;
+        checkpoints.sweep(&[]);
+        assert!(store.is_dir(), "too young to be sure");
+        checkpoints.sweep(std::slice::from_ref(&dropped));
+        assert!(tmp.path().join("checkpoints").read_dir().unwrap().count() == 1);
+        // Marking one that's gone makes nothing.
+        std::fs::remove_dir_all(&store).unwrap();
+        checkpoints.mark_stale([&dropped]);
+        assert!(!store.exists());
     }
 
     #[test]

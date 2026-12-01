@@ -1076,8 +1076,11 @@ async fn every_turn_keeps_its_changes() {
     assert_eq!(forked[1].prompt_id.as_ref(), Some(&messages[2].id));
     assert_eq!(forked[1].message_id, messages[3].id);
 
-    // They go with their chat.
+    // They go with their chat, and their files with a later sweep.
+    let store = std::fs::read_dir(files.dir.path().join("checkpoints")).unwrap().next().unwrap().unwrap().path();
+    assert!(!store.join("stale").exists());
     engine.delete_chat(id).unwrap();
+    assert!(store.join("stale").exists());
     assert!(engine.turn_checkpoints(id).is_empty());
     assert_eq!(engine.turn_checkpoints(&fork.id).len(), 2);
 }

@@ -479,6 +479,7 @@ impl Engine {
         state.summarizing.remove(chat_id);
         state.lost.remove(chat_id);
         state.checkpoints.forget(chat_id);
+        self.drop_checkpoints(chat_id);
         self.store().delete_chat(chat_id)?;
         state.watchers.chats(ChatsUpdate::Removed { id: chat_id.into() });
         // A handoff shares its worktree: it stays while another chat works in it.
