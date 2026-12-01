@@ -5,6 +5,7 @@ import { composer } from "@/features/composer/store";
 import { moveDocs } from "@/features/editor/documents";
 import { refreshGitStatus } from "@/features/git/status";
 import { panelTabs, usePanelTabsStore } from "@/features/panel-tabs/store";
+import { openTerminal } from "@/features/terminal/open";
 import { backend } from "@/lib/backend";
 import { copyText } from "@/lib/clipboard";
 import { errorMessage } from "@/lib/errors";
@@ -45,6 +46,11 @@ export function addToChat(entry: WorkspaceEntry) {
 /** Copies `path` to the clipboard: in full, or (`relative`) as it is under `root`. */
 export function copyPath(root: string, path: string, relative = false) {
     void copyText(relative ? path : absolutePath(root, path));
+}
+
+/** Opens a terminal tab in the folder `path`. */
+export function openInTerminal(root: string, path: string) {
+    openTerminal(absolutePath(root, path));
 }
 
 /**

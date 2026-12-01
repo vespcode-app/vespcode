@@ -13,6 +13,7 @@ without a closing full stop.
 ### New
 
 - Edit a queued prompt: it goes back to the composer
+- Open in terminal, in a folder's menu in the file tree
 
 ### Changed
 

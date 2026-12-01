@@ -1,9 +1,17 @@
 import { useRef } from "react";
-import { AtIcon, CaretRightIcon, CopyIcon, CopySimpleIcon, PencilSimpleIcon, TrashIcon } from "@phosphor-icons/react";
+import {
+    AtIcon,
+    CaretRightIcon,
+    CopyIcon,
+    CopySimpleIcon,
+    PencilSimpleIcon,
+    TerminalWindowIcon,
+    TrashIcon
+} from "@phosphor-icons/react";
 import type { WorkspaceEntry } from "@/proto";
 import { cn } from "@/lib/cn";
 import { ContextMenu, Skeleton } from "@/ui";
-import { addToChat, copyPath } from "./actions";
+import { addToChat, copyPath, openInTerminal } from "./actions";
 import { MARK_DOT, MARK_TEXT, STATE_LETTER, type GitMarks } from "./rows";
 
 /** The pieces the file panel's tree and search results share. */
@@ -82,7 +90,7 @@ export function EntryMenu({
     onRename: (entry: WorkspaceEntry) => void;
     onDelete: (entry: WorkspaceEntry) => void;
 }) {
-    // The composer or the name's field takes the caret; the closing menu mustn't take it back.
+    // The composer, the terminal or the name's field takes the caret; the closing menu mustn't take it back.
     const keepFocus = useRef(false);
     const finalFocus = () => {
         const keep = keepFocus.current;
@@ -100,6 +108,17 @@ export function EntryMenu({
                 <AtIcon />
                 Add to chat
             </ContextMenu.Item>
+            {entry.dir && (
+                <ContextMenu.Item
+                    onClick={() => {
+                        keepFocus.current = true;
+                        openInTerminal(root, entry.path);
+                    }}
+                >
+                    <TerminalWindowIcon />
+                    Open in terminal
+                </ContextMenu.Item>
+            )}
             <ContextMenu.Separator />
             <ContextMenu.Item onClick={() => copyPath(root, entry.path)}>
                 <CopyIcon />

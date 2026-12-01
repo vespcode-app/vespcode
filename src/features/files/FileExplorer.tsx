@@ -27,8 +27,8 @@ const NO_MARKS: ReadonlyMap<string, GitMark> = new Map();
  * tree (or, while searching, the best matches). The search goes by the
  * files' names or, switched to it, through their text, listing each file's
  * matching lines. Listed while `shown`. A right-click on an entry opens its
- * menu: Add to chat, Copy path, Rename (in place, in the tree), Delete (to
- * the trash, once confirmed).
+ * menu: Add to chat, Open in terminal (a folder), Copy path, Rename (in
+ * place, in the tree), Delete (to the trash, once confirmed).
  */
 export function FileExplorer({ shown }: { shown: boolean }) {
     // The folder the open chat works in (its worktree, else its folder), or the new-chat view's pick.
