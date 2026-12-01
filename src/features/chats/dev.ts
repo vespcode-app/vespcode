@@ -26,7 +26,7 @@ import { DEV_COMPACT_SOON_MS, devCompact, type DevCompact } from "./devCompactio
  * `bun run dev`'s stand-in for the engine: chats and messages in memory
  * (seeded with a few, so the sidebar has something to show), turns
  * scripted. A prompt asking for a plan, a question or (outside full access)
- * a command waits on the matching card. `?compact=<state>` adds a chat in
+ * a command waits on the matching card; one for subagents starts several. `?compact=<state>` adds a chat in
  * that state of compaction (`devCompaction.ts`).
  */
 
@@ -341,6 +341,24 @@ function script(prompt: string, chat: Chat): AgentEvent[] {
     events.push(
         result("x1", "Found 0 warnings and 0 errors.\nFinished in 52ms on 64 files.")
     );
+    // Asking for subagents starts a few at once: one fails, the rest finish in turn.
+    if (lower.includes("subagents")) {
+        const tasks = ["Map the store", "Review the terminal", "Find unused settings", "Audit the keybindings", "Check the migration", "Trace the checkpoints"];
+        const say = (i: number, text: string): AgentEvent[] =>
+            words("textDelta", text).map((event) => ({ type: "subagent", parentToolId: `m${i}`, event }));
+        const end = (i: number): AgentEvent[] => {
+            const failed = i === 2;
+            return [
+                { type: "subagent", parentToolId: `m${i}`, event: { type: "done", status: failed ? "errored" : "completed" } },
+                result(`m${i}`, failed ? "Rate limited" : `Finished: ${tasks[i]!.toLowerCase()}.`, failed)
+            ];
+        };
+        events.push(
+            ...tasks.map((description, i) => call(`m${i}`, { kind: "subagent", description, agent: "Explore", prompt: `${description} and report back.` })),
+            ...tasks.flatMap((_, i) => say(i, "Reading the files it needs, then following what calls them. ")),
+            ...tasks.flatMap((task, i) => [...say(i, `Almost done with this one: ${task.toLowerCase()}.`), ...end(i)])
+        );
+    }
     // Asking for background work leaves a shell and an agent running past the turn.
     if (lower.includes("background")) {
         events.push(

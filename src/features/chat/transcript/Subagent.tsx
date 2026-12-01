@@ -1,3 +1,5 @@
+import type { CSSProperties } from "react";
+import { Collapsible } from "@base-ui/react/collapsible";
 import { CaretRightIcon, TerminalWindowIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/cn";
 import { formatElapsed } from "@/lib/time";
@@ -7,25 +9,34 @@ import { HARNESS_LABELS, harnessOf, HarnessMark, useCatalog } from "@/features/m
 import { ActiveHarnessMark } from "@/features/models/ActiveHarnessMark";
 import { CARD_DWELL } from "@/features/sidebar/ChatRow";
 import { Tooltip } from "@/ui";
+import { panelTransition } from "./line";
 import {
-    progressLine,
-    resultLine,
-    spawnResult,
     SUBAGENT_STATE,
+    subagentDetail,
     subagentName,
     useSubagent,
+    useSubagents,
     type SubagentPhase
 } from "./subagents";
 import { singleLine, type ToolPart } from "./tools";
 
+/** Cuts an avatar or its dot out of what's under it: a ring in the row's colour, hovered or not. */
+const cutoutClassName = "ring-2 ring-[color:var(--row,var(--color-bg))] transition-shadow";
+
 /** A subagent's round avatar: the agent's mark, its state as a dot on the corner. */
-export function SubagentAvatar({ state }: { state: SubagentPhase }) {
+export function SubagentAvatar({ state, className }: { state: SubagentPhase; className?: string }) {
     return (
-        <span className="relative inline-flex size-6 shrink-0 items-center justify-center rounded-full border border-border bg-surface">
+        <span
+            className={cn(
+                "relative inline-flex size-6 shrink-0 items-center justify-center rounded-full border border-border bg-surface",
+                className
+            )}
+        >
             <ActiveHarnessMark className="size-3.5" />
             <span
                 className={cn(
-                    "absolute -right-px -bottom-px size-2 rounded-full ring-2 ring-bg",
+                    "absolute -right-px -bottom-px size-2 rounded-full",
+                    cutoutClassName,
                     SUBAGENT_STATE[state].dot
                 )}
             />
@@ -33,17 +44,142 @@ export function SubagentAvatar({ state }: { state: SubagentPhase }) {
     );
 }
 
-/**
- * Consecutive subagent spawns, one row each, so a running one is visible
- * without opening anything.
- */
+/** A row: a subagent's own, or the one its stack folds into. */
+const rowClassName =
+    "flex w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-left compact:py-1 transition-colors hover:bg-(--row) hover:[--row:color-mix(in_srgb,var(--color-hover)_60%,var(--color-bg))] focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none focus-visible:ring-inset";
+
+/** Consecutive subagent spawns: one is a row, more fold into a stack. */
 export function SubagentStack({ parts, streaming }: { parts: ToolPart[]; streaming: boolean }) {
+    if (parts.length > 1) return <Stack parts={parts} streaming={streaming} />;
     return (
-        <div className="-mx-2 flex flex-col">
+        <div className="-mx-2">
             {parts.map((part) => (
                 <SubagentRow key={part.id} part={part} streaming={streaming} />
             ))}
         </div>
+    );
+}
+
+/** What matters most first: the order of a pile, and of whose words its row shows. */
+const URGENCY: SubagentPhase[] = ["running", "failed", "stopped", "done"];
+
+/** Avatars a pile shows; past it, the last one's place counts the rest. */
+const PILE = 4;
+
+/** Subagents' avatars, overlapping left over right so each one's state dot shows. */
+function Pile({ states }: { states: SubagentPhase[] }) {
+    const shown = states.length > PILE ? states.slice(0, PILE - 1) : states;
+    const rest = states.length - shown.length;
+    return (
+        <span aria-hidden className="isolate flex shrink-0">
+            {shown.map((state, i) => (
+                <span
+                    key={i}
+                    className={cn("flex rounded-full", cutoutClassName, i > 0 && "-ml-[7px]")}
+                    style={{ zIndex: PILE - i }}
+                >
+                    <SubagentAvatar state={state} />
+                </span>
+            ))}
+            {rest > 0 && (
+                // Barely under the avatar before it, so the count sits whole in the circle's middle.
+                <span
+                    className={cn(
+                        "-ml-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-full border border-border bg-surface tracking-tight text-muted tabular-nums",
+                        rest > 9 ? "text-[9px]" : "text-[10px]",
+                        cutoutClassName
+                    )}
+                >
+                    +{rest}
+                </span>
+            )}
+        </span>
+    );
+}
+
+/**
+ * Subagents started together, folded into one row: their avatars in a pile,
+ * how many run, failed or finished, what one of them last said, and the
+ * longest any took. A click opens it onto a row each.
+ */
+function Stack({ parts, streaming }: { parts: ToolPart[]; streaming: boolean }) {
+    const agents = useSubagents(parts, streaming);
+    const ranked = [...agents].sort((a, b) => URGENCY.indexOf(a.state) - URGENCY.indexOf(b.state));
+    const count = (state: SubagentPhase) => agents.filter((a) => a.state === state).length;
+    const running = count("running");
+    const failed = count("failed");
+    const stopped = count("stopped");
+    const done = count("done");
+
+    const times = agents.flatMap((a) => a.elapsed ?? []);
+    const elapsed = times.length ? Math.max(...times) : null;
+
+    // The line's words are the most urgent agent's: one with something to say, if any has.
+    const urgent = ranked.filter((a) => a.state === ranked[0]!.state);
+    const lead = urgent.find((a) => subagentDetail(a.part, a.state)) ?? urgent[0]!;
+    const said = subagentDetail(lead.part, lead.state);
+    const detail =
+        done === agents.length
+            ? "All completed"
+            : said
+              ? `${subagentName(lead.part)}: ${said}`
+              : subagentName(lead.part);
+
+    const counts = [
+        running > 0 && { key: "running", text: `${running} running`, className: "shimmer" },
+        failed > 0 && { key: "failed", text: `${failed} failed`, className: "text-danger" },
+        stopped > 0 && { key: "stopped", text: `${stopped} stopped` },
+        // Only against what isn't, and where there's room.
+        running > 0 && done > 0 && { key: "done", text: `${done} done`, wide: true }
+    ].filter((c) => c !== false);
+
+    return (
+        <Collapsible.Root className="-mx-2 flex flex-col">
+            <Collapsible.Trigger className={cn(rowClassName, "group/stack")}>
+                <Pile states={ranked.map((a) => a.state)} />
+                <span className="min-w-0 flex-1">
+                    <span className="block truncate text-xs font-medium text-text">{agents.length} subagents</span>
+                    <span
+                        className={cn(
+                            "block truncate text-[11px] leading-relaxed",
+                            lead.state === "failed" ? "text-danger" : "text-muted"
+                        )}
+                    >
+                        {detail}
+                    </span>
+                </span>
+                {counts.length > 0 && (
+                    <span className="flex shrink-0 gap-1 text-xs text-muted tabular-nums">
+                        {counts.map((c, i) => (
+                            <span key={c.key} className={cn("gap-1", c.wide ? "hidden @lg/pane:flex" : "flex")}>
+                                {i > 0 && <span>·</span>}
+                                <span className={c.className}>{c.text}</span>
+                            </span>
+                        ))}
+                    </span>
+                )}
+                {elapsed !== null && (
+                    <span className="shrink-0 text-xs text-muted tabular-nums">
+                        {formatElapsed(elapsed, { round: true })}
+                    </span>
+                )}
+                <CaretRightIcon className="size-3.5 shrink-0 text-muted/70 transition-[color,rotate] duration-200 group-hover/stack:text-text group-data-panel-open/stack:rotate-90" />
+            </Collapsible.Trigger>
+            <Collapsible.Panel className={cn(panelTransition, "group/panel")}>
+                {/* A rail under the pile's first avatar. */}
+                <div className="ml-[19px] flex flex-col border-l border-border pl-2">
+                    {parts.map((part, i) => (
+                        <div
+                            key={part.id}
+                            style={{ "--stagger": `${Math.min(i, 8) * 22}ms` } as CSSProperties}
+                            className="transition-[opacity,translate] delay-(--stagger) duration-200 ease-out group-data-ending-style/panel:delay-0 group-data-ending-style/panel:opacity-0 group-data-starting-style/panel:-translate-y-1.5 group-data-starting-style/panel:opacity-0 motion-reduce:transition-none"
+                        >
+                            <SubagentRow part={part} streaming={streaming} />
+                        </div>
+                    ))}
+                </div>
+            </Collapsible.Panel>
+        </Collapsible.Root>
     );
 }
 
@@ -60,10 +196,7 @@ function SubagentRow({ part, streaming }: { part: ToolPart; streaming: boolean }
     const running = state === "running";
     const failed = state === "failed";
     const visual = SUBAGENT_STATE[state];
-    // A background agent's result never comes back on its call: its last words stand in.
-    const detail = running
-        ? progressLine(part.thread)
-        : (resultLine(spawnResult(part)) ?? progressLine(part.thread));
+    const detail = subagentDetail(part, state);
     const title = subagentName(part);
 
     const row = (
@@ -71,7 +204,7 @@ function SubagentRow({ part, streaming }: { part: ToolPart; streaming: boolean }
             type="button"
             aria-label={`Open ${title}`}
             onClick={() => chats.openSubagent(part.id)}
-            className="group/subagent flex w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-left compact:py-1 transition-colors hover:bg-hover/60 focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none focus-visible:ring-inset"
+            className={cn(rowClassName, "group/subagent")}
         >
             <SubagentAvatar state={state} />
             <span className="min-w-0 flex-1">

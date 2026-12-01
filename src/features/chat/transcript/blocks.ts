@@ -8,7 +8,7 @@ const ASKING_TOOLS = new Set(["AskUserQuestion", "ExitPlanMode"]);
 
 /**
  * What a turn renders as, in order: a group of calls and thoughts, a stack of
- * subagent rows, or a single part.
+ * subagents, or a single part.
  */
 export type Block =
     | { kind: "group"; items: GroupItem[]; first: number }
@@ -18,7 +18,7 @@ export type Block =
 /**
  * Consecutive tool calls and thoughts fold into one group; anything else
  * ends it. Subagent spawns gather into their own run, so a running subagent
- * never hides behind a fold. Empty text and empty thoughts draw nothing and
+ * is never lost among other calls. Empty text and empty thoughts draw nothing and
  * so split nothing.
  */
 export function toBlocks(parts: MessagePart[], streaming: boolean, show: ToolCalls): Block[] {

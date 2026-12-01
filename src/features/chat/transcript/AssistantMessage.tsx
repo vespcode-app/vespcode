@@ -276,7 +276,8 @@ export function AssistantMessage({
                         </HeaderRow>
                     )}
                     {drawsAny(section.work, show) && (
-                        <Collapsible.Panel className={panelTransition}>
+                        // Subagent rows' hover reaches past the text: room for it, as the panel clips.
+                        <Collapsible.Panel className={cn(panelTransition, "-mx-2 px-2")}>
                             <div className={`${STACK} pt-3 compact:pt-2`}>
                                 <TurnParts parts={section.work} streaming={false} />
                             </div>

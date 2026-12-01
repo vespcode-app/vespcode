@@ -27,16 +27,26 @@ export function subagentState(part: ToolPart, streaming: boolean, live: boolean)
 
 /** A spawn's state and how long it ran (ticking while it runs; null when unknown). */
 export function useSubagent(part: ToolPart, streaming: boolean) {
-    const live = use(LiveTasks).some((t) => t.toolCallId === part.id);
-    const state = subagentState(part, streaming, live);
-    const now = useNow(1000, state === "running");
-    const start = part.startedAt;
-    let elapsed: number | null = null;
-    if (start !== undefined) {
-        if (state === "running") elapsed = Math.max(now, start) - start;
-        else if (part.endedAt !== undefined) elapsed = Math.max(part.endedAt, start) - start;
-    }
-    return { state, elapsed };
+    return useSubagents([part], streaming)[0]!;
+}
+
+/** `useSubagent` for each of a stack's spawns, on one clock. */
+export function useSubagents(parts: ToolPart[], streaming: boolean) {
+    const live = use(LiveTasks);
+    const states = parts.map((part) =>
+        subagentState(
+            part,
+            streaming,
+            live.some((t) => t.toolCallId === part.id)
+        )
+    );
+    const now = useNow(1000, states.includes("running"));
+    return parts.map((part, i) => ({ part, state: states[i]!, elapsed: elapsedOf(part, states[i]!, now) }));
+}
+
+function elapsedOf({ startedAt, endedAt }: ToolPart, state: SubagentPhase, now: number): number | null {
+    const end = state === "running" ? now : endedAt;
+    return startedAt === undefined || end === undefined ? null : Math.max(end, startedAt) - startedAt;
 }
 
 /** What a subagent is called: its task's description, else its agent type. */
@@ -83,6 +93,13 @@ function plainLine(line: string): string {
 export function progressLine(thread: MessagePart[] | undefined): string | null {
     const text = thread?.findLast((p) => p.kind === "text");
     return text?.kind === "text" ? (text.text.split("\n").map(plainLine).findLast(Boolean) ?? null) : null;
+}
+
+/** A subagent in a line: what it last said while it runs, then the first line of its result. */
+export function subagentDetail(part: ToolPart, state: SubagentPhase): string | null {
+    const progress = progressLine(part.thread);
+    // A background agent's result never comes back on its call: its last words stand in.
+    return state === "running" ? progress : (resultLine(spawnResult(part)) ?? progress);
 }
 
 /** The first line of a subagent's result, as plain text. */
