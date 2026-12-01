@@ -187,7 +187,7 @@ export function ChatView() {
                 onConfigChange={setConfig}
                 handoff={handoff}
                 onSend={onSend}
-                onStop={chat && (() => stop(chat.id))}
+                onStop={chat && (() => void stop(chat.id))}
                 busy={busy}
             />
             <div className="mt-1.5 flex items-center gap-1">

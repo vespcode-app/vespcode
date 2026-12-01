@@ -184,6 +184,84 @@ async fn a_stop_holds_the_queue_until_the_users_next_turn_ends() {
 }
 
 #[tokio::test]
+async fn stopping_an_unanswered_turn_takes_its_prompt_back() {
+    // "wait" thinks and waits; "answer" answers and waits.
+    let mock = Mock::new().script(|turn| {
+        let thinking = || Step::Emit(AgentEvent::ReasoningDelta { text: "hm".into() });
+        let session = Step::Emit(AgentEvent::SessionStarted { session_id: format!("s{}", turn.run) });
+        match turn.prompt.as_str() {
+            "wait" => vec![session, thinking(), Step::Wait],
+            "answer" => vec![session, thinking(), Step::text("so"), Step::Wait],
+            _ => [vec![session], echo(turn)].concat(),
+        }
+    });
+    let (_dir, engine, seen) = engine_with(mock, Duration::from_secs(60), |_| None);
+    let chat = engine.create_chat("/a".into(), ChatConfig::default()).unwrap();
+    let (updates, sink) = collect();
+    engine.watch_messages(&chat.id, sink).unwrap();
+    let parts = |n: usize| {
+        let state = engine.state();
+        state.runs[&chat.id].turn.as_ref().is_some_and(|t| t.assistant.parts.len() == n)
+    };
+
+    // The chat's first: it's as new, and the agent starts over.
+    engine.send(&chat.id, "wait".into(), Vec::new()).unwrap();
+    until(|| parts(1)).await;
+    let taken = engine.stop(&chat.id).await.unwrap();
+    assert_eq!(taken.prompt, "wait");
+    assert!(engine.store().messages(&chat.id).unwrap().is_empty());
+    let saved = engine.store().chat(&chat.id).unwrap().unwrap();
+    assert_eq!((saved.session_id, saved.last_message_at), (None, None));
+    assert!(!engine.any_live());
+    assert!(
+        matches!(updates.lock().unwrap().last(), Some(MessagesUpdate::Removed { message_ids }) if message_ids.len() == 2)
+    );
+    engine.send(&chat.id, "one".into(), Vec::new()).unwrap();
+    settle(&engine, &chat.id).await;
+    assert_eq!(reply_text(&engine, &chat.id), "echo: one");
+    let runs = seen.runs();
+    assert_eq!((runs.len(), runs[1].resume.as_deref(), runs[1].prompt.as_str()), (2, None, "one"));
+    let before = engine.store().messages(&chat.id).unwrap();
+
+    // A later one: the session goes on, and its agent is told, once.
+    engine.send(&chat.id, "wait".into(), Vec::new()).unwrap();
+    until(|| parts(1)).await;
+    assert!(engine.stop(&chat.id).await.is_some());
+    assert_eq!(engine.store().messages(&chat.id).unwrap(), before);
+    engine.send(&chat.id, "two".into(), Vec::new()).unwrap();
+    settle(&engine, &chat.id).await;
+    let told = reply_text(&engine, &chat.id);
+    assert!(told.contains("took it back") && told.ends_with("two"), "{told}");
+    engine.send(&chat.id, "three".into(), Vec::new()).unwrap();
+    settle(&engine, &chat.id).await;
+    assert_eq!(reply_text(&engine, &chat.id), "echo: three");
+    assert_eq!(seen.runs().len(), 2);
+
+    // Answered: it stays, stopped.
+    engine.send(&chat.id, "answer".into(), Vec::new()).unwrap();
+    until(|| parts(2)).await;
+    assert!(engine.stop(&chat.id).await.is_none());
+    settle(&engine, &chat.id).await;
+    let messages = engine.store().messages(&chat.id).unwrap();
+    assert_eq!(messages.last().unwrap().status, Some(MessageStatus::Aborted));
+    assert_eq!(messages.len(), 8);
+}
+
+#[tokio::test]
+async fn a_turn_answered_as_its_stopped_stays() {
+    // Nothing yet as it's stopped, but the answer is already on its way.
+    let mock = Mock::new().script(|_| {
+        vec![Step::text("so"), Step::Wait]
+    });
+    let (_dir, engine, _) = engine_with(mock, Duration::from_secs(60), |_| None);
+    let chat = engine.create_chat("/a".into(), ChatConfig::default()).unwrap();
+    engine.send(&chat.id, "one".into(), Vec::new()).unwrap();
+    assert!(engine.stop(&chat.id).await.is_none());
+    settle(&engine, &chat.id).await;
+    assert_eq!(engine.store().messages(&chat.id).unwrap().len(), 2);
+}
+
+#[tokio::test]
 async fn send_now_stops_the_turn_and_jumps_the_queue() {
     let (_dir, engine, _) = held_engine();
     let chat = engine.create_chat("/a".into(), ChatConfig::default()).unwrap();

@@ -52,6 +52,14 @@ function applyTo(transcript: Transcript, update: MessagesUpdate): Transcript {
                         : m
                 )
             };
+        case "removed": {
+            const gone = new Set(update.messageIds);
+            return {
+                ...transcript,
+                messages: messages.filter((m) => !gone.has(m.id)),
+                checkpoints: transcript.checkpoints.filter((c) => !gone.has(c.messageId))
+            };
+        }
         case "checkpoints":
             return { ...transcript, checkpoints: update.checkpoints };
     }
@@ -180,8 +188,31 @@ export async function send(chatId: string | null, prompt: string, attachments: A
     }
 }
 
-/** Stops the chat's running turn. */
-export const stop = (chatId: string) => void chatsApi.interrupt(chatId);
+/** Puts a prompt sent (or queued) before back in the composer, ahead of what's typed there. */
+function putBack(chatId: string, item: QueuedPrompt) {
+    const text = [item.prompt, composer.draft(chatId)].filter((part) => part.trim()).join("\n\n");
+    composer.setDraft(chatId, text);
+    if (item.attachments?.length) addDraftAttachments(chatId, item.attachments);
+    composer.focus();
+}
+
+/**
+ * Stops the chat's running turn. If the agent hasn't answered yet, its prompt
+ * goes back to the composer, unless something new is there.
+ */
+export async function stop(chatId: string) {
+    const prompt = useChatStore.getState().byChat[chatId]?.messages.findLast((m) => m.role === "user");
+    // The context meter's Compact sends that, as do idle chats; it wasn't typed.
+    const compacting = prompt?.parts.some((p) => p.kind === "text" && p.text === "/compact");
+    try {
+        const taken = await chatsApi.interrupt(chatId, composer.isEmpty(chatId) && !compacting);
+        if (!taken) return;
+        setups.takenBack(chatId, taken.prompt);
+        putBack(chatId, taken);
+    } catch (error) {
+        warn("Couldn't stop it")(error);
+    }
+}
 
 /** Answers what the chat's turn waits on. */
 export const answer = (chatId: string, requestId: string, response: InputResponse) =>
@@ -200,10 +231,7 @@ export const queue = {
             warn("Couldn't edit it")(error);
             return;
         }
-        const text = [item.prompt, composer.draft(chatId)].filter((part) => part.trim()).join("\n\n");
-        composer.setDraft(chatId, text);
-        if (item.attachments?.length) addDraftAttachments(chatId, item.attachments);
-        composer.focus();
+        putBack(chatId, item);
     },
     sendNow: (chatId: string, id: string) => void chatsApi.sendQueuedNow(chatId, id).catch(warn("Couldn't send")),
     stopTask: (chatId: string, taskId: string) =>

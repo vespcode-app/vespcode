@@ -267,6 +267,18 @@ impl Store {
         Ok(copies)
     }
 
+    /// Deletes a turn's messages, and its checkpoint with them. Its journal
+    /// lines stay.
+    pub fn delete_turn(&self, turn: &Turn) -> Result<()> {
+        let mut db = self.db();
+        let tx = db.transaction()?;
+        for message in turn.user.iter().chain([&turn.assistant]) {
+            tx.execute("DELETE FROM messages WHERE id = ?1", [&message.id])?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
     fn save_message(&self, chat_id: &str, message: &Message) -> Result<()> {
         upsert_message(&self.db(), chat_id, message)
     }

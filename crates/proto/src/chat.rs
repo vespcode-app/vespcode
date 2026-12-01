@@ -341,6 +341,8 @@ pub enum MessagesUpdate {
     Upsert { message: Message },
     /// An event the streaming reply `message_id` folds in (`fold_event`).
     Event { message_id: String, event: AgentEvent },
+    /// A turn taken back (its prompt and reply): stopped before it was answered.
+    Removed { message_ids: Vec<String> },
     /// The chat's checkpoints: every turn's, oldest first, sent whole as they change.
     Checkpoints { checkpoints: Vec<TurnCheckpoint> },
 }

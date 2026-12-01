@@ -9,6 +9,7 @@ import type {
     InputResponse,
     MessagesUpdate,
     NewWorktree,
+    QueuedPrompt,
     SlashCommand,
     WorktreeStep
 } from "@/proto";
@@ -107,9 +108,13 @@ export const chatsApi = {
             dev.send(chatId, prompt, attachments)
         ),
 
-    /** Stops the running turn; its reply ends as stopped, and the queue waits. */
-    interrupt: (chatId: string) =>
-        backend<void>("chat_interrupt", { chatId }, () => dev.interrupt(chatId)),
+    /**
+     * Stops the running turn; its reply ends as stopped, and the queue
+     * waits. With `takeBack`, a turn the agent hasn't answered yet leaves the
+     * chat instead, resolving to its prompt once it's over.
+     */
+    interrupt: (chatId: string, takeBack: boolean) =>
+        backend<QueuedPrompt | null>("chat_interrupt", { chatId, takeBack }, () => dev.interrupt(chatId, takeBack)),
 
     /** Answers the question or approval the turn waits on. */
     answer: (chatId: string, requestId: string, response: InputResponse) =>

@@ -13,8 +13,8 @@ use vespcode_harness::antigravity::{Antigravity, Options as AntigravityOptions};
 use vespcode_harness::codex::{Codex, Options as CodexOptions};
 use vespcode_harness::claude::{Claude, Options as ClaudeOptions};
 use vespcode_proto::{
-    Attachment, Catalog, Chat, ChatConfig, ChatsUpdate, HandoffMode, HarnessId, InputResponse, MessagesUpdate, NewWorktree, SlashCommand,
-    WorktreeStep,
+    Attachment, Catalog, Chat, ChatConfig, ChatsUpdate, HandoffMode, HarnessId, InputResponse, MessagesUpdate, NewWorktree, QueuedPrompt,
+    SlashCommand, WorktreeStep,
 };
 use vespcode_store::Store;
 use tauri::ipc::Channel;
@@ -248,10 +248,20 @@ pub async fn chat_send(
     engine.send_with(&chat_id, prompt, attachments, mode).map_err(err)
 }
 
-/// Stops the chat's running turn; its run stays up for the next prompt.
+/// Stops the chat's running turn; its run stays up for the next prompt. With
+/// `take_back`, a prompt not answered yet leaves the chat and is returned,
+/// once the turn has ended.
 #[tauri::command]
-pub fn chat_interrupt(engine: State<'_, Engine>, chat_id: String) {
+pub async fn chat_interrupt(
+    engine: State<'_, Engine>,
+    chat_id: String,
+    take_back: bool,
+) -> Result<Option<QueuedPrompt>, String> {
+    if take_back {
+        return Ok(engine.stop(&chat_id).await);
+    }
     engine.interrupt(&chat_id);
+    Ok(None)
 }
 
 /// Answers a question or approval the chat's turn waits on.

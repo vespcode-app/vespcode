@@ -13,6 +13,7 @@ without a closing full stop.
 ### New
 
 - Edit a queued prompt: it goes back to the composer
+- Stop a prompt before the agent answers, and it goes back to the composer to edit
 - Open in terminal, in a folder's menu in the file tree
 - Open in browser, in an HTML file's toolbar
 - Checkpoints for every turn: each reply shows what it changed, after a restart too

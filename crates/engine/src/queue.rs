@@ -51,6 +51,7 @@ impl Engine {
             Some(live) => {
                 live.handle.interrupt();
                 live.stopped = false;
+                live.take_back = None;
                 live.after_tool.clear();
                 Ok(())
             }

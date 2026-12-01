@@ -26,13 +26,14 @@ use vespcode_proto::{
     Session, WorktreeStep, has_running_spawn, has_spawn,
 };
 use vespcode_store::{Store, StoreError, Turn, new_id, now_ms};
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, oneshot};
 
 mod agents;
 mod branches;
 mod checkpoints;
 mod handoff;
 mod queue;
+mod take_back;
 mod text_runs;
 mod titles;
 
@@ -211,6 +212,9 @@ struct State {
     /// own: its agent, still expecting to hear of it, is told with the next
     /// prompt.
     lost: HashMap<String, Vec<String>>,
+    /// Chats whose last prompt was taken back: their agent, which may have
+    /// read it, is told with the next one.
+    taken_back: HashSet<String>,
     checkpoints: CheckpointState,
 }
 
@@ -225,6 +229,8 @@ struct Live {
     ended: Vec<Turn>,
     /// The user stopped the turn in flight.
     stopped: bool,
+    /// Set while a stop waits to take the turn's prompt back ([`Engine::stop`]).
+    take_back: Option<oneshot::Sender<QueuedPrompt>>,
     /// Queued prompts ([`SendMode::AfterTool`]) that stop the turn in flight
     /// once its running tool calls finish.
     after_tool: Vec<String>,
@@ -479,6 +485,7 @@ impl Engine {
         state.sessions.remove(chat_id);
         state.summarizing.remove(chat_id);
         state.lost.remove(chat_id);
+        state.taken_back.remove(chat_id);
         state.checkpoints.forget(chat_id);
         self.drop_checkpoints(chat_id);
         self.store().delete_chat(chat_id)?;
@@ -560,6 +567,7 @@ impl Engine {
             next_run,
             titling,
             lost,
+            taken_back,
             checkpoints,
             ..
         } = &mut *state;
@@ -631,6 +639,9 @@ impl Engine {
         if let Some(note) = &restored {
             prompt = format!("{note}\n\n{prompt}");
         }
+        if let Some(note) = take_back::note(taken_back, &chat, &prompt) {
+            prompt = format!("{note}\n\n{prompt}");
+        }
 
         if let Some(live) = runs.get_mut(chat_id)
             && live.handle.send(prompt.clone(), paths.clone())
@@ -674,6 +685,7 @@ impl Engine {
                         turn: Some(turn),
                         ended: Vec::new(),
                         stopped: false,
+                        take_back: None,
                         after_tool: Vec::new(),
                         finished: 0,
                         stale: false,
@@ -887,6 +899,7 @@ impl Engine {
             runs,
             sessions,
             watchers,
+            taken_back,
             checkpoints,
             ..
         } = &mut *state;
@@ -896,7 +909,13 @@ impl Engine {
         };
         let tool_done = matches!(event, AgentEvent::ToolResult { .. });
         let input = matches!(event, AgentEvent::InputRequested { .. } | AgentEvent::InputResolved { .. });
-        if !self.record(watchers, turn, event) {
+        let stop = matches!(event, AgentEvent::Done { status: DoneStatus::Interrupted }) && live.stopped;
+        let taken = if stop && live.take_back.is_some() {
+            self.take_back(watchers, turn)
+        } else {
+            None
+        };
+        if taken.is_none() && !self.record(watchers, turn, event) {
             if input {
                 let asking = turn
                     .assistant
@@ -911,8 +930,18 @@ impl Engine {
             return;
         }
         let ended = live.turn.take().expect("recorded into it");
-        self.end_checkpoint(checkpoints, chat_id, &ended.assistant.id);
+        if taken.is_none() {
+            self.end_checkpoint(checkpoints, chat_id, &ended.assistant.id);
+        }
         live.after_tool.clear();
+        let take_back = live.take_back.take();
+        if let Some(taken) = &taken {
+            if taken.fresh {
+                live.stale = true;
+            } else {
+                taken_back.insert(chat_id.to_owned());
+            }
+        }
         // Its subagents still working in the background report into it.
         if has_running_spawn(&ended.assistant.parts) {
             live.ended.push(ended);
@@ -935,6 +964,9 @@ impl Engine {
             // A hold lasts until a turn the user starts ends.
             s.held &= stopped;
         });
+        if let Some((sender, taken)) = take_back.zip(taken) {
+            let _ = sender.send(taken.prompt);
+        }
         self.start_next(&mut state, chat_id);
         if !stale {
             self.close_when_idle(chat_id.to_owned(), id, finished);

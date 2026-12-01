@@ -128,6 +128,12 @@ export const setups = {
         if (useSetups.getState().draft) useSetups.setState({ draft: null });
     },
 
+    /** Drops the chat's setup if `prompt`, its first, was taken back: there's nothing left to show it under. */
+    takenBack(chatId: string, prompt: string) {
+        const { [chatId]: setup, ...byChat } = useSetups.getState().byChat;
+        if (setup?.prompt === prompt) useSetups.setState({ byChat });
+    },
+
     /** Ends the chat's setup once its agent has answered: its first reply has something in it, or is over. */
     observe(chatId: string, messages: readonly Message[]) {
         const setup = useSetups.getState().byChat[chatId];

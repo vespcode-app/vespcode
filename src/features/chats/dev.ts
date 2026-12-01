@@ -13,6 +13,7 @@ import type {
     Message,
     MessagesUpdate,
     NewWorktree,
+    QueuedPrompt,
     SecretRequest,
     Session,
     SlashCommand,
@@ -673,10 +674,22 @@ export const dev = {
         start(chatId, prompt, attachments);
     },
 
-    interrupt(chatId: string) {
-        if (!sessionOf(chatId).working) return;
+    interrupt(chatId: string, takeBack: boolean): QueuedPrompt | null {
+        if (!sessionOf(chatId).working) return null;
         setSession(chatId, { held: sessionOf(chatId).queued.length > 0 });
+        const turn = scripts.get(chatId);
+        const list = messages.get(chatId) ?? [];
+        const at = list.findIndex((m) => m.id === turn?.reply);
+        const [prompt, reply] = [list[at - 1], list[at]];
+        const taken = takeBack && prompt && reply?.parts.every((p) => p.kind === "reasoning");
         finish(chatId, "interrupted");
+        if (!taken) return null;
+        messages.set(chatId, list.slice(0, at - 1));
+        setCheckpoints(chatId, (checkpoints.get(chatId) ?? []).filter((c) => c.messageId !== reply.id));
+        emitMessages(chatId, { kind: "removed", messageIds: [prompt.id, reply.id] });
+        save({ ...chatOf(chatId), lastMessageAt: list[at - 2]?.createdAt });
+        const text = prompt.parts[0];
+        return { id: prompt.id, prompt: text?.kind === "text" ? text.text : "", attachments: prompt.attachments };
     },
 
     answer(chatId: string, requestId: string, response: InputResponse) {

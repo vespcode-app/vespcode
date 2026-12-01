@@ -7,4 +7,4 @@ import type { TurnCheckpoint } from "./TurnCheckpoint";
  * What a `watch_messages` watcher hears about one chat: its messages once,
  * then each change.
  */
-export type MessagesUpdate = { "kind": "snapshot", messages: Array<Message>, } | { "kind": "upsert", message: Message, } | { "kind": "event", messageId: string, event: AgentEvent, } | { "kind": "checkpoints", checkpoints: Array<TurnCheckpoint>, };
+export type MessagesUpdate = { "kind": "snapshot", messages: Array<Message>, } | { "kind": "upsert", message: Message, } | { "kind": "event", messageId: string, event: AgentEvent, } | { "kind": "removed", messageIds: Array<string>, } | { "kind": "checkpoints", checkpoints: Array<TurnCheckpoint>, };
