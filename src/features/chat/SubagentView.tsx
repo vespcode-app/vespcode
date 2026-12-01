@@ -44,7 +44,7 @@ function ThreadTranscript({ spawn, message }: { spawn: ToolPart; message: Messag
     const { state } = useSubagent(spawn, message.status === "streaming");
     const [task, reply] = threadMessages(spawn, message.createdAt, state === "running");
     return (
-        <TranscriptScroller follow={spawn}>
+        <TranscriptScroller id={spawn.id} follow={spawn}>
             <UserMessage message={task} />
             <AssistantMessage message={reply} fold={false} />
         </TranscriptScroller>

@@ -55,6 +55,7 @@ export function ChatView() {
     const chat = useActiveChat();
     const messages = useChatStore((s) => s.messages);
     const loaded = useChatStore((s) => s.loaded);
+    const messagesOf = useChatStore((s) => s.chatId);
     const busy = useChatBusy();
     const session = useSession(chat?.id);
     const newChatCwd = useChatsStore((s) => s.newChatCwd);
@@ -206,8 +207,10 @@ export function ChatView() {
     // blinks out between the two.
     const wantCentred = !pendingSetup && messages.length === 0;
     const settled = !!pendingSetup || !chat || loaded;
-    // A chat whose messages haven't come: placeholders where they will be.
-    const opening = !!chat && (holdLoading("chat") || (!loaded && messages.length === 0));
+    // A chat whose messages haven't come (just picked, they're still the last
+    // chat's): placeholders where they will be.
+    const opening =
+        !!chat && (holdLoading("chat") || messagesOf !== chat.id || (!loaded && messages.length === 0));
     const [centred, setCentred] = useState(wantCentred);
     const compact = useSettingsStore((s) => s.settings.chat.compactTranscript);
     const width = useSettingsStore((s) => s.settings.chat.transcriptWidth);
@@ -278,7 +281,12 @@ export function ChatView() {
                         ) : openSpawn ? (
                             <SubagentView id={openSpawn} messages={messages} />
                         ) : (
-                            <TranscriptScroller key={chat?.id} follow={[messages, handoffs]} minimap={messages}>
+                            <TranscriptScroller
+                                key={chat?.id}
+                                id={chat?.id}
+                                follow={[messages, handoffs]}
+                                minimap={messages}
+                            >
                                 {/* A new chat's, continuing another, on top. */}
                                 {topHandoff && <HandoffDivider handoff={topHandoff} />}
                                 {messages.map((message, at) => (

@@ -22,6 +22,10 @@ without a closing full stop.
 - Tables in replies are plain rows, and wide ones scroll sideways
 - The idle compact notice no longer has a tooltip
 
+### Fixed
+
+- Chats keep their scroll position when you switch tabs
+
 ## 0.3.0 — 2026-11-29
 
 ### New

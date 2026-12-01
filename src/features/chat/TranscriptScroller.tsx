@@ -12,17 +12,43 @@ import { minimapItems, type MinimapItem } from "./transcript/minimapItems";
 /** How close to the end counts as following it, in px. */
 const FOLLOW_SLACK = 48;
 
+/** A place in a transcript: the block at the top of the view, and how far (px) the view's top is below its own. */
+type Place = { block: number; offset: number };
+
+/** Where transcripts were left, by `id`; one left following its end has none. Gone on restart. */
+const places = new Map<string, Place>();
+
+function placeIn(scroller: HTMLElement, content: HTMLElement): Place | null {
+    const top = scroller.getBoundingClientRect().top;
+    const block = [...content.children].findIndex((el) => el.getBoundingClientRect().bottom > top);
+    if (block < 0) return null;
+    return { block, offset: top - content.children[block].getBoundingClientRect().top };
+}
+
+/** Scrolls to `place`, or to its block's end if that's shorter than it by now (a turn's work folds once it ends). */
+function scrollToPlace(scroller: HTMLElement, content: HTMLElement, place: Place) {
+    const rect = content.children[place.block]?.getBoundingClientRect();
+    if (!rect) return;
+    const view = scroller.getBoundingClientRect();
+    const offset = place.offset < rect.height ? place.offset : Math.max(0, rect.height - view.height);
+    scroller.scrollTop += rect.top + offset - view.top;
+}
+
 /**
  * The transcript's scroller: messages down the lane, its scrollbar kept
  * clear of it. While scrolled to the end it stays there as `follow` changes.
+ * Given `id`, one left scrolled elsewhere comes back there when next shown.
  * Given `minimap`, its prompts run as ticks down the left edge. The find
  * shortcut opens find-in-chat over its top right corner.
  */
 export function TranscriptScroller({
+    id,
     follow,
     minimap,
     children
 }: {
+    /** The thread shown; a scroller keeps the one it mounted with (key it by this). */
+    id?: string;
     follow?: unknown;
     minimap?: Message[];
     children?: ReactNode;
@@ -30,6 +56,38 @@ export function TranscriptScroller({
     const scrollerRef = useRef<HTMLDivElement>(null);
     const contentRef = useRef<HTMLDivElement>(null);
     const pinnedRef = useRef(true);
+    // The place come back to and the scroll position that put it there, held
+    // until something scrolls or it's at the end: blocks above can still change height (prompts
+    // collapse, images load).
+    const heldRef = useRef<{ place: Place; top: number } | null>(null);
+
+    const holdPlace = useCallback((place: Place) => {
+        const scroller = scrollerRef.current;
+        const content = contentRef.current;
+        if (!scroller || !content) return;
+        scrollToPlace(scroller, content, place);
+        heldRef.current = { place, top: scroller.scrollTop };
+    }, []);
+
+    // Before following: a place come back to isn't at the end.
+    useLayoutEffect(() => {
+        const scroller = scrollerRef.current;
+        const content = contentRef.current;
+        if (!id || !scroller || !content) return;
+        const left = places.get(id);
+        if (left) {
+            pinnedRef.current = false;
+            holdPlace(left);
+        }
+        return () => {
+            if (pinnedRef.current) {
+                places.delete(id);
+                return;
+            }
+            const place = heldRef.current?.place ?? placeIn(scroller, content);
+            if (place) places.set(id, place);
+        };
+    }, [id, holdPlace]);
 
     useLayoutEffect(() => {
         const scroller = scrollerRef.current;
@@ -68,14 +126,17 @@ export function TranscriptScroller({
         const el = scrollerRef.current;
         const content = contentRef.current;
         if (!el || !content) return;
-        const observer = new ResizeObserver(scheduleMark);
+        const observer = new ResizeObserver(() => {
+            if (heldRef.current) holdPlace(heldRef.current.place);
+            scheduleMark();
+        });
         observer.observe(el);
         observer.observe(content);
         return () => {
             observer.disconnect();
             cancelAnimationFrame(frame.current);
         };
-    }, [scheduleMark]);
+    }, [scheduleMark, holdPlace]);
     useEffect(scheduleMark, [items, scheduleMark]);
 
     const jumpTo = (item: MinimapItem) => {
@@ -85,6 +146,7 @@ export function TranscriptScroller({
         const top = turn.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - 24;
         // Unpinned so streaming doesn't pull it away; reaching the bottom pins again.
         pinnedRef.current = false;
+        heldRef.current = null;
         el.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
     };
 
@@ -95,6 +157,8 @@ export function TranscriptScroller({
                 onScroll={(e) => {
                     const el = e.currentTarget;
                     pinnedRef.current = el.scrollHeight - el.scrollTop - el.clientHeight <= FOLLOW_SLACK;
+                    const held = heldRef.current;
+                    if (held && (pinnedRef.current || Math.abs(el.scrollTop - held.top) > 1)) heldRef.current = null;
                     scheduleMark();
                 }}
                 className="min-h-0 flex-1 overflow-y-auto px-6 [scrollbar-gutter:stable_both-edges]"
