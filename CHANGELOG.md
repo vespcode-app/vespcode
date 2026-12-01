@@ -10,6 +10,8 @@ without a closing full stop.
 
 ## Unreleased
 
+## 0.3.1 — 2026-12-01
+
 ### New
 
 - Chats side by side: Split in a chat's header, or Open beside in its menu
