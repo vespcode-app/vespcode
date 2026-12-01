@@ -103,6 +103,9 @@ export type LinePosition = { line: number; column?: number; length?: number };
 const MARKDOWN = /\.(md|markdown|mdx)$/i;
 export const isMarkdown = (path: string) => MARKDOWN.test(path);
 
+const HTML = /\.(html?|xhtml)$/i;
+export const isHtml = (path: string) => HTML.test(path);
+
 export const getDoc = (id: string) => useDocsStore.getState().docs[id];
 
 function setDoc(id: string, patch: Partial<Doc> | ((doc: Doc) => Partial<Doc>)) {

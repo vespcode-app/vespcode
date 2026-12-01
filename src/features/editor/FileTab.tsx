@@ -3,10 +3,12 @@ import {
     ArrowSquareOutIcon,
     CodeIcon,
     EyeIcon,
+    GlobeIcon,
     LockSimpleIcon,
     TextAlignLeftIcon,
     WarningIcon
 } from "@phosphor-icons/react";
+import { openFileInBrowser } from "@/features/browser/open";
 import { ChatCwd } from "@/features/chat/transcript/context";
 import { Markdown } from "@/features/chat/transcript/Markdown";
 import { formatBytes } from "@/features/chats";
@@ -26,6 +28,8 @@ import { CodeEditor } from "./CodeEditor";
 import {
     claimFocus,
     currentState,
+    getDoc,
+    isHtml,
     isMarkdown,
     openDoc,
     overwrite,
@@ -63,6 +67,15 @@ const READ_ONLY: Record<ReadOnlyReason, string> = {
 /** Opens the file in its default app. */
 const openElsewhere = (cwd: string, path: string) =>
     openFile(`${cwd}/${path}`).catch((error: unknown) => console.warn("[editor] open failed", error));
+
+/**
+ * Shows the file in a browser tab, its unsaved changes saved first; when they
+ * can't be, the tab here says so and no page opens.
+ */
+async function openInBrowser(id: string, cwd: string, path: string) {
+    if (getDoc(id)?.dirty && !(await save(id))) return;
+    openFileInBrowser(`${cwd}/${path}`);
+}
 
 /** Shows the file in the file panel, bringing the panel up if it's away. */
 function revealInTree(cwd: string, path: string) {
@@ -216,6 +229,11 @@ function Toolbar({
                         className={cn(wrap && "bg-hover text-text")}
                     >
                         <TextAlignLeftIcon className="size-3.5" />
+                    </IconButton>
+                )}
+                {isHtml(path) && doc?.phase === "ready" && doc.status?.kind !== "deleted" && (
+                    <IconButton label="Open in browser" onClick={() => void openInBrowser(id, cwd, path)}>
+                        <GlobeIcon className="size-3.5" />
                     </IconButton>
                 )}
                 <IconButton label="Show in file tree" onClick={() => revealInTree(cwd, path)}>

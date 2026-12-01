@@ -14,6 +14,7 @@ without a closing full stop.
 
 - Edit a queued prompt: it goes back to the composer
 - Open in terminal, in a folder's menu in the file tree
+- Open in browser, in an HTML file's toolbar
 - Checkpoints for every turn: each reply shows what it changed, after a restart too
 - Restore files to before any prompt, and take it back
 - Checkpoints go with their chat, or after 30 days (a chat's latest stays)

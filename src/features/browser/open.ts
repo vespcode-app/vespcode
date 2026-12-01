@@ -1,9 +1,12 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { panelTabs } from "@/features/panel-tabs/store";
 import { settings } from "@/features/settings/store";
 import { errorMessage } from "@/lib/errors";
+import { fileUrl } from "@/lib/files";
 import { isTauri } from "@/lib/platform";
 import { toast } from "@/ui";
 import { browserApi } from "./api";
+import { useBrowserStore } from "./store";
 
 /**
  * Opens a browser tab in the tabs panel on what was typed (a URL, a host, a
@@ -14,6 +17,33 @@ export function openBrowser(url?: string) {
     browserApi.open(url).catch((error) => {
         toast.error({ title: "Couldn't open a browser tab", description: errorMessage(error) });
     });
+}
+
+/**
+ * Shows the file at `path` (absolute) in a browser tab: the one already on
+ * it, reloaded, else a new one.
+ */
+export function openFileInBrowser(path: string) {
+    const url = fileUrl(path);
+    const open = Object.values(useBrowserStore.getState().tabs).find((tab) => samePage(tab.url, url));
+    if (!open) return openBrowser(url);
+    panelTabs.select(open.id);
+    browserApi.go(open.id, "reload").catch((error) => {
+        toast.error({ title: "Couldn't reload the page", description: errorMessage(error) });
+    });
+}
+
+/** Whether two URLs are the same page, however they're escaped and wherever in it they point. */
+function samePage(a: string, b: string): boolean {
+    const page = (href: string) => {
+        const { protocol, host, pathname } = new URL(href);
+        return decodeURIComponent(`${protocol}//${host}${pathname}`);
+    };
+    try {
+        return page(a) === page(b);
+    } catch {
+        return false;
+    }
 }
 
 /** Whether `href` is served from this machine: a dev server, most likely. */
