@@ -5,119 +5,123 @@ behind the `?` in the dock, and each GitHub release carries its own.
 
 Add to `## Unreleased` as you go (`bun run changelog` drafts it from the
 `feat:` and `fix:` commits since the last release). `bun run release`
-turns it into the new version's section. Keep each item to one short line,
-without a closing full stop.
+turns it into the new version's section. Write each item as a plain sentence
+someone using the app would follow: what they can do now, or what's different
+for them, not how it was built. Keep it to one short line (under about 80
+characters, or the app cuts it off), without a closing full stop.
 
 ## Unreleased
 
+## 0.4.0 — 2026-12-02
+
 ### New
 
-- Edit a queued prompt: it goes back to the composer
-- Stop a prompt before the agent answers, and it goes back to the composer to edit
-- Open in terminal, in a folder's menu in the file tree
-- Open in browser, in an HTML file's toolbar
-- Checkpoints for every turn: each reply shows what it changed, after a restart too
-- Restore files to before any prompt, and take it back
-- Checkpoints go with their chat, or after 30 days (a chat's latest stays)
-- The agent is told which files you undid or restored
-- An agent's todo list shows above the composer as it works
-- Command palette (`Ctrl+Shift+P`, `⌘⇧P` on macOS): find chats, commands, files, settings and themes
-- Keep computer awake, in Settings › General: no sleep while agents work
+- Edit a queued prompt: it moves back into the composer
+- Stop a prompt before the agent replies, and edit it in the composer
+- Right-click a folder in the file tree to open it in a terminal
+- Open an HTML file in a browser tab, from its toolbar
+- Each reply shows the files it changed, even after a restart
+- Put your files back as they were before any prompt, and undo that
+- Checkpoints are cleared with their chat, or after 30 days
+- After you undo or restore files, the agent is told which ones
+- See an agent's todo list above the composer while it works
+- A command palette (`Ctrl+Shift+P`, `⌘⇧P` on macOS)
+- Keep your computer awake while agents work, in Settings › General
 
 ### Changed
 
-- Queued prompts and usage limits share a shelf behind the composer
-- Questions, approvals, plans and secrets are on that shelf too, and all that wait can be answered in any order
-- Plan usage shows where each limit is heading, and when one runs out before it resets
-- Usage turns amber for a limit that won't last, rather than any past 70%
-- One usage popover for the dock's agents: it slides between them, says which ring is which, and can sign in
+- Queued prompts and usage limits now share a shelf above the composer
+- Questions, approvals and plans wait there too, to answer in any order
+- Plan usage shows where each limit is heading, and if it'll run out
+- Usage turns amber when a limit won't last, not whenever it passes 70%
+- One usage popover for every agent in the dock, with sign-in built in
 
 ### Fixed
 
-- A requested secret is named in the transcript
-- On macOS, agents find your own tools (bun, node) when opened from the Dock
-- On macOS, Claude's plan usage shows: its login is read from the Keychain
+- The transcript says which secret an agent asked for
+- On macOS, agents find your tools (like bun and node) when opened from the Dock
+- On macOS, Claude's plan usage now shows
 
 ## 0.3.1 — 2026-12-01
 
 ### New
 
-- Chats side by side: Split in a chat's header, or Open beside in its menu
-- A Vespa theme, black and yellow
-- Syntax colours in replies' code blocks, matching the editor's
+- Put chats side by side: Split in a chat's header, or Open beside in its menu
+- A new Vespa theme, in black and yellow
+- Code blocks in replies are syntax-highlighted to match the editor
 
 ### Changed
 
 - A new app icon
-- Code blocks in replies lose their header, and Copy shows on hover
-- Tables in replies are plain rows, and wide ones scroll sideways
+- Code blocks in replies drop their header, and Copy appears when you hover
+- Tables in replies are simpler, and wide ones scroll sideways
 - The idle compact notice no longer has a tooltip
-- Back and forward are Alt+Left and Alt+Right on new installs
+- Back and forward are now Alt+Left and Alt+Right on new installs
 
 ### Fixed
 
-- Chats keep their scroll position when you switch tabs
-- A chat scrolled to its end stays there when resized
-- Long tooltips no longer widen the window
-- Model names no longer vanish in narrow composers
+- Chats remember where you'd scrolled when you switch tabs
+- A chat scrolled to the bottom stays at the bottom when it's resized
+- Long tooltips no longer stretch the window
+- Model names no longer disappear in narrow composers
 
 ## 0.3.0 — 2026-11-29
 
 ### New
 
-- Patch notes behind the `?` in the dock
+- Read what's new in each release from the `?` in the dock
 - Rename, reorder and manage projects from the sidebar
-- Chats an agent started fold under their parent
-- Placeholders while lists and panels load
-- A copy button on your messages
-- Choose where web and file links open, on a new General settings page
+- Chats an agent starts are tucked under the chat that started them
+- Lists and panels show placeholders while they load
+- Copy your own messages with a button
+- Choose where web and file links open, on the new General settings page
 
 ### Changed
 
-- Renamed to VespCode, with a move-over from Outcode on first launch
-- Each chat tab has its own back and forward, like a browser's
-- The dock shows session and week usage, with a ring style setting
-- Tool lines say what each call did, with actions on each line
-- Search runs fold together, and tool groups show diff totals
-- New chats' unsent prompts are back in the sidebar as drafts
-- The archive chat shortcut and auto-archive for idle chats are back
+- Outcode is now VespCode, and offers to bring your data over on first launch
+- Each chat tab has its own back and forward, like a browser
+- The dock shows session and weekly usage, with a setting for the ring style
+- Each tool line says what the call did, with actions right on the line
+- Runs of searches fold together, and tool groups show how many lines changed
+- Unsent prompts from new chats show in the sidebar as drafts again
+- The archive chat shortcut and auto-archiving of idle chats are back
 - The update button moved from the top bar to the dock
 - Diff settings moved to the General settings page
 
 ### Fixed
 
-- Long words in your messages wrap
-- The Thinking row no longer flashes between tool calls
-- The thought icon sits level with its label
-- The access picker stays beside the model picker when the composer grows
-- Rendered HTML pages read as UTF-8
+- Long words in your messages now wrap
+- The Thinking row no longer flickers between tool calls
+- The thought icon lines up with its label
+- The access picker stays next to the model picker as the composer grows
+- Special characters in rendered HTML pages show correctly
 
 ## 0.2.0 — 2026-11-28
 
 ### New
 
-- A dock and a framed layout, with plan usage in the dock
+- A dock and a framed layout, with your plan usage in the dock
 - Slate and Chalk themes, plus your own from the themes folder
-- A theme picker with app previews
-- Text selection tinted with the theme's accent
-- Interface and code font settings, including the system font
-- Chat tabs in the top bar, and jump to them by number
-- Browser tabs, with browser tools for agents
-- Picked page elements show as tags in the prompt
-- Antigravity as an agent, with its plan usage in the dock
-- Agents start other agents through Outcode's MCP server
-- Fork a chat from any assistant reply
+- A theme picker that previews the app in each theme
+- Selected text is tinted with your theme's accent colour
+- Settings for the interface and code fonts, including the system font
+- Chat tabs in the top bar, with shortcuts to jump to them by number
+- Browser tabs, which agents can use too
+- Elements you pick on a page show up as tags in your prompt
+- Antigravity is supported as an agent, with its plan usage in the dock
+- Agents can start other agents through Outcode's MCP server
+- Fork a chat from any of the assistant's replies
 - Prompt suggestions
-- An image viewer for attached images
+- View attached images in an image viewer
 - An Active section in the sidebar for running, unread and waiting chats
-- A turn's work folds behind a Worked-for row
-- A background shell's output live in a tab
-- Transcript width, compact mode and tool-call visibility settings
-- Diff settings for tool diffs and file reads
-- Open a chat's menu from its header title
-- Our own right-click menu, with Refresh
+- Each turn's work folds away behind a Worked for row
+- Watch a background shell's output live in a tab
+- Settings for transcript width, compact mode and which tool calls show
+- Settings for how tool diffs and file reads look
+- Click a chat's title in its header to open its menu
+- A right-click menu of our own, with Refresh
 - Panel tabs come back after a restart
-- Toasts
+- Toast notifications
 
 ### Changed
 
@@ -128,114 +132,114 @@ without a closing full stop.
 ### New
 
 - Agents can show images and SVGs in the chat
-- Pi as an agent
-- Pi's sessions in the usage panel
+- Pi is supported as an agent
+- The usage panel includes Pi's sessions
 
 ### Fixed
 
-- The slid chat column stays clear of the minimap
+- The chat column no longer slides under the minimap
 
 ## 0.1.0 — 2026-11-07
 
 ### New
 
-- Background shells show live in the transcript
-- File search marks its matches
-- Collapse all in file search
+- Watch background shells live in the transcript
+- File search highlights its matches
+- Collapse every result in file search at once
 - A redesigned find widget in the file editor
-- Tool lines as icon rows
-- Read files show in the diff view
+- Tool calls show as compact rows with icons
+- Files the agent reads show up in the diff view
 - A wider sidebar
-- Big pastes fold into a chip
+- Big pastes fold into a chip in the composer
 
 ### Fixed
 
-- Sign in to Claude through the browser, like the CLI
-- Claude login refreshes are no longer cut off
+- Sign in to Claude through your browser, the same way the CLI does
+- Refreshing your Claude login no longer gets cut off
 
 ## 0.0.9 — 2026-11-06
 
 ### New
 
-- Search text in files from the file panel
-- Continue a chat in another agent
-- Restyled background tasks and compact chips
-- The secret request card restyled as the composer
+- Search for text across files from the file panel
+- Carry on a chat with a different agent
+- Background tasks and compact chips have a new look
+- The secret request card now looks like the composer
 
 ### Fixed
 
-- Claude's context window shows before the first turn ends
-- The conversation stays comfortable before panels hit their minimums
-- The composer placeholder fits on one row
+- Claude's context window shows right away, not only after the first turn
+- The conversation keeps a comfortable width as panels shrink
+- The composer's placeholder fits on one line
 
 ## 0.0.8 — 2026-11-02
 
 ### New
 
-- A transcript minimap
+- A minimap of the transcript
 - A chat details card
-- Changes and GitHub rows in chat details
-- A sync row in chat details
-- The chat's cost in chat details
+- Chat details shows the chat's changes and GitHub status
+- Chat details shows whether the branch is in sync
+- Chat details shows what the chat has cost
 - Choose what chat details shows
-- Git status marks in the file tree
-- A send in background shortcut
-- Find in chat
+- The file tree marks files by their git status
+- A shortcut to send a prompt in the background
+- Find text in a chat
 
 ### Fixed
 
-- The changes row is disabled when the tree is clean
+- The changes row is greyed out when there's nothing to commit
 
 ## 0.0.7 — 2026-11-01
 
 ### New
 
-- An optional agent activity line in the sidebar
-- Per-provider runtime settings and Claude compaction controls
+- An optional line in the sidebar showing what each agent is doing
+- Runtime settings for each provider, and compaction controls for Claude
 - A redesigned providers settings page
 
 ### Fixed
 
-- Live thoughts stay folded
+- Thoughts stay folded while they stream in
 - Terminal tab tooltips stay on one line
-- No horizontal scrollbar in the composer on macOS
+- No more horizontal scrollbar in the composer on macOS
 
 ## 0.0.6 — 2026-10-31
 
 ### New
 
-- A worktree setup card in the transcript
-- Styled task stop and output tools for Claude
-- Subagent threads
-- A subagent hover card, with durations
-- A subagent breadcrumb, with back and forward
-- A brain icon and preview line for thoughts
+- The transcript shows a card while a worktree is being set up
+- Claude's task stop and task output calls get their own styling
+- Subagents get their own threads
+- Hover a subagent to see a card with its details and how long it took
+- A breadcrumb for subagents, with back and forward
+- Thoughts get a brain icon and a one-line preview
 - A redesigned background tasks card
-- Prompt history in the composer
-- Clickable file and web links in agent replies
-- An archive chat shortcut
+- Scroll through your past prompts in the composer
+- Click file and web links in agent replies
+- A shortcut to archive a chat
 - Maximize the right sidebar
-- Comment on diff lines
-- Consecutive file edits group together
+- Comment on lines in a diff
+- Back-to-back file edits are grouped together
 - The Slate dark palette
 - Redesigned folder, branch and workspace pickers
-- Sidebar search and Add project
-- A warning above the composer when nearing usage limits
-- MCP tool calls labelled by server and tool
-- Git changes in the editor gutter
-- Inline tags in the composer and sent prompts
-- Undo a turn's changes
-- Folders watched for changes on disk
+- Search the sidebar, and add projects from it
+- A warning above the composer when you're close to a usage limit
+- MCP tool calls are labelled with their server and tool
+- Git changes show in the editor's gutter
+- Inline tags in the composer and in sent prompts
+- Undo the changes a turn made
+- Changes to files on disk show up without a refresh
 
 ## 0.0.5 — 2026-10-31
 
 ### New
 
-- A file tree menu: add to chat, copy path, rename, delete
-- Tool file changes render like the diff tab
-- Pick the model that titles chats
-- Worktree branches named after what they're for
-- Slash commands, with compaction, goals and feedback
+- A file tree menu to add files to a chat, copy their path, rename or delete them
+- File changes in tool calls look like the diff tab
+- Choose which model writes chat titles
+- Worktree branches are named after what they're for
+- Slash commands, including compaction, goals and feedback
 - Claude's Skill calls show as skill rows
 - Idle chats archive themselves
 - Agents can show HTML pages in the chat
@@ -243,34 +247,34 @@ without a closing full stop.
 ### Fixed
 
 - The harness icon is centred in usage model rows
-- A shorter hover delay on sidebar chat cards
-- Chats get their title as their first turn starts
-- Deleted projects stay out of the sidebar
+- Sidebar chat cards appear sooner when you hover
+- Chats get their title as soon as the first turn starts
+- Deleted projects no longer come back in the sidebar
 
 ## 0.0.4 — 2026-10-30
 
 ### New
 
 - A diff tab in the right sidebar
-- A Latest turn scope in the diff tab
-- Openable tabs listed in an empty right sidebar, and a diff shortcut
+- See only the latest turn's changes in the diff tab
+- An empty right sidebar lists tabs to open, and the diff tab has a shortcut
 - A history tab with a commit graph
-- Diff and commit files start folded
+- Files in diffs and commits start folded
 - Shortcuts for the file panel, right sidebar, history, file search and tabs
-- A tab's icon turns into its close button on hover
-- Shortcuts grouped into categories
-- The top bar dims under modals and stays draggable
+- A tab's icon turns into its close button when you hover
+- Shortcuts are grouped into categories
+- The top bar dims behind dialogs and can still be dragged
 - Mermaid diagrams and math in markdown
-- Worktree location and branch prefix settings
-- Automatic update checks and a pre-release channel
-- Terminal tabs named after what runs in them
-- Delete a worktree chat's branch along with it
+- Settings for where worktrees go and how their branches are prefixed
+- Automatic update checks, and a pre-release channel
+- Terminal tabs are named after what's running in them
+- Delete a worktree chat's branch along with the chat
 - A command palette
 
 ### Fixed
 
 - The history graph's columns menu no longer crashes
-- Modals close on a backdrop click again
+- Clicking outside a dialog closes it again
 
 ## 0.0.3 — 2026-10-30
 
@@ -293,31 +297,31 @@ without a closing full stop.
 
 ### New
 
-- Chats with Claude Code, Codex and OpenCode
+- Chat with Claude Code, Codex and OpenCode
 - Access modes, plan mode and tool approvals
 - A model picker with reasoning effort and fast mode
 - A sidebar with pins, archive and project groups
-- A chat hover card in the sidebar
-- Chats titled automatically after the first exchange
-- A queued prompt tray: reorder, send now or remove
-- Rebindable shortcuts, shown in tooltips
-- Notifications, sounds and an unseen badge
+- Hover a chat in the sidebar to see a summary card
+- Chats name themselves after the first exchange
+- A tray for queued prompts: reorder them, send one now, or remove it
+- Rebind any shortcut, and see shortcuts in tooltips
+- Notifications, sounds and a badge for chats you haven't seen
 - Context window and plan usage rings under the composer
-- Back and forward through chats
-- A git branch picker and worktree chats
+- Go back and forward through chats
+- A git branch picker, and chats in their own worktrees
 - Attachments, `$` skills and `@` file mentions
-- Long user messages collapse
+- Long messages you send are collapsed
 - A file panel with a file tree and search
 - A resizable right sidebar with file editor and terminal tabs
-- Background agents and shells, shown and stoppable
-- Drafts kept, with new-chat drafts in the sidebar
-- The open chat survives reloads
-- Agent CLI updates on the new chat view
+- See and stop background agents and shells
+- Drafts are kept, and new chats' drafts show in the sidebar
+- The open chat stays open through a reload
+- Agent CLI updates, from the new chat view
 - Project favicons in the folder picker
-- In-app updates
+- Updates inside the app
 
 ### Fixed
 
-- PowerShell tool calls render as commands
-- http(s) links open
-- The branch picker locks once a chat starts
+- PowerShell tool calls show as commands
+- http(s) links open when clicked
+- The branch picker locks once a chat has started
