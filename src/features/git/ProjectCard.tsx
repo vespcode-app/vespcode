@@ -18,15 +18,20 @@ const parentOf = (path: string) => path.replace(/[/\\]+$/, "").replace(/[/\\][^/
 /** The first row while the search is a path that isn't listed. */
 const USE = "\u0000use";
 
-/** The projects under a search, by name or path. Their menu is in the sidebar. */
+/**
+ * The projects under a search, by name or path. Their menu is in the sidebar.
+ * A folder picked is added to the projects unless `remember` is off.
+ */
 export function ProjectCard({
     folder,
     onFolderChange,
-    onClose
+    onClose,
+    remember = true
 }: {
     folder: string | null;
     onFolderChange: (path: string | null) => void;
     onClose: () => void;
+    remember?: boolean;
 }) {
     const known = useProjects();
     const nameOf = useProjectNames();
@@ -43,7 +48,7 @@ export function ProjectCard({
 
     const pick = (key: string) => {
         const path = key === USE ? typed : key;
-        projects.add(path);
+        if (remember) projects.add(path);
         onFolderChange(path);
         onClose();
     };
@@ -56,7 +61,7 @@ export function ProjectCard({
             title: "Choose a folder"
         });
         if (typeof chosen === "string") {
-            projects.add(chosen);
+            if (remember) projects.add(chosen);
             onFolderChange(chosen);
         }
     };

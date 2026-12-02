@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { ArrowClockwiseIcon, EyeIcon, EyeSlashIcon, ListMagnifyingGlassIcon } from "@phosphor-icons/react";
 import type { WorkspaceEntry } from "@/proto";
-import { useCurrentFolder } from "@/features/changes/open";
 import { gitMarks, refreshGitStatus, useGitStatus, type GitMark } from "@/features/git/status";
 import { cn } from "@/lib/cn";
 import { holdLoading } from "@/lib/devLoading";
-import { baseName } from "@/lib/paths";
 import { CollapseAllIcon, ConfirmDialog, IconButton, SearchField, SearchToggles, useLastNonNull } from "@/ui";
 import { trashEntry } from "./actions";
 import { Note, RowsSkeleton } from "./EntryParts";
 import { FileTree } from "./FileTree";
+import { FolderSwitch } from "./FolderSwitch";
+import { useFilesRoot } from "./root";
 import { rankEntries, refreshFiles, useOpenedFolders, useWorkspaceFiles } from "./listing";
 import type { GitMarks } from "./rows";
 import { SearchResults, TextResults } from "./SearchResults";
@@ -31,8 +31,8 @@ const NO_MARKS: ReadonlyMap<string, GitMark> = new Map();
  * place, in the tree), Delete (to the trash, once confirmed).
  */
 export function FileExplorer({ shown }: { shown: boolean }) {
-    // The folder the open chat works in (its worktree, else its folder), or the new-chat view's pick.
-    const root = useCurrentFolder() ?? "";
+    // The pinned folder, else the one the open chat works in (its worktree, else its folder), or the new-chat view's pick.
+    const root = useFilesRoot();
     const showIgnored = useFilesStore((s) => s.showIgnored);
     const listed = useWorkspaceFiles(root, shown, showIgnored);
     const opened = useOpenedFolders(root);
@@ -126,10 +126,8 @@ export function FileExplorer({ shown }: { shown: boolean }) {
         <>
             <div className="flex shrink-0 flex-col gap-1 px-2 pt-2 pb-1">
                 {/* The folder shown, and the tree's actions. */}
-                <div className="flex h-7 min-w-0 items-center gap-0.5 pr-0.5 pl-2">
-                    <span className="min-w-0 flex-1 truncate text-xs font-medium text-text/85">
-                        {root ? baseName(root) : "Files"}
-                    </span>
+                <div className="flex h-7 min-w-0 items-center gap-0.5 pr-0.5 pl-0.5">
+                    <FolderSwitch root={root} />
                     <IconButton
                         label="Search in files"
                         shortcut="searchInFiles"

@@ -12,6 +12,7 @@ import { openFileInBrowser } from "@/features/browser/open";
 import { ChatCwd } from "@/features/chat/transcript/context";
 import { Markdown } from "@/features/chat/transcript/Markdown";
 import { formatBytes } from "@/features/chats";
+import { showFolder } from "@/features/files/root";
 import { files } from "@/features/files/store";
 import { closeTabOnShortcut } from "@/features/panel-tabs/keys";
 import { panelTabs } from "@/features/panel-tabs/store";
@@ -79,6 +80,8 @@ async function openInBrowser(id: string, cwd: string, path: string) {
 
 /** Shows the file in the file panel, bringing the panel up if it's away. */
 function revealInTree(cwd: string, path: string) {
+    // The tab may be another folder's than the panel's.
+    showFolder(cwd);
     files.reveal(cwd, path);
     showPanel("files");
 }

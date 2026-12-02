@@ -24,9 +24,11 @@ type FilesState = {
     selected: Record<string, string>;
     /** What `.gitignore` hides shows too, dimmed. */
     showIgnored: boolean;
+    /** The folder the panel shows whatever chat is open; null follows the open chat's. */
+    pinned: string | null;
 };
 
-/** The file panel's search, open folders and pick; open folders and `showIgnored` persist per device. */
+/** The file panel's search, open folders and pick; open folders, `showIgnored` and `pinned` persist per device. */
 export const useFilesStore = create<FilesState>()(
     persist(
         (): FilesState => ({
@@ -38,13 +40,14 @@ export const useFilesStore = create<FilesState>()(
             focusSearch: 0,
             expanded: {},
             selected: {},
-            showIgnored: false
+            showIgnored: false,
+            pinned: null
         }),
         {
             name: "vespcode.files",
             version: 0,
             storage: createJSONStorage(() => localStorage),
-            partialize: (s) => ({ expanded: s.expanded, showIgnored: s.showIgnored })
+            partialize: (s) => ({ expanded: s.expanded, showIgnored: s.showIgnored, pinned: s.pinned })
         }
     )
 );
@@ -72,6 +75,8 @@ export const files = {
         useFilesStore.setState((s) => ({ mode: "text", focusSearch: s.focusSearch + 1 }));
     },
     toggleIgnored: () => useFilesStore.setState((s) => ({ showIgnored: !s.showIgnored })),
+    /** Keeps the panel on `folder`, whatever chat is open; null goes back to following the open chat. */
+    pin: (folder: string | null) => useFilesStore.setState({ pinned: folder, query: "" }),
     toggleFolder: (root: string, path: string) =>
         setExpanded(root, (open) => (open.has(path) ? open.delete(path) : open.add(path))),
     setFolderOpen: (root: string, path: string, on: boolean) =>
