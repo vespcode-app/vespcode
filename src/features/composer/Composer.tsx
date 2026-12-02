@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
 import type { EditorView } from "@codemirror/view";
 import { PaperclipIcon } from "@phosphor-icons/react";
 import type { Attachment, ChatConfig, SlashCommand } from "@/proto";
@@ -12,6 +12,7 @@ import { useResizeObserver } from "@/lib/useResizeObserver";
 import { Spinner, toast, Tooltip } from "@/ui";
 import { pickerTriggerClassName } from "@/ui/chip";
 import { AccessPicker } from "./AccessPicker";
+import { carriesFiles } from "./files";
 import { matchCommands, slashQuery, useCommands } from "./commands";
 import { usePromptHistory } from "./history";
 import { PromptField, type PromptFieldHandle } from "./PromptField";
@@ -45,6 +46,12 @@ const BUSY_COPY: Record<BusySend, { placeholder: string; action: string; tooltip
     interrupt: { placeholder: "Stop and send a new prompt", action: "Stop and send", tooltip: "Stop the turn and send" }
 };
 
+/** What the chat view asks of its composer: files dropped anywhere on it. */
+export type ComposerHandle = {
+    /** Copies `files` and attaches them to the draft. */
+    attach: (files: File[]) => Promise<void>;
+};
+
 /**
  * The prompt box: the field, the model picker (reasoning and fast mode in
  * it), and one button that is Send while idle and Stop while a turn runs.
@@ -62,8 +69,13 @@ const BUSY_COPY: Record<BusySend, { placeholder: string; action: string; tooltip
  * agent's guess at the next prompt stands in for the placeholder: Tab takes
  * it, Escape dismisses it. The text lives in the
  * composer store, one draft per chat, so it survives the box unmounting.
+ *
+ * Files dropped anywhere on the chat view are attached (`ref.attach`); the
+ * view owns the drop and says when files are dragged over it (`dragging`).
  */
 export function Composer({
+    ref,
+    dragging = false,
     chatId,
     cwd = "",
     config,
@@ -75,6 +87,9 @@ export function Composer({
     placeholder,
     className
 }: {
+    ref?: Ref<ComposerHandle>;
+    /** Files are dragged over the chat view: the box lights up as where they'll go. */
+    dragging?: boolean;
     /** Whose draft the field holds; null is the new-chat view. */
     chatId: string | null;
     /** The folder the chat works in: where `/` looks for commands and `@` for files. */
@@ -104,7 +119,6 @@ export function Composer({
         empty: draft === "" && attachments.length === 0
     });
     const [uploading, setUploading] = useState(0);
-    const [dragging, setDragging] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     /** Copies `files` and attaches them to the draft. */
@@ -125,6 +139,7 @@ export function Composer({
         setUploading((n) => n - files.length);
         if (added.length) addDraftAttachments(chatId, added);
     };
+    useImperativeHandle(ref, () => ({ attach }));
     const removeAttachment = (path: string) =>
         useComposerStore.getState().setAttachments(
             chatId,
@@ -407,9 +422,6 @@ export function Composer({
         return true;
     };
 
-    const hasFiles = (event: { dataTransfer: DataTransfer | null }) =>
-        Array.from(event.dataTransfer?.types ?? []).includes("Files");
-
     return (
         <>
             <form
@@ -422,21 +434,6 @@ export function Composer({
                         event.preventDefault();
                         onStop();
                     }
-                }}
-                onDragOver={(event) => {
-                    if (!hasFiles(event)) return;
-                    event.preventDefault();
-                    event.dataTransfer.dropEffect = "copy";
-                    setDragging(true);
-                }}
-                onDragLeave={(event) => {
-                    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
-                }}
-                onDrop={(event) => {
-                    if (!hasFiles(event)) return;
-                    event.preventDefault();
-                    setDragging(false);
-                    void attach(Array.from(event.dataTransfer.files));
                 }}
                 className={cn(
                     "@container/composer relative flex w-full flex-col gap-1.5 rounded-[22px] border border-border bg-surface p-1.5",
@@ -547,7 +544,7 @@ export function Composer({
                             value={draft}
                             resetKey={chatId ?? ""}
                             onTags={setTags}
-                            carriesFiles={hasFiles}
+                            carriesFiles={carriesFiles}
                             placeholder={suggestion !== null ? suggestion + HINT_ROOM : placeholder}
                             onChange={(text) => {
                                 setDraft(text);
@@ -584,7 +581,7 @@ export function Composer({
                     </div>
                 </div>
             </form>
-            {/* Outside the form: its key and drop handlers would catch the viewer's events. */}
+            {/* Outside the form: its key handler would catch the viewer's events. */}
             {viewer.viewer}
         </>
     );

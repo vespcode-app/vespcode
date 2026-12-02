@@ -1,4 +1,5 @@
-export { Composer } from "./Composer";
+export { Composer, type ComposerHandle } from "./Composer";
+export { carriesFiles } from "./files";
 export { composer, useComposerStore } from "./store";
 export { ContextMeter, type CompactAction } from "./ContextMeter";
 export { useCommands } from "./commands";

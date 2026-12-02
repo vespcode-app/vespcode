@@ -15,7 +15,17 @@ import { useMinuteClock } from "@/lib/time";
 import { useChatPane, usePaneChat } from "@/features/chats/pane";
 import { useChatsStore, useSession, useWorking, workDir } from "@/features/chats/store";
 import { RestoreDialog, type RestoreRequest } from "@/features/changes";
-import { Composer, ContextMeter, Shelf, UsageWarning, useCommands, useComposerStore, type CompactAction } from "@/features/composer";
+import {
+    carriesFiles,
+    Composer,
+    ContextMeter,
+    Shelf,
+    UsageWarning,
+    useCommands,
+    useComposerStore,
+    type CompactAction,
+    type ComposerHandle
+} from "@/features/composer";
 import { WorkspacePicker } from "@/features/git";
 import { harnessOf } from "@/features/models";
 import { Skeleton, toast } from "@/ui";
@@ -140,6 +150,10 @@ export function ChatView() {
         void send(pane.chatId, prompt, attachments);
     };
 
+    // Files dropped anywhere on the view go to the composer.
+    const composerRef = useRef<ComposerHandle>(null);
+    const [dragging, setDragging] = useState(false);
+
     const composer = (
         <>
             {failedSetup && (
@@ -181,6 +195,8 @@ export function ChatView() {
                 )}
             </Shelf>
             <Composer
+                ref={composerRef}
+                dragging={dragging}
                 chatId={chat?.id ?? null}
                 cwd={cwd}
                 config={config}
@@ -359,6 +375,22 @@ export function ChatView() {
             // The `compact:` variant's switch (`src/index.css`).
             data-compact={compact || undefined}
             style={{ "--lane-width": LANE_WIDTHS[width] } as CSSProperties}
+            // Only while the composer is up (not over a subagent's thread).
+            onDragOver={(event) => {
+                if (!carriesFiles(event) || !composerRef.current) return;
+                event.preventDefault();
+                event.dataTransfer.dropEffect = "copy";
+                setDragging(true);
+            }}
+            onDragLeave={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
+            }}
+            onDrop={(event) => {
+                if (!carriesFiles(event) || !composerRef.current) return;
+                event.preventDefault();
+                setDragging(false);
+                void composerRef.current.attach(Array.from(event.dataTransfer.files));
+            }}
             className={cn("relative flex h-full w-full flex-col", centred && (chat || pane.split ? "pb-25" : "pb-16"))}
         >
             {top}

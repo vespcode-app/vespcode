@@ -6,3 +6,7 @@
 export function fileMention(path: string): string {
     return /\s/.test(path) ? `@"${path}"` : `@${path}`;
 }
+
+/** A drag or drop carrying files (rather than text or a link). */
+export const carriesFiles = (event: { dataTransfer: DataTransfer | null }) =>
+    Array.from(event.dataTransfer?.types ?? []).includes("Files");
