@@ -1,5 +1,6 @@
 //! A JSON-RPC connection to a CLI child, one JSON object per line each way:
-//! `codex app-server` ([`crate::codex`]) and `agy acp` ([`crate::antigravity`]).
+//! `codex app-server` ([`crate::codex`]), `agy acp` ([`crate::antigravity`])
+//! and `grok agent stdio` ([`crate::grok`]).
 //! Our requests get numeric ids; the child's own requests (approvals,
 //! questions) arrive with its ids and are answered with [`Client::respond`];
 //! lines that aren't JSON are dropped.

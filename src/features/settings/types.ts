@@ -103,6 +103,11 @@ export type AntigravitySettings = {
     showUsageInDock: boolean;
 };
 
+export type GrokSettings = {
+    /** The plan's usage as a ring in the dock; see `src/layout/DockUsage.tsx`. */
+    showUsageInDock: boolean;
+};
+
 export type BusySend = "queue" | "after-tool" | "interrupt";
 
 /** Which of a turn's tool calls the transcript shows: all, only those running or failed, or none (just the turn's last reply). */
@@ -253,6 +258,7 @@ export type Settings = {
     claude: ClaudeSettings;
     codex: CodexSettings;
     antigravity: AntigravitySettings;
+    grok: GrokSettings;
     chat: ChatSettings;
     worktrees: WorktreesSettings;
     diffs: DiffsSettings;
@@ -321,6 +327,9 @@ export const DEFAULT_SETTINGS: Settings = {
         showUsageInDock: false
     },
     antigravity: {
+        showUsageInDock: false
+    },
+    grok: {
         showUsageInDock: false
     },
     chat: {

@@ -10,6 +10,7 @@ mod files;
 mod folders;
 mod fonts;
 mod git;
+mod grok;
 mod http;
 mod keep_awake;
 mod mcp;
@@ -100,6 +101,7 @@ pub fn run() {
             app.manage(claude::SignIns::default());
             app.manage(codex::SignIns::default());
             app.manage(antigravity::SignIns::default());
+            app.manage(grok::SignIns::default());
             app.manage(themes::ThemesDir::open(data_dir.join("themes"))?);
             app.manage(updater::Updates::default());
             app.manage(avatars::Avatars::default());
@@ -166,6 +168,15 @@ pub fn run() {
             antigravity::antigravity_install,
             antigravity::antigravity_latest_version,
             antigravity::antigravity_usage,
+            grok::grok_status,
+            grok::grok_sign_in_start,
+            grok::grok_sign_in_wait,
+            grok::grok_sign_in_cancel,
+            grok::grok_sign_out,
+            grok::grok_update,
+            grok::grok_install,
+            grok::grok_latest_version,
+            grok::grok_usage,
             chat::chat_set_pinned,
             chat::chat_set_archived,
             chat::chat_delete,

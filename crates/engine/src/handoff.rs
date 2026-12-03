@@ -246,6 +246,7 @@ impl Engine {
             HarnessId::Claude => "Claude Code",
             HarnessId::Codex => "Codex",
             HarnessId::Antigravity => "Antigravity",
+            HarnessId::Grok => "Grok",
         };
         let context = handoff_context(handoff, agent, excerpt.as_deref());
         Some(format!("{context}\n\nUser message:\n{prompt}"))

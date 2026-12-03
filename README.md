@@ -11,6 +11,7 @@ VespCode doesn't talk to any provider API. It runs the agent CLIs you already ha
 | Claude Code | `claude` |
 | Codex | `codex` |
 | Antigravity | `agy` |
+| Grok | `grok` |
 
 Install and sign in to at least one of them before starting a chat.
 

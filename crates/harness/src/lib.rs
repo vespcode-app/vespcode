@@ -8,7 +8,7 @@
 //! process exits.
 //!
 //! Each CLI is a [`Harness`] ([`claude::Claude`], [`codex::Codex`],
-//! [`antigravity::Antigravity`]), and
+//! [`antigravity::Antigravity`], [`grok::Grok`]), and
 //! `mock::Mock` (feature `mock`) scripts turns for tests.
 
 use std::future::Future;
@@ -17,11 +17,13 @@ use std::pin::Pin;
 use vespcode_proto::{AccessMode, AgentEvent, Catalog, ChatConfig, HarnessId, InputResponse, RunRequest, SlashCommand};
 use tokio::sync::mpsc;
 
+mod acp;
 pub mod antigravity;
 pub mod attachments;
 pub mod claude;
 mod cli;
 pub mod codex;
+pub mod grok;
 mod jsonrpc;
 #[cfg(any(test, feature = "mock"))]
 pub mod mock;

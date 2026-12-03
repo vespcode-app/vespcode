@@ -10,12 +10,13 @@ import { backend } from "@/lib/backend";
  */
 
 /** The harnesses the app drives, in the order the picker lists them. */
-export const HARNESSES: HarnessId[] = ["claude", "codex", "antigravity"];
+export const HARNESSES: HarnessId[] = ["claude", "codex", "antigravity", "grok"];
 
 export const HARNESS_LABELS: Record<HarnessId, string> = {
     claude: "Claude",
     codex: "Codex",
-    antigravity: "Antigravity"
+    antigravity: "Antigravity",
+    grok: "Grok"
 };
 
 export type Catalogs = Partial<Record<HarnessId, Catalog>>;
@@ -83,7 +84,24 @@ const DEV_ANTIGRAVITY: Catalog = {
     defaultModel: "gemini-4-hydrogen"
 };
 
-const DEV_CATALOGS: Record<HarnessId, Catalog> = { claude: DEV_CLAUDE, codex: DEV_CODEX, antigravity: DEV_ANTIGRAVITY };
+const GROK_EFFORTS: ReasoningLevel[] = ["low", "medium", "high", "xhigh"];
+
+const DEV_GROK: Catalog = {
+    installed: true,
+    models: [
+        { id: "grok-4.7", label: "Grok 4.7", description: "SpaceXAI's latest frontier model", reasoningLevels: GROK_EFFORTS, options: [] },
+        { id: "grok-4.7-build-fast", label: "Grok 4.7 Fast", description: "Fast variant. 2x the price.", reasoningLevels: GROK_EFFORTS, options: [] },
+        { id: "grok-4.5", label: "Grok 4.5", reasoningLevels: ["low", "medium", "high"], options: [] }
+    ],
+    defaultModel: "grok-4.7"
+};
+
+const DEV_CATALOGS: Record<HarnessId, Catalog> = {
+    claude: DEV_CLAUDE,
+    codex: DEV_CODEX,
+    antigravity: DEV_ANTIGRAVITY,
+    grok: DEV_GROK
+};
 
 export const useCatalogStore = create<{ catalogs: Catalogs }>()(() => ({ catalogs: {} }));
 

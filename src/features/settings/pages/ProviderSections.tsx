@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ArrowClockwiseIcon, ArrowSquareOutIcon } from "@phosphor-icons/react";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import type { HarnessId } from "@/proto";
 import { PLAN_LABELS, resetsIn, USAGE_FRESH_MS } from "@/features/claude/usage";
 import { UsageBar } from "@/features/claude/UsageBar";
 import { availableUpdate, type Provider } from "@/features/providers/makeProvider";
@@ -141,7 +142,7 @@ export function UsageSection({
 }: {
     provider: Provider;
     signedOutHint: string;
-    dock: "claude" | "codex" | "antigravity";
+    dock: HarnessId;
 }) {
     const read = provider.useUsage((s) => s.windows);
     const failed = provider.useUsage((s) => s.error);
@@ -231,7 +232,7 @@ export function UsageSection({
     );
 }
 
-function DockRow({ section }: { section: "claude" | "codex" | "antigravity" }) {
+function DockRow({ section }: { section: HarnessId }) {
     const inDock = useSetting(section, "showUsageInDock");
     return (
         <SwitchRow

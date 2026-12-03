@@ -32,7 +32,7 @@ pub(super) fn tools(tools: Tools, app: &AppHandle) -> Tools {
         .tool(
             "start_chat",
             format!(
-                "Start another coding agent (Claude Code, Codex or Antigravity, on the model you pick; list_agents names them) \
+                "Start another coding agent (Claude Code, Codex, Antigravity or Grok, on the model you pick; list_agents names them) \
                  in a new VespCode chat of its own, in your folder and worktree, with your access and plan mode. It returns at once \
                  with the chat's id while the agent works in the background; call wait_chat for its reply. It hasn't seen this \
                  conversation: put everything it needs in the prompt. The user sees the chat under yours and can open, answer or \
@@ -42,7 +42,7 @@ pub(super) fn tools(tools: Tools, app: &AppHandle) -> Tools {
             json!({
                 "type": "object",
                 "properties": {
-                    "harness": { "type": "string", "enum": ["claude", "codex", "antigravity"], "description": "The CLI it runs on." },
+                    "harness": { "type": "string", "enum": ["claude", "codex", "antigravity", "grok"], "description": "The CLI it runs on." },
                     "model": { "type": "string", "description": "A model id from list_agents. Default: yours on the same harness, else the CLI's default." },
                     "reasoning": { "type": "string", "enum": ["low", "medium", "high", "xhigh", "max"], "description": "Its effort, where the model takes one." },
                     "prompt": { "type": "string", "description": "Its first prompt: the whole task, self-contained." },

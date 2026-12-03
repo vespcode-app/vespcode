@@ -12,6 +12,7 @@ use vespcode_harness::Harness;
 use vespcode_harness::antigravity::{Antigravity, Options as AntigravityOptions};
 use vespcode_harness::codex::{Codex, Options as CodexOptions};
 use vespcode_harness::claude::{Claude, Options as ClaudeOptions};
+use vespcode_harness::grok::{Grok, Options as GrokOptions};
 use vespcode_proto::{
     Attachment, Catalog, Chat, ChatConfig, ChatsUpdate, HandoffMode, HarnessId, InputResponse, MessagesUpdate, NewWorktree, QueuedPrompt,
     SlashCommand, WorktreeStep,
@@ -25,7 +26,7 @@ use crate::settings::{BranchNaming, BusySend, SettingsFile};
 
 /// Opens the store under `data_dir`, closes turns a crash left open, and
 /// starts the engine: Claude runs from `claude.binaryPath` (else found),
-/// Codex and Antigravity from wherever they're found; runs close after
+/// Codex, Antigravity and Grok from wherever they're found; runs close after
 /// `chat.idleTimeoutMinutes` between prompts; chats are titled by Claude's
 /// `chat.textGenerationModel` while `chat.autoTitle` is on.
 pub fn engine(app: &AppHandle, data_dir: &Path) -> Result<Engine, Box<dyn std::error::Error>> {
@@ -56,10 +57,11 @@ pub fn engine(app: &AppHandle, data_dir: &Path) -> Result<Engine, Box<dyn std::e
         std::thread::spawn(move || std::fs::remove_dir_all(old_snapshots));
     }
     let antigravity = Antigravity::new(AntigravityOptions::default);
+    let grok = Grok::new(GrokOptions::default);
     Ok(Engine::new(
         store,
         Hooks {
-            harnesses: vec![Arc::new(claude), Arc::new(codex), Arc::new(antigravity)],
+            harnesses: vec![Arc::new(claude), Arc::new(codex), Arc::new(antigravity), Arc::new(grok)],
             text_model: Box::new(move |purpose| {
                 let chat = text.state::<SettingsFile>().get().chat;
                 (purpose != TextUse::Title || chat.auto_title).then_some(TextModel {

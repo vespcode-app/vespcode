@@ -7,6 +7,7 @@ import { claude } from "@/features/claude/store";
 import { ringPair, tightestWindow, TONE_TEXT, usageTone } from "@/features/claude/usage";
 import { UsageCard } from "@/features/claude/UsageCard";
 import { codex } from "@/features/codex/store";
+import { grok } from "@/features/grok/store";
 import { HarnessMark } from "@/features/models/HarnessMark";
 import { PROVIDERS } from "@/features/providers/registry";
 import { settings, useSettingsStore } from "@/features/settings";
@@ -19,7 +20,8 @@ import { popupClassName } from "@/ui/chip";
 const SIGNED_OUT_HINTS: Record<HarnessId, string> = {
     claude: "Shown for a Claude subscription login",
     codex: "Shown for a ChatGPT login",
-    antigravity: "Shown for a Google account login"
+    antigravity: "Shown for a Google account login",
+    grok: "Shown for a Grok subscription login"
 };
 
 /**
@@ -33,9 +35,11 @@ export function DockUsage({ side }: { side: "left" | "right" }) {
     const showClaude = useSettingsStore((s) => s.settings.claude.showUsageInDock);
     const showCodex = useSettingsStore((s) => s.settings.codex.showUsageInDock);
     const showAntigravity = useSettingsStore((s) => s.settings.antigravity.showUsageInDock);
+    const showGrok = useSettingsStore((s) => s.settings.grok.showUsageInDock);
     claude.useUsagePolling(showClaude);
     codex.useUsagePolling(showCodex);
     antigravity.useUsagePolling(showAntigravity);
+    grok.useUsagePolling(showGrok);
     return (
         <PreviewCard.Root<HarnessId>>
             {({ payload: harness }) => (
@@ -43,6 +47,7 @@ export function DockUsage({ side }: { side: "left" | "right" }) {
                     {showClaude && <UsageButton harness="claude" />}
                     {showCodex && <UsageButton harness="codex" />}
                     {showAntigravity && <UsageButton harness="antigravity" />}
+                    {showGrok && <UsageButton harness="grok" />}
                     <PreviewCard.Portal>
                         <PreviewCard.Positioner
                             side={side}

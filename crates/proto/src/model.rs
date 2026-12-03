@@ -101,10 +101,12 @@ pub enum HarnessId {
     Codex,
     /// Google's Antigravity CLI (`agy`).
     Antigravity,
+    /// xAI's Grok Build CLI (`grok`).
+    Grok,
 }
 
 impl HarnessId {
-    pub const ALL: [HarnessId; 3] = [HarnessId::Claude, HarnessId::Codex, HarnessId::Antigravity];
+    pub const ALL: [HarnessId; 4] = [HarnessId::Claude, HarnessId::Codex, HarnessId::Antigravity, HarnessId::Grok];
 
     /// The CLI's name, as its binary is called.
     pub fn as_str(self) -> &'static str {
@@ -112,6 +114,7 @@ impl HarnessId {
             HarnessId::Claude => "claude",
             HarnessId::Codex => "codex",
             HarnessId::Antigravity => "agy",
+            HarnessId::Grok => "grok",
         }
     }
 }

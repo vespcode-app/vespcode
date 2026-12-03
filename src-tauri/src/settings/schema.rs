@@ -27,6 +27,7 @@ pub struct Settings {
     pub claude: ClaudeSettings,
     pub codex: CodexSettings,
     pub antigravity: AntigravitySettings,
+    pub grok: GrokSettings,
     pub chat: ChatSettings,
     pub worktrees: WorktreesSettings,
     pub diffs: DiffsSettings,
@@ -46,6 +47,7 @@ impl Default for Settings {
             claude: ClaudeSettings::default(),
             codex: CodexSettings::default(),
             antigravity: AntigravitySettings::default(),
+            grok: GrokSettings::default(),
             chat: ChatSettings::default(),
             worktrees: WorktreesSettings::default(),
             diffs: DiffsSettings::default(),
@@ -339,6 +341,14 @@ pub struct CodexSettings {
 #[serde(rename_all = "camelCase", default)]
 pub struct AntigravitySettings {
     /// The plan's quota as a ring in the dock (`src/layout/DockUsage.tsx`).
+    pub show_usage_in_dock: bool,
+}
+
+/// Grok, read by the frontend.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct GrokSettings {
+    /// The plan's usage as a ring in the dock (`src/layout/DockUsage.tsx`).
     pub show_usage_in_dock: bool,
 }
 

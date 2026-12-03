@@ -8,7 +8,7 @@ import { cn } from "@/lib/cn";
 import { onWindowFocus } from "@/lib/windowFocus";
 import { MorphHeight, Spinner } from "@/ui";
 
-const { claude, codex, antigravity } = PROVIDERS;
+const { claude, codex, antigravity, grok } = PROVIDERS;
 
 /** Probes run the CLIs and the release check hits npm; at most this often. */
 const STALE_MS = 10 * 60_000;
@@ -25,10 +25,12 @@ export function AgentUpdates() {
     const claudeState = claude.useProvider();
     const codexState = codex.useProvider();
     const antigravityState = antigravity.useProvider();
+    const grokState = grok.useProvider();
     const states: Record<HarnessId, ProviderState> = {
         claude: claudeState,
         codex: codexState,
-        antigravity: antigravityState
+        antigravity: antigravityState,
+        grok: grokState
     };
     const [expanded, setOpen] = useState(false);
     const rootRef = useRef<HTMLDivElement>(null);

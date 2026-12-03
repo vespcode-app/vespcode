@@ -3,6 +3,7 @@ import { ArrowClockwiseIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import type { HarnessId, UsageWindow } from "@/proto";
 import { antigravity } from "@/features/antigravity/store";
 import { codex } from "@/features/codex/store";
+import { grok } from "@/features/grok/store";
 import { HarnessMark } from "@/features/models/HarnessMark";
 import type { Provider } from "@/features/providers/makeProvider";
 import { settings, useSettingsStore } from "@/features/settings";
@@ -258,7 +259,8 @@ function RoomElsewhere({ harness }: { harness: HarnessId }) {
     const known = [
         { id: "claude", name: claude.name, top: tightestWindow(claude.useUsage((s) => s.windows)) },
         { id: "codex", name: codex.name, top: tightestWindow(codex.useUsage((s) => s.windows)) },
-        { id: "antigravity", name: antigravity.name, top: tightestWindow(antigravity.useUsage((s) => s.windows)) }
+        { id: "antigravity", name: antigravity.name, top: tightestWindow(antigravity.useUsage((s) => s.windows)) },
+        { id: "grok", name: grok.name, top: tightestWindow(grok.useUsage((s) => s.windows)) }
     ] as const;
     const others = known.flatMap(({ id, name, top }) =>
         id !== harness && top && top.used < 0.9 ? [{ id, name, top }] : []

@@ -5,6 +5,7 @@ import { antigravity } from "@/features/antigravity/store";
 import { claude } from "@/features/claude/store";
 import { PLAN_LABELS } from "@/features/claude/usage";
 import { codex } from "@/features/codex/store";
+import { grok } from "@/features/grok/store";
 import { HarnessMark } from "@/features/models";
 import { availableUpdate, type Provider } from "@/features/providers/makeProvider";
 import { cn } from "@/lib/cn";
@@ -12,6 +13,7 @@ import { Button, IconButton, Skeleton, Tooltip } from "@/ui";
 import { AntigravitySettings } from "./AntigravitySettings";
 import { ClaudeSettings } from "./ClaudeSettings";
 import { CodexSettings } from "./CodexSettings";
+import { GrokSettings } from "./GrokSettings";
 
 type Tone = "success" | "warning" | "info" | "muted";
 
@@ -59,6 +61,14 @@ const AGENTS: Agent[] = [
         notInstalled: "Install the Antigravity CLI (agy) to start chats with Antigravity",
         signedOut: "Sign in with Google to start chats with Antigravity",
         Settings: AntigravitySettings
+    },
+    {
+        id: "grok",
+        provider: grok,
+        cli: "grok",
+        notInstalled: "Install the Grok CLI (grok) to start chats with Grok",
+        signedOut: "Sign in with Grok to start chats with Grok",
+        Settings: GrokSettings
     }
 ];
 
