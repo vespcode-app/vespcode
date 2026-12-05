@@ -12,6 +12,8 @@ characters, or the app cuts it off), without a closing full stop.
 
 ## Unreleased
 
+## 0.4.1 — 2026-12-05
+
 ### New
 
 - Grok is supported as an agent, with its plan usage in the dock
