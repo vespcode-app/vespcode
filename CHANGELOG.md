@@ -15,6 +15,12 @@ characters, or the app cuts it off), without a closing full stop.
 ### New
 
 - Grok is supported as an agent, with its plan usage in the dock
+- Pick the folder the file panel shows, from its name at the top of the panel
+- Drop files anywhere on a chat to attach them, not just on the composer
+
+### Fixed
+
+- VespCode's own tools show the new app icon in chats
 
 ## 0.4.0 — 2026-12-02
 
