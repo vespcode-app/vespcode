@@ -11,8 +11,8 @@ export type Openness = { open: boolean; onOpen: () => void; onFold: () => void }
 const openClassName = cn(
     "relative pt-1 pb-2.5",
     "not-first:mt-1.5 not-first:pt-2.5 not-last:mb-1.5 not-last:pb-3.5",
-    "before:absolute before:inset-x-2.5 before:top-0 before:h-px before:bg-border/60 first:before:hidden",
-    "after:absolute after:inset-x-2.5 after:bottom-0 after:h-px after:bg-border/60 last:after:hidden"
+    "before:absolute before:inset-x-2 before:top-0 before:h-px before:bg-border/60 first:before:hidden",
+    "after:absolute after:inset-x-2 after:bottom-0 after:h-px after:bg-border/60 last:after:hidden"
 );
 
 /**
@@ -70,7 +70,7 @@ export function RequestFrame({
     }
     return (
         <div role="group" aria-label={target ? `${verb}: ${target}` : verb} className={openClassName}>
-            <div className="flex items-start gap-2 pr-1 pl-2.5">
+            <div className="flex items-start gap-2 pr-1 pl-2">
                 <span className={cn(shelfGlyphClassName, "h-8")}>
                     <Icon className="size-3.5" />
                 </span>
