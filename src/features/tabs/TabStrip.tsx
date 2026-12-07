@@ -80,7 +80,7 @@ export function TabStrip() {
                 ))}
             </div>
             {overflowing && <OverflowMenu hidden={hidden} />}
-            <IconButton label="New chat" shortcut="newTab" onClick={tabs.openNew}>
+            <IconButton label="New chat" shortcut="newTab" onClick={tabs.openNew} className="size-7">
                 <PlusIcon className="size-4" />
             </IconButton>
             {/* An empty strip to grab the window by. */}
@@ -147,7 +147,7 @@ function OverflowMenu({ hidden }: { hidden: Tab[] }) {
                     render={
                         <Menu.Trigger
                             aria-label={`${hidden.length} more tabs`}
-                            className={cn(iconButtonClassName, "w-auto gap-0.5 px-1 text-[11px] tabular-nums")}
+                            className={cn(iconButtonClassName, "h-7 w-auto gap-0.5 px-1.5 text-[11px] tabular-nums")}
                         />
                     }
                 >

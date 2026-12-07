@@ -115,7 +115,7 @@ font-medium text-muted` with a `size-3` caret and a count at the end in
 `font-normal opacity-70`. Sentence case.
 
 **Top bar**: 34px; its buttons (toggles, history, new chat, window controls)
-the icon button's own `size-6`, centred on y=17; tabs start 3px from its top.
+`size-7` like the panel toolbars', centred on y=17; tabs start 3px from its top.
 
 **Tabs** (top bar chats, panel tabs): `h-7 rounded-md px-2.5 text-[13px]
 text-muted hover:text-text`, as wide as the title (max 200px); top-bar tabs

@@ -7,7 +7,7 @@ import { isMac } from "@/lib/platform";
 import { Button } from "./Button";
 
 /** Width of the top bar's window controls (`layout/WindowControls`), left clear of a modal's drag strip. */
-const WINDOW_CONTROLS_WIDTH = isMac ? 0 : 88;
+const WINDOW_CONTROLS_WIDTH = isMac ? 0 : 100;
 
 const sizes = {
     sm: "max-w-sm",

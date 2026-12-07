@@ -20,9 +20,9 @@ const MAC_TRAFFIC_LIGHTS = "w-[76px]";
 
 /**
  * A top bar button's inset that centres it over the dock below. The bar's
- * buttons are the icon button's own 24px, as the window controls are.
+ * buttons are 28px (`size-7`), as the window controls are.
  */
-const OVER_DOCK = (DOCK_WIDTH - 24) / 2;
+const OVER_DOCK = (DOCK_WIDTH - 28) / 2;
 
 const TOGGLES: Record<Panel, { label: string; shortcut: ActionId }> = {
     chats: { label: "Toggle sidebar", shortcut: "toggleSidebar" },
@@ -116,10 +116,10 @@ function HistoryButtons() {
 
     return (
         <>
-            <IconButton label="Go back" shortcut="goBack" onClick={tabs.back} disabled={!canBack}>
+            <IconButton label="Go back" shortcut="goBack" onClick={tabs.back} disabled={!canBack} className="size-7">
                 <ArrowLeftIcon className="size-4" />
             </IconButton>
-            <IconButton label="Go forward" shortcut="goForward" onClick={tabs.forward} disabled={!canForward}>
+            <IconButton label="Go forward" shortcut="goForward" onClick={tabs.forward} disabled={!canForward} className="size-7">
                 <ArrowRightIcon className="size-4" />
             </IconButton>
         </>
@@ -138,7 +138,7 @@ function PanelToggle({ panel, side }: { panel: Panel; side: Side }) {
             shortcut={shortcut}
             onClick={() => toggle(panel)}
             aria-pressed={shown}
-            className="aria-pressed:text-text"
+            className="size-7 aria-pressed:text-text"
         >
             {panel === "files" ? (
                 <FolderTreeIcon weight={weight} className="size-4" />

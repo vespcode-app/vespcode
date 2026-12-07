@@ -25,14 +25,14 @@ function ControlButton({ label, className, ...props }: ComponentProps<"button"> 
             type="button"
             aria-label={label}
             tabIndex={-1}
-            className={cn(iconButtonClassName, className)}
+            className={cn(iconButtonClassName, "size-7", className)}
             {...props}
         />
     );
 }
 
-/** Three 24px buttons, their gaps and padding: what a modal's drag strip leaves clear (mirrored in `ui/Modal`). */
-const WINDOW_CONTROLS_WIDTH = 88;
+/** Three 28px buttons, their gaps and padding: what a modal's drag strip leaves clear (mirrored in `ui/Modal`). */
+const WINDOW_CONTROLS_WIDTH = 100;
 
 /**
  * Minimise / maximise / close, drawn in HTML because the window is frameless.
