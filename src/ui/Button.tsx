@@ -29,16 +29,16 @@ const sizes = {
 } as const;
 
 const spinnerSizes: Record<ButtonSize, string> = {
-    xs: "size-3.5",
-    sm: "size-4",
-    md: "size-4",
-    lg: "size-4.5",
-    xl: "size-5",
-    "icon-xs": "size-3.5",
-    "icon-sm": "size-4",
-    "icon-md": "size-4",
-    "icon-lg": "size-4.5",
-    "icon-xl": "size-5",
+    xs: "size-2.5",
+    sm: "size-3",
+    md: "size-3",
+    lg: "size-3.5",
+    xl: "size-4",
+    "icon-xs": "size-2.5",
+    "icon-sm": "size-3",
+    "icon-md": "size-3",
+    "icon-lg": "size-3.5",
+    "icon-xl": "size-4",
 };
 
 export type ButtonVariant = keyof typeof variants;

@@ -137,7 +137,7 @@ function UpdateRow({ harness, provider, version, latest }: Update) {
             </span>
             {updating ? (
                 <span className="flex items-center gap-1.5 text-xs text-muted">
-                    <Spinner label="Updating" className="size-3.5" />
+                    <Spinner label="Updating" />
                     Updating
                 </span>
             ) : (

@@ -13,7 +13,7 @@ import { copyText } from "@/lib/clipboard";
 import { errorMessage } from "@/lib/errors";
 import { isMac } from "@/lib/platform";
 import { formatElapsed, useNow } from "@/lib/time";
-import { Button, DotMatrixSpinner, toast } from "@/ui";
+import { Button, Spinner, toast } from "@/ui";
 import { watchTaskOutput } from "./api";
 import { useTerminalOptions } from "./options";
 
@@ -149,7 +149,7 @@ function Bar({
         <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border/80 pr-2 pl-3 text-xs text-muted">
             {running ? (
                 <span className="grid size-3.5 shrink-0 place-items-center text-info">
-                    <DotMatrixSpinner interval={400} label="Running" className="size-2.5" />
+                    <Spinner label="Running" />
                 </span>
             ) : (
                 <TerminalIcon className="size-3.5 shrink-0" />

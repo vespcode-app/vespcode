@@ -10,7 +10,7 @@ import {
     WarningIcon
 } from "@phosphor-icons/react";
 import { cn } from "@/lib/cn";
-import { DotMatrixSpinner, IconButton, SearchField, Tooltip } from "@/ui";
+import { IconButton, SearchField, Spinner, Tooltip } from "@/ui";
 import type { HistoryEntry } from "./store";
 
 /** The history tab's head: the branch, how many commits (or matches), how it stands against its upstream, and the tab's actions. */
@@ -111,7 +111,7 @@ export function HistoryToolbar({
                     className="size-7"
                 >
                     {entry.fetching ? (
-                        <DotMatrixSpinner className="size-3.5" label="Fetching" />
+                        <Spinner label="Fetching" />
                     ) : (
                         <CloudArrowDownIcon className="size-4" />
                     )}
@@ -157,7 +157,7 @@ export function HistorySearchRow({
                 placeholder="Search messages and hashes"
                 aria-label="Search commits"
             >
-                {loading && <DotMatrixSpinner className="size-3" label="Searching" />}
+                {loading && <Spinner label="Searching" />}
                 {error && (
                     <Tooltip>
                         <Tooltip.Trigger render={<WarningIcon className="size-3.5 shrink-0 text-warning" />} />

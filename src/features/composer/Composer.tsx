@@ -489,7 +489,7 @@ export function Composer({
                         ))}
                         {uploading > 0 && (
                             <span className="flex h-6 items-center gap-1.5 px-1.5 text-xs text-muted">
-                                <Spinner label="Attaching" className="size-3.5" />
+                                <Spinner label="Attaching" />
                                 Attaching
                             </span>
                         )}

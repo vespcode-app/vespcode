@@ -2,37 +2,60 @@ import type { ComponentProps } from "react";
 import { cn } from "@/lib/cn";
 
 const sizes = {
-    xs: "size-3",
-    sm: "size-4",
-    md: "size-6",
-    lg: "size-8",
-    xl: "size-12",
+    xs: "size-2.5",
+    sm: "size-3",
+    md: "size-4",
+    lg: "size-5",
+    xl: "size-8",
 } as const;
 
 export type SpinnerSize = keyof typeof sizes;
 
+export type SpinnerMode = "wave" | "breathe";
+
+/** Each dot's delay in seconds, by row and column. */
+const delays: Record<SpinnerMode, (row: number, col: number) => number> = {
+    // A glow sweeping corner to corner.
+    wave: (row, col) => (row + col) * 0.14,
+    // The whole grid at once, the corners a beat behind.
+    breathe: (row, col) => (row !== 1 && col !== 1 ? 0.25 : 0),
+};
+
+const animations: Record<SpinnerMode, string> = {
+    wave: "animate-dot-wave",
+    breathe: "animate-dot-breathe",
+};
+
 export interface SpinnerProps extends ComponentProps<"span"> {
     size?: SpinnerSize;
+    /** `wave` while working, `breathe` while waiting on the user. */
+    mode?: SpinnerMode;
     label?: string;
 }
 
-export function Spinner({ size = "md", label = "Loading", className, ...props }: SpinnerProps) {
+/**
+ * A 3×3 grid of dots fading in a slow pattern: nothing moves or scales, only
+ * opacity changes. Dots take `currentColor`. Holds still, half lit, under
+ * reduced motion.
+ */
+export function Spinner({ size = "xs", mode = "wave", label = "Loading", className, ...props }: SpinnerProps) {
     return (
         <span
             role="status"
             aria-label={label}
-            className={cn("inline-block shrink-0 text-muted", sizes[size], className)}
+            className={cn("inline-grid shrink-0 grid-cols-3 grid-rows-3 gap-[15%] text-muted", sizes[size], className)}
             {...props}
         >
-            <svg viewBox="0 0 24 24" fill="none" className="size-full animate-spin">
-                <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="2.5" opacity="0.25" />
-                <path
-                    d="M22 12a10 10 0 0 0-10-10"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
+            {Array.from({ length: 9 }, (_, i) => (
+                <span
+                    key={i}
+                    className={cn(
+                        "rounded-full bg-current motion-reduce:animate-none motion-reduce:opacity-50",
+                        animations[mode]
+                    )}
+                    style={{ animationDelay: `${delays[mode](Math.floor(i / 3), i % 3)}s` }}
                 />
-            </svg>
+            ))}
         </span>
     );
 }

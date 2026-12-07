@@ -5,7 +5,6 @@ export { iconButtonClassName } from "./classNames";
 export * from "./Collapsible";
 export * from "./ConfirmDialog";
 export * from "./ContextMenu";
-export * from "./DotMatrixSpinner";
 export * from "./Field";
 export * from "./FileIcon";
 export * from "./CollapseAllIcon";

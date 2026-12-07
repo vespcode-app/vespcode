@@ -148,7 +148,7 @@ function ProviderTab({ agent, selected, onSelect }: { agent: Agent; selected: bo
                         <HarnessMark harness={agent.id} className="size-3.5 shrink-0" />
                         <span className="truncate">{agent.provider.name}</span>
                         {state?.busy ? (
-                            <Spinner size="xs" aria-hidden className="size-2.5" />
+                            <Spinner aria-hidden />
                         ) : (
                             state &&
                             state.tone !== "muted" && (

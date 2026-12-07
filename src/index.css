@@ -78,6 +78,32 @@
     }
 }
 
+/* Spinner (src/ui/Spinner.tsx): each dot fades on its own delay. */
+@theme {
+    --animate-dot-wave: dot-wave 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite both;
+    --animate-dot-breathe: dot-breathe 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite both;
+
+    @keyframes dot-wave {
+        0%,
+        100% {
+            opacity: 0.18;
+        }
+        50% {
+            opacity: 0.95;
+        }
+    }
+
+    @keyframes dot-breathe {
+        0%,
+        100% {
+            opacity: 0.25;
+        }
+        50% {
+            opacity: 0.75;
+        }
+    }
+}
+
 /* Skeleton (src/ui/Skeleton.tsx). The shimmer's gradient tile is 200vw wide
    with the highlight at its center: it sweeps across the viewport, then
    rests offscreen. */

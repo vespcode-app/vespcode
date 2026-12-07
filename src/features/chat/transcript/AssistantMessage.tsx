@@ -42,7 +42,8 @@ function stepsLabel(sections: Section[], show: ToolCalls): string {
 }
 
 /**
- * Under a turn in progress, from its first moment to its last: a spinner,
+ * Under a turn in progress, from its first moment to its last: dots that
+ * wave while it works and breathe while it waits,
  * "Working", "Thinking" while nothing at its tail is live, or "Waiting for
  * you" while it asks something, then how long the turn has run. It never
  * leaves while the turn runs, so the wait between two calls changes a word
@@ -52,7 +53,7 @@ function StatusRow({ since, label, waiting }: { since: number; label: string; wa
     const now = useNow();
     return (
         <div className={cn(lineClassName, "text-muted")}>
-            <Spinner size="xs" label={waiting ? "Waiting for you" : label} className="size-3.5" />
+            <Spinner mode={waiting ? "breathe" : "wave"} label={waiting ? "Waiting for you" : label} />
             <span className={cn("shrink-0", !waiting && "shimmer")}>{waiting ? "Waiting for you" : label}</span>
             <span className="shrink-0 tabular-nums opacity-70">{formatDuration(now - since)}</span>
         </div>
