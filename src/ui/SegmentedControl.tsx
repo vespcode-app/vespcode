@@ -105,7 +105,7 @@ export function SegmentedControl<Value = string>({ size = "sm", className, child
                 data-slot="segmented-control"
                 className={withBase(
                     cn(
-                        "group/segmented-control relative isolate inline-flex w-fit items-stretch rounded-md border border-border bg-raised p-0.5",
+                        "group/segmented-control relative isolate inline-flex w-fit items-stretch rounded-md bg-raised p-0.5",
                         sizes[size].root,
                     ),
                     className,
@@ -117,7 +117,7 @@ export function SegmentedControl<Value = string>({ size = "sm", className, child
                     aria-hidden
                     data-slot="segmented-control-indicator"
                     className={cn(
-                        "pointer-events-none invisible absolute top-0 left-0 rounded-sm bg-border shadow-sm shadow-shadow/10",
+                        "pointer-events-none invisible absolute top-0 left-0 rounded-[5px] bg-bg shadow-[inset_0_0_0_1px_var(--color-border)]",
                         "transition-[translate,width,height] duration-200 ease-out motion-reduce:transition-none",
                         // Disabled items dim themselves; a disabled group dims the indicator too.
                         "group-data-disabled/segmented-control:opacity-50",
@@ -143,7 +143,7 @@ function SegmentedControlItem<Value = string>({ iconOnly, className, ...props }:
             data-slot="segmented-control-item"
             className={withBase(
                 cn(
-                    "relative inline-flex flex-1 cursor-pointer select-none items-center justify-center whitespace-nowrap rounded-sm font-medium text-muted",
+                    "relative inline-flex flex-1 cursor-pointer select-none items-center justify-center whitespace-nowrap rounded-[5px] font-medium text-muted",
                     "transition-[color] duration-150 ease-out hover:text-text data-checked:text-text",
                     "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
                     "data-readonly:cursor-default data-readonly:hover:text-muted data-readonly:data-checked:hover:text-text",

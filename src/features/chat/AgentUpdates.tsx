@@ -92,7 +92,7 @@ export function AgentUpdates() {
                             className="col-span-full mt-1.5 justify-self-center"
                         >
                             Hide
-                            <CaretDownIcon weight="bold" className="size-3" />
+                            <CaretDownIcon className="size-3" />
                         </Line>
                     </div>
                 ) : (
@@ -103,7 +103,7 @@ export function AgentUpdates() {
                             ))}
                         </span>
                         <span className="truncate">{summary}</span>
-                        <CaretUpIcon weight="bold" className="size-3 shrink-0" />
+                        <CaretUpIcon className="size-3 shrink-0" />
                     </Line>
                 )}
             </MorphHeight>
@@ -117,7 +117,7 @@ function Line({ className, ...props }: ComponentProps<"button">) {
         <button
             type="button"
             className={cn(
-                "flex h-7 max-w-full cursor-pointer items-center gap-2 rounded-md px-2.5 text-[12.5px] whitespace-nowrap text-muted outline-none transition-colors hover:text-text focus-visible:text-text focus-visible:outline-2 focus-visible:outline-accent",
+                "flex h-7 max-w-full cursor-pointer items-center gap-2 rounded-md px-2.5 text-xs whitespace-nowrap text-muted outline-none transition-colors duration-150 hover:text-text focus-visible:text-text focus-visible:outline-2 focus-visible:outline-accent",
                 className
             )}
             {...props}
@@ -136,7 +136,7 @@ function UpdateRow({ harness, provider, version, latest }: Update) {
                 {version} → <span className="text-text">{latest}</span>
             </span>
             {updating ? (
-                <span className="flex items-center gap-1.5 text-[12.5px] text-muted">
+                <span className="flex items-center gap-1.5 text-xs text-muted">
                     <Spinner label="Updating" className="size-3.5" />
                     Updating
                 </span>
@@ -145,7 +145,7 @@ function UpdateRow({ harness, provider, version, latest }: Update) {
                     type="button"
                     disabled={!!action}
                     onClick={() => void provider.actions.update()}
-                    className="cursor-pointer justify-self-start rounded-sm text-[12.5px] text-text underline decoration-muted/55 underline-offset-3 outline-none hover:decoration-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-default disabled:opacity-50"
+                    className="cursor-pointer justify-self-start rounded-sm text-xs text-text underline decoration-muted underline-offset-3 outline-none hover:decoration-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-default disabled:opacity-50"
                 >
                     Update
                 </button>

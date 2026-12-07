@@ -13,7 +13,7 @@ export function PatchNotesDialog() {
 
     return (
         <Modal open={isOpen} onOpenChange={(open) => !open && close()}>
-            <Modal.Content size="xl" className="h-[min(38rem,100%)] gap-0 overflow-hidden p-0">
+            <Modal.Content size="xl" className="h-[min(38rem,100%)] gap-0 overflow-hidden rounded-lg p-0">
                 {/* Mounted per opening, so each one starts on the newest release. */}
                 <PatchNotes />
             </Modal.Content>
@@ -38,11 +38,11 @@ function PatchNotes() {
 
     return (
         <div className="flex min-h-0 flex-1">
-            <nav aria-label="Releases" className="flex w-44 shrink-0 flex-col border-r border-border">
-                <Modal.Header className="px-4 pt-4 pb-3">
-                    <Modal.Title>Patch notes</Modal.Title>
+            <nav aria-label="Releases" className="flex w-44 shrink-0 flex-col border-r border-border/80">
+                <Modal.Header className="h-10 shrink-0 justify-center px-3">
+                    <Modal.Title className="text-[13px] font-medium">Patch notes</Modal.Title>
                 </Modal.Header>
-                <div onKeyDown={onKeyDown} className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 pb-2">
+                <div onKeyDown={onKeyDown} className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pb-2">
                     {RELEASES.map((r) => (
                         <button
                             key={r.version}
@@ -50,16 +50,19 @@ function PatchNotes() {
                             aria-current={r.version === selected || undefined}
                             onClick={() => setSelected(r.version)}
                             className={cn(
-                                "flex h-8 shrink-0 items-center gap-2 rounded-md px-2 text-left text-xs outline-none select-none",
-                                "text-muted transition-colors duration-100 hover:bg-hover hover:text-text",
-                                "focus-visible:ring-1 focus-visible:ring-accent",
-                                r.version === selected && "bg-hover text-text"
+                                "flex h-7.5 shrink-0 items-center gap-2 rounded-md px-2 text-left text-[13px] outline-none select-none",
+                                "transition-colors duration-150",
+                                r.version === selected
+                                    ? "bg-hover text-text"
+                                    : "text-muted hover:bg-hover/60 focus-visible:bg-hover/60 focus-visible:text-text"
                             )}
                         >
-                            <span className="min-w-0 flex-1 truncate font-medium tabular-nums">{r.version}</span>
-                            {r.date && <span className="shrink-0 text-[11px] text-muted/75">{shortDate(r.date)}</span>}
+                            <span className="min-w-0 flex-1 truncate tabular-nums">{r.version}</span>
                             {r.version === CURRENT_VERSION && (
-                                <span aria-label="Installed" className="size-1.5 shrink-0 rounded-full bg-accent" />
+                                <span role="img" aria-label="Installed" className="size-1.5 shrink-0 rounded-full bg-success" />
+                            )}
+                            {r.date && (
+                                <span className="shrink-0 text-[11px] text-muted tabular-nums">{shortDate(r.date)}</span>
                             )}
                         </button>
                     ))}
@@ -67,11 +70,11 @@ function PatchNotes() {
             </nav>
             {release ? (
                 // Keyed, so another release starts scrolled to its top.
-                <Modal.Body key={release.version} className="mx-0 px-6 pt-5 pb-6">
+                <Modal.Body key={release.version} className="mx-0 px-8 pt-6 pb-8">
                     <ReleaseView release={release} />
                 </Modal.Body>
             ) : (
-                <Modal.Body className="mx-0 flex items-center justify-center px-6 text-muted">
+                <Modal.Body className="mx-0 flex items-center justify-center px-6 text-[13px] text-muted">
                     No patch notes yet.
                 </Modal.Body>
             )}
@@ -81,34 +84,21 @@ function PatchNotes() {
 
 function ReleaseView({ release }: { release: Release }) {
     const unreleased = release.version === UNRELEASED;
+    // What the version is, after its date, as plain words.
+    const about = [
+        release.date && longDate(release.date),
+        release.version === CURRENT_VERSION && "Installed",
+        isPrerelease(release.version) && "Pre-release",
+        unreleased && "Dev build"
+    ].filter(Boolean);
     return (
-        <article className="flex flex-col gap-5">
-            <header className="flex flex-col gap-1 pr-8">
-                <div className="flex items-center gap-2">
-                    <h2 className="text-xl leading-tight font-semibold tabular-nums">
-                        {unreleased ? "Unreleased" : release.version}
-                    </h2>
-                    {release.version === CURRENT_VERSION && <Badge accent>Installed</Badge>}
-                    {isPrerelease(release.version) && <Badge>Pre-release</Badge>}
-                    {unreleased && <Badge>Dev build</Badge>}
-                </div>
-                {release.date && <p className="text-xs text-muted">{longDate(release.date)}</p>}
+        <article className="flex max-w-[640px] flex-col gap-6">
+            <header className="flex flex-col gap-0.5 border-b border-border/80 pr-8 pb-4">
+                <h2 className="text-base font-medium tabular-nums">{unreleased ? "Unreleased" : release.version}</h2>
+                {about.length > 0 && <p className="text-xs text-muted">{about.join(" · ")}</p>}
             </header>
             <Notes notes={release} />
         </article>
-    );
-}
-
-function Badge({ accent, children }: { accent?: boolean; children: string }) {
-    return (
-        <span
-            className={cn(
-                "rounded-full px-2 py-0.5 text-[11px] leading-none font-medium",
-                accent ? "bg-accent/15 text-accent" : "bg-raised text-muted"
-            )}
-        >
-            {children}
-        </span>
     );
 }
 

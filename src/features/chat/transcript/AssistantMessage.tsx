@@ -1,20 +1,20 @@
-import { use, useEffect, useState, type ReactNode } from "react";
+import { use, useEffect, useState } from "react";
 import { Collapsible } from "@base-ui/react/collapsible";
 import { ArrowsSplitIcon, CaretRightIcon } from "@phosphor-icons/react";
 import type { Message, MessagePart } from "@/proto";
 import { cn } from "@/lib/cn";
 import { formatElapsed, useNow } from "@/lib/time";
-import { useSettingsStore } from "@/features/settings";
+import { useSettingsStore, type ToolCalls } from "@/features/settings";
+import { Spinner } from "@/ui";
 import { pendingInputs } from "../fold";
 import { foldText } from "../find";
 import { FindNeedle, LiveTasks } from "./context";
-import { lineClassName, noteClassName, panelTransition, verbClassName } from "./line";
-import { drawsAny } from "./blocks";
+import { lineClassName, panelTransition } from "./line";
+import { drawsAny, toBlocks } from "./blocks";
 import { CopyButton, ReplyAction } from "./ReplyAction";
 import { TurnParts } from "./Parts";
 import { isShowing } from "./showing";
 import { subagentState } from "./subagents";
-import { ThoughtIcon } from "./ThoughtIcon";
 import { TurnChanges, type ReplyTurn } from "./TurnChanges";
 import { isPlumbing, isRunning } from "./tools";
 
@@ -23,27 +23,38 @@ const formatDuration = (ms: number) => formatElapsed(ms, { round: true });
 /** A turn's parts, stacked. */
 const STACK = "flex flex-col gap-3 compact:gap-2";
 
-const headerClassName = "flex h-6 max-w-full items-center gap-1.5 text-left text-[13px] text-muted/85 tabular-nums";
+/** The muted line over a turn's work: "Worked for 38s · 5 steps". */
+const headerClassName =
+    "flex h-5.5 max-w-full items-center gap-1.5 text-left text-xs text-muted tabular-nums transition-colors duration-150";
 
-/** The row over a turn's work, ruled off from it. */
-function HeaderRow({ children }: { children: ReactNode }) {
-    return <div className="border-b border-border pb-2">{children}</div>;
+/** "· 5 steps": the lines a turn's folded work draws. */
+function stepsLabel(sections: Section[], show: ToolCalls): string {
+    const steps = sections.reduce(
+        (sum, s) =>
+            sum +
+            toBlocks(s.work, false, show).reduce(
+                (n, b) => n + (b.kind === "group" ? b.items.length : b.kind === "agents" ? b.parts.length : 0),
+                0
+            ),
+        0
+    );
+    return steps ? ` · ${steps} ${steps === 1 ? "step" : "steps"}` : "";
 }
 
 /**
- * Under a turn in progress, from its first moment to its last: "Working",
- * "Thinking" while nothing at its tail is live, or "Waiting for you" while it
- * asks something, then how long the turn has run. It never leaves while the
- * turn runs, so the wait between two calls changes a word rather than adding
- * and removing a row.
+ * Under a turn in progress, from its first moment to its last: a spinner,
+ * "Working", "Thinking" while nothing at its tail is live, or "Waiting for
+ * you" while it asks something, then how long the turn has run. It never
+ * leaves while the turn runs, so the wait between two calls changes a word
+ * rather than adding and removing a row.
  */
 function StatusRow({ since, label, waiting }: { since: number; label: string; waiting: boolean }) {
     const now = useNow();
     return (
-        <div className={lineClassName}>
-            <ThoughtIcon className="size-3.5 shrink-0 text-muted/70" />
-            <span className={cn(verbClassName, !waiting && "shimmer")}>{waiting ? "Waiting for you" : label}</span>
-            <span className={noteClassName}>{formatDuration(now - since)}</span>
+        <div className={cn(lineClassName, "text-muted")}>
+            <Spinner size="xs" label={waiting ? "Waiting for you" : label} className="size-3.5" />
+            <span className={cn("shrink-0", !waiting && "shimmer")}>{waiting ? "Waiting for you" : label}</span>
+            <span className="shrink-0 tabular-nums opacity-70">{formatDuration(now - since)}</span>
         </div>
     );
 }
@@ -230,11 +241,16 @@ export function AssistantMessage({
         sections.some((s) => s.work.some((p) => p.kind === "text" && foldText(p.text).includes(needle)));
     const open = userOpen ?? (expanded || running || found);
 
-    const footer = (answer || onFork || turn) && (
-        <div className="-mt-1 flex h-6 items-center gap-0.5">
+    // Copy and fork; with the turn's changes, after them and a hairline.
+    const buttons = (answer || onFork) && (
+        <>
             {answer && <CopyButton text={answer} />}
             {onFork && <ForkButton onFork={onFork} />}
-            {turn && <TurnChanges turn={turn} />}
+        </>
+    );
+    const footer = (answer || onFork || turn) && (
+        <div className="-mt-1 flex h-6 items-center gap-0.5 text-xs text-muted">
+            {turn ? <TurnChanges turn={turn}>{buttons}</TurnChanges> : buttons}
         </div>
     );
 
@@ -242,11 +258,7 @@ export function AssistantMessage({
         return (
             <div className={STACK}>
                 <TurnParts parts={parts.slice(0, leadCount)} streaming={false} />
-                {label && (
-                    <HeaderRow>
-                        <div className={headerClassName}>{label}</div>
-                    </HeaderRow>
-                )}
+                {label && <div className={headerClassName}>{label}</div>}
                 <TurnParts parts={parts.slice(leadCount)} streaming={false} />
                 {footer}
             </div>
@@ -263,22 +275,15 @@ export function AssistantMessage({
                         </div>
                     )}
                     {i === 0 && (
-                        <HeaderRow>
-                            <Collapsible.Trigger
-                                className={`${headerClassName} group/header transition-colors hover:text-text/80`}
-                            >
-                                {label ?? "Worked"}
-                                <CaretRightIcon
-                                    weight="bold"
-                                    className="size-3 shrink-0 opacity-80 transition-transform duration-200 group-data-panel-open/header:rotate-90"
-                                />
-                            </Collapsible.Trigger>
-                        </HeaderRow>
+                        <Collapsible.Trigger className={cn(headerClassName, "group/header self-start hover:text-text")}>
+                            <CaretRightIcon className="size-3 shrink-0 transition-transform duration-150 group-data-panel-open/header:rotate-90" />
+                            <span className="truncate">{`${label ?? "Worked"}${stepsLabel(sections, show)}`}</span>
+                        </Collapsible.Trigger>
                     )}
                     {drawsAny(section.work, show) && (
                         // Subagent rows' hover reaches past the text: room for it, as the panel clips.
                         <Collapsible.Panel className={cn(panelTransition, "-mx-2 px-2")}>
-                            <div className={`${STACK} pt-3 compact:pt-2`}>
+                            <div className={`${STACK} pt-1 compact:pt-0.5`}>
                                 <TurnParts parts={section.work} streaming={false} />
                             </div>
                         </Collapsible.Panel>

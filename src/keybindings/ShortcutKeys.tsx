@@ -25,7 +25,7 @@ export function ShortcutKeys({
         return (
             <kbd
                 className={cn(
-                    "[font-family:inherit] text-[11px] font-medium tracking-wide text-muted",
+                    "[font-family:inherit] text-[11px] text-muted",
                     className
                 )}
             >
@@ -39,7 +39,7 @@ export function ShortcutKeys({
             {keys.map((key, index) => (
                 <kbd
                     key={index}
-                    className="inline-flex h-5 min-w-5 items-center justify-center rounded border border-border bg-raised px-1.5 font-sans text-[11px] leading-none text-text"
+                    className="inline-flex h-5 min-w-5 items-center justify-center rounded-sm bg-raised px-1.5 font-sans text-[11px] leading-none text-text"
                 >
                     {key}
                 </kbd>

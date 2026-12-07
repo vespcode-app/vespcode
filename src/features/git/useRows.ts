@@ -1,5 +1,9 @@
 import { useEffect, useId, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { cn } from "@/lib/cn";
 import { cardRowClassName } from "@/ui/chip";
+
+/** A popup item: `h-7`, the UI's 13px. */
+const rowClassName = cn(cardRowClassName, "h-7 gap-2 text-[13px]");
 
 /**
  * A card's rows, driven from its search: the highlighted one follows ↑↓ and
@@ -63,7 +67,7 @@ export function useRows(keys: string[], own: string | null, filtering: boolean) 
             onClick: () => {
                 if (!disabled) onPick();
             },
-            className: cardRowClassName
+            className: rowClassName
         })
     };
 }

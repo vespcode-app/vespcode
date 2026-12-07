@@ -12,8 +12,9 @@ export function SidebarSearch() {
 
     return (
         <div className="flex shrink-0 items-center gap-1 px-2 pt-2 pb-1">
-            {/* A label, so clicking the field's padding focuses it too. */}
-            <label className="flex h-7 min-w-0 flex-1 cursor-text items-center gap-1.5 rounded-md bg-raised px-2 transition-colors hover:bg-hover">
+            {/* A label, so clicking the field's padding focuses it too. On the
+                chrome plane, so it takes the work plane's fill. */}
+            <label className="flex h-7.5 min-w-0 flex-1 cursor-text items-center gap-2 rounded-md border border-border bg-bg px-2 transition-colors duration-150 focus-within:border-muted/60">
                 <MagnifyingGlassIcon className="size-3.5 shrink-0 text-muted" />
                 <input
                     type="text"
@@ -28,14 +29,14 @@ export function SidebarSearch() {
                     aria-label="Search chats"
                     spellCheck={false}
                     autoComplete="off"
-                    className="min-w-0 flex-1 bg-transparent text-xs text-text outline-none placeholder:text-muted"
+                    className="min-w-0 flex-1 bg-transparent text-[13px] text-text outline-none placeholder:text-muted"
                 />
                 {query && (
                     <button
                         type="button"
                         onClick={() => setQuery("")}
                         aria-label="Clear search"
-                        className="inline-flex size-4 shrink-0 items-center justify-center rounded-sm text-muted outline-none transition-colors hover:text-text focus-visible:text-text"
+                        className="-mr-1 inline-flex size-5 shrink-0 items-center justify-center rounded-sm text-muted outline-none transition-colors duration-150 hover:text-text focus-visible:text-text"
                     >
                         <XIcon className="size-3" />
                     </button>
@@ -46,7 +47,7 @@ export function SidebarSearch() {
                 label="New chat"
                 shortcut="newTab"
                 onClick={() => chats.startNew()}
-                className="size-7 shrink-0 rounded-md"
+                className="size-7 shrink-0"
             >
                 <NotePencilIcon className="size-4" />
             </IconButton>
@@ -55,7 +56,7 @@ export function SidebarSearch() {
                 // No native dialog in a browser-only run.
                 disabled={!isTauri}
                 onClick={() => void pickProject()}
-                className="size-7 shrink-0 rounded-md"
+                className="size-7 shrink-0"
             >
                 <FolderPlusIcon className="size-4" />
             </IconButton>

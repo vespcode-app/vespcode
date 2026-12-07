@@ -29,19 +29,19 @@ function ToastList() {
                 key={t.id}
                 toast={t}
                 className={cn(
-                    "toast pointer-events-auto rounded-md border border-border bg-surface bg-clip-padding",
-                    "shadow-lg shadow-shadow/40"
+                    "toast pointer-events-auto rounded-lg border border-border bg-surface bg-clip-padding",
+                    "shadow-lg shadow-shadow/25"
                 )}
             >
                 <BaseToast.Content className="toast-content flex items-start gap-2.5 py-2.5 pr-8 pl-3">
                     <span className="mt-px inline-flex shrink-0">{icon}</span>
                     <div className="min-w-0 flex-1">
-                        <BaseToast.Title className="text-sm font-medium text-text" />
+                        <BaseToast.Title className="text-[13px] font-medium text-text" />
                         <BaseToast.Description className="mt-0.5 text-xs text-muted empty:hidden" />
                         {t.actionProps && (
                             <BaseToast.Action
                                 className={cn(
-                                    "mt-2 inline-flex h-6 items-center rounded-md bg-raised px-2.5 text-xs font-medium",
+                                    "mt-2 inline-flex h-6 items-center rounded-md bg-raised px-2 text-xs font-medium",
                                     "text-text transition-colors hover:bg-hover active:bg-border"
                                 )}
                             />
@@ -50,7 +50,7 @@ function ToastList() {
                     <BaseToast.Close
                         aria-label="Dismiss"
                         className={cn(
-                            "absolute top-2 right-2 inline-flex size-5 items-center justify-center rounded",
+                            "absolute top-2 right-2 inline-flex size-5 items-center justify-center rounded-[5px]",
                             "text-muted transition-colors hover:bg-hover hover:text-text"
                         )}
                     >

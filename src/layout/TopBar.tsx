@@ -19,7 +19,7 @@ import { WindowControls } from "./WindowControls";
 const MAC_TRAFFIC_LIGHTS = "w-[76px]";
 
 /** A top bar button's inset that centres it over the dock below. */
-const OVER_DOCK = (DOCK_WIDTH - 24) / 2;
+const OVER_DOCK = (DOCK_WIDTH - 28) / 2;
 
 const TOGGLES: Record<Panel, { label: string; shortcut: ActionId }> = {
     chats: { label: "Toggle sidebar", shortcut: "toggleSidebar" },
@@ -44,7 +44,10 @@ export function TopBar() {
     const dockLeft = placement.dock === "left";
 
     return (
-        <header data-tauri-drag-region className="flex h-9 shrink-0 select-none items-center">
+        <header
+            data-tauri-drag-region
+            className="flex h-10 shrink-0 select-none items-center"
+        >
             <div
                 data-tauri-drag-region
                 // Past the traffic lights, or centred over the dock's buttons.
@@ -109,7 +112,13 @@ function HistoryButtons() {
 
     return (
         <>
-            <IconButton label="Go back" shortcut="goBack" onClick={tabs.back} disabled={!canBack}>
+            <IconButton
+                label="Go back"
+                shortcut="goBack"
+                onClick={tabs.back}
+                disabled={!canBack}
+                className="size-7"
+            >
                 <ArrowLeftIcon className="size-4" />
             </IconButton>
             <IconButton
@@ -117,6 +126,7 @@ function HistoryButtons() {
                 shortcut="goForward"
                 onClick={tabs.forward}
                 disabled={!canForward}
+                className="size-7"
             >
                 <ArrowRightIcon className="size-4" />
             </IconButton>
@@ -136,6 +146,7 @@ function PanelToggle({ panel, side }: { panel: Panel; side: Side }) {
             shortcut={shortcut}
             onClick={() => toggle(panel)}
             aria-pressed={shown}
+            className="size-7 aria-pressed:text-text"
         >
             {panel === "files" ? (
                 <FolderTreeIcon weight={weight} className="size-4" />

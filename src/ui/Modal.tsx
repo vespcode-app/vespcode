@@ -7,7 +7,7 @@ import { isMac } from "@/lib/platform";
 import { Button } from "./Button";
 
 /** Width of the top bar's window controls (`layout/WindowControls`), left clear of a modal's drag strip. */
-const WINDOW_CONTROLS_WIDTH = isMac ? 0 : 88;
+const WINDOW_CONTROLS_WIDTH = isMac ? 0 : 120;
 
 const sizes = {
     sm: "max-w-sm",
@@ -52,7 +52,7 @@ function ModalContent({
         <DialogPrimitive.Portal container={container}>
             <DialogPrimitive.Backdrop
                 className={cn(
-                    "fixed inset-0 bg-black/60 transition-opacity duration-150 ease-out",
+                    "fixed inset-0 bg-black/50 transition-opacity duration-150 ease-out",
                     "data-starting-style:opacity-0 data-ending-style:opacity-0",
                 )}
             />
@@ -62,17 +62,17 @@ function ModalContent({
             <div
                 data-tauri-drag-region
                 style={{ right: WINDOW_CONTROLS_WIDTH }}
-                className="fixed top-0 left-0 h-9"
+                className="fixed top-0 left-0 h-10"
             />
-            <DialogPrimitive.Viewport className="fixed inset-x-0 top-9 bottom-0 flex items-center justify-center p-4">
+            <DialogPrimitive.Viewport className="fixed inset-x-0 top-10 bottom-0 flex items-center justify-center p-4">
                 <DialogPrimitive.Popup
                     data-slot="modal"
                     className={withBase(
                         cn(
-                            "relative flex max-h-full w-full flex-col gap-4 rounded-md border border-border bg-surface p-4 text-text shadow-2xl shadow-shadow/50 outline-none",
+                            "relative flex max-h-full w-full flex-col gap-4 rounded-lg border border-border bg-surface p-4 text-text shadow-xl shadow-shadow/30 outline-none",
                             "transition-[opacity,scale] duration-150 ease-out",
-                            "data-starting-style:scale-95 data-starting-style:opacity-0",
-                            "data-ending-style:scale-95 data-ending-style:opacity-0",
+                            "data-starting-style:scale-98 data-starting-style:opacity-0",
+                            "data-ending-style:scale-98 data-ending-style:opacity-0",
                             // A nested modal pushes this one back: shrink it and dim it (nested backdrops don't render).
                             "data-nested-dialog-open:scale-[calc(1-0.04*var(--nested-dialogs))]",
                             "after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:bg-black/0 after:transition-colors after:duration-150",
@@ -110,7 +110,7 @@ function ModalHeader({ className, ...props }: ComponentProps<"div">) {
 function ModalTitle({ className, ...props }: DialogPrimitive.Title.Props) {
     return (
         <DialogPrimitive.Title
-            className={withBase("text-base leading-tight font-semibold text-text", className)}
+            className={withBase("text-[15px] leading-tight font-medium text-text", className)}
             {...props}
         />
     );
@@ -118,7 +118,7 @@ function ModalTitle({ className, ...props }: DialogPrimitive.Title.Props) {
 
 /** Describes the modal for screen readers. */
 function ModalDescription({ className, ...props }: DialogPrimitive.Description.Props) {
-    return <DialogPrimitive.Description className={withBase("text-sm text-muted", className)} {...props} />;
+    return <DialogPrimitive.Description className={withBase("text-[13px] text-muted", className)} {...props} />;
 }
 
 /** Main content. Scrolls when the modal hits the viewport height. */
@@ -126,7 +126,7 @@ function ModalBody({ className, ...props }: ComponentProps<"div">) {
     return (
         <div
             data-slot="modal-body"
-            className={cn("-mx-4 min-h-0 flex-1 overflow-y-auto px-4 text-sm", className)}
+            className={cn("-mx-4 min-h-0 flex-1 overflow-y-auto px-4 text-[13px]", className)}
             {...props}
         />
     );

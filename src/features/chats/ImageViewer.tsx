@@ -98,12 +98,12 @@ function NavButton({ side, onClick }: { side: "left" | "right"; onClick: () => v
             aria-label={side === "left" ? "Previous image" : "Next image"}
             onClick={onClick}
             className={cn(
-                "absolute top-1/2 inline-flex size-10 -translate-y-1/2 items-center justify-center rounded-full",
+                "absolute top-1/2 inline-flex size-9 -translate-y-1/2 items-center justify-center rounded-md",
                 "bg-black/50 text-white/80 transition-colors hover:bg-black/70 hover:text-white",
                 side === "left" ? "left-4" : "right-4"
             )}
         >
-            <Icon className="size-5" weight="bold" />
+            <Icon className="size-5" />
         </button>
     );
 }
@@ -115,7 +115,7 @@ interface View {
 }
 
 /** The chrome sits on the dark backdrop whatever the theme. */
-const darkButton = "text-inherit hover:bg-white/10 hover:text-white focus-visible:bg-white/10 focus-visible:text-white";
+const darkButton = "size-7 text-inherit hover:bg-white/10 hover:text-white focus-visible:bg-white/10 focus-visible:text-white";
 
 const FIT: View = { scale: MIN_SCALE, x: 0, y: 0 };
 
@@ -224,8 +224,8 @@ function ImageView({ image, counter }: { image: Attachment; counter?: string }) 
 
     return (
         <>
-            <header className="relative z-10 flex h-11 shrink-0 items-center gap-3 bg-black/40 pr-2 pl-4 text-sm">
-                <span className="min-w-0 truncate text-white">{image.name}</span>
+            <header className="relative z-10 flex h-10 shrink-0 items-center gap-3 bg-black/40 pr-2 pl-3 text-[13px]">
+                <span className="min-w-0 truncate font-medium text-white">{image.name}</span>
                 <span className="shrink-0 text-xs text-white/60 tabular-nums">
                     {[natural && `${natural.width} × ${natural.height}`, formatBytes(image.size), counter]
                         .filter(Boolean)
@@ -306,7 +306,7 @@ function ImageView({ image, counter }: { image: Attachment; counter?: string }) 
                         }}
                         style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}
                         className={cn(
-                            "max-h-full max-w-full object-contain shadow-2xl shadow-black/50",
+                            "max-h-full max-w-full object-contain",
                             animate && "transition-transform duration-150 ease-out",
                             zoomed ? "cursor-[inherit]" : "cursor-zoom-in"
                         )}

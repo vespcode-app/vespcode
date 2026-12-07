@@ -19,11 +19,11 @@ export function UsageBar({
 }) {
     const pace = stale ? undefined : usagePace(window, now);
     const fill = cn(
-        "absolute inset-y-0 left-0 rounded-full transition-[width,background-color] duration-300",
+        "absolute inset-y-0 left-0 rounded-xs transition-[width,background-color] duration-300",
         stale ? "bg-muted" : TONE_BG[usageTone(window, now)]
     );
     return (
-        <div className={cn("relative h-1.5 overflow-hidden rounded-full bg-border", className)}>
+        <div className={cn("relative h-1.5 overflow-hidden rounded-xs bg-border", className)}>
             {pace && <div className={cn(fill, "opacity-30")} style={{ width: width(pace.end) }} />}
             <div className={fill} style={{ width: width(window.used) }} />
         </div>

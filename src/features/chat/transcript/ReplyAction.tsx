@@ -13,8 +13,9 @@ export function ReplyAction({ tooltip, className, ...props }: ComponentProps<"bu
                     <button
                         type="button"
                         className={cn(
-                            "inline-flex h-6 items-center justify-center rounded-sm text-muted/85 transition-colors",
-                            "hover:bg-hover hover:text-text disabled:pointer-events-none disabled:opacity-50",
+                            "inline-flex h-6 shrink-0 items-center justify-center rounded-md text-muted outline-none transition-colors duration-150",
+                            "hover:bg-hover hover:text-text focus-visible:bg-hover focus-visible:text-text",
+                            "disabled:pointer-events-none disabled:opacity-50",
                             className
                         )}
                         {...props}
@@ -36,7 +37,7 @@ export function CopyButton({ text, className }: { text: string; className?: stri
             onClick={() => copy(text)}
             className={cn("size-6", className)}
         >
-            {copied ? <CheckIcon className="size-3.5" weight="bold" /> : <CopyIcon className="size-3.5" />}
+            {copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
         </ReplyAction>
     );
 }

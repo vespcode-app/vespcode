@@ -7,8 +7,8 @@ import { cn } from "@/lib/cn";
 
 /** A picker inside the composer box, beside the send button. */
 export const pickerTriggerClassName = cn(
-    "inline-flex h-8 min-w-0 items-center gap-1.5 rounded-full px-2.5",
-    "text-sm text-muted outline-none select-none transition-colors duration-150",
+    "inline-flex h-7 min-w-0 items-center gap-1.5 rounded-md px-2",
+    "text-xs text-muted outline-none select-none transition-colors duration-150",
     "hover:bg-hover hover:text-text",
     "data-[popup-open]:bg-hover data-[popup-open]:text-text"
 );
@@ -29,14 +29,14 @@ export const chipTriggerClassName = cn(
 export const popupClassName = cn(
     // The overlay layer it mounts into is click-through.
     "pointer-events-auto flex max-w-[var(--available-width)] flex-col overflow-hidden outline-none",
-    "rounded-md border border-border bg-surface text-text shadow-lg shadow-shadow/40",
+    "rounded-lg border border-border bg-surface text-text shadow-lg shadow-shadow/25",
     "origin-[var(--transform-origin)] transition-[opacity,scale] duration-150 ease-out",
-    "data-[starting-style]:scale-95 data-[starting-style]:opacity-0",
-    "data-[ending-style]:scale-95 data-[ending-style]:opacity-0"
+    "data-[starting-style]:scale-98 data-[starting-style]:opacity-0",
+    "data-[ending-style]:scale-98 data-[ending-style]:opacity-0"
 );
 
 export const footerButtonClassName = cn(
-    "flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-xs text-text/85 outline-none select-none",
+    "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-[13px] text-text outline-none select-none",
     "hover:bg-hover disabled:pointer-events-none disabled:opacity-50"
 );
 
@@ -47,14 +47,14 @@ export const footerButtonClassName = cn(
 
 /** The search on top of a card, edge to edge. */
 export const cardSearchClassName =
-    "-mx-1 -mt-1 mb-1 flex shrink-0 items-center gap-2 border-b border-border px-3.5";
+    "-mx-1 -mt-1 mb-1 flex shrink-0 items-center gap-2 border-b border-border/80 px-3";
 
 export const cardListClassName =
     "hide-scrollbar flex max-h-[17rem] flex-col gap-0.5 overflow-y-auto overscroll-contain empty:hidden";
 
 export const cardRowClassName = cn(
-    "group/row flex h-8 shrink-0 cursor-pointer items-center gap-2 rounded-md pr-1 pl-2 outline-none select-none",
-    "text-xs text-text transition-colors duration-100 data-[highlighted]:bg-hover",
+    "group/row flex h-7.5 shrink-0 cursor-pointer items-center gap-2 rounded-md pr-1 pl-2 outline-none select-none",
+    "text-[13px] text-text transition-colors duration-100 data-[highlighted]:bg-hover",
     "data-[disabled]:cursor-default data-[disabled]:opacity-50"
 );
 
@@ -64,11 +64,11 @@ export const cardRowDetailClassName =
 
 /** The footer under a card's list. */
 export const cardFooterClassName =
-    "mt-1 flex flex-col gap-0.5 border-t border-border pt-1 empty:hidden";
+    "mt-1 flex flex-col gap-0.5 border-t border-border/80 pt-1 empty:hidden";
 
 export const cardFooterButtonClassName = cn(
     footerButtonClassName,
-    "h-8 rounded-md px-2 text-left text-xs text-text hover:bg-raised",
+    "h-7.5 rounded-md px-2 text-left text-[13px] text-text hover:bg-hover",
     "data-[highlighted]:bg-hover data-[popup-open]:bg-hover",
     "data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
 );
@@ -94,4 +94,4 @@ export const rowMetaClassName =
     "flex h-6 min-w-6 shrink-0 items-center justify-center group-hover/row:hidden group-data-[highlighted]/row:hidden";
 
 export const searchInputClassName =
-    "h-8 w-full bg-transparent text-xs text-text outline-none placeholder:text-muted/75";
+    "h-9 w-full bg-transparent text-[13px] text-text outline-none placeholder:text-muted";

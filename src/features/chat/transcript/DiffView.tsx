@@ -9,7 +9,7 @@ export type FileChange = { diff: FileDiffMetadata; additions: number; deletions:
 /** A file as read: its lines, numbered only when they start at line 1. */
 export type FileRead = { file: FileContents; numbered: boolean };
 
-const FRAME = "max-h-80 overflow-y-auto rounded-md bg-surface";
+const FRAME = "max-h-80 overflow-y-auto rounded-lg border border-border/80 bg-surface";
 
 /** A file change, unified. Scrolls past 20rem, drawing only the lines in view. */
 export function DiffView({ change, className }: { change: FileChange; className?: string }) {

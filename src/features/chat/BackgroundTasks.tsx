@@ -111,14 +111,14 @@ function TaskList({
 
     return (
         <div className="flex max-h-[min(24rem,var(--available-height))] flex-col">
-            <div className="flex h-8 shrink-0 items-center gap-1.5 pr-1.5 pl-3 text-[11px] text-muted">
-                <span className="font-medium text-text/85">Background</span>
-                <span className="tabular-nums">{tasks.length}</span>
+            <div className="flex h-8 shrink-0 items-center gap-1.5 pr-1.5 pl-3 text-xs text-muted">
+                <span className="font-medium">Background</span>
+                <span className="tabular-nums opacity-70">{tasks.length}</span>
                 {live.length > 1 && (
                     <button
                         type="button"
                         onClick={() => live.forEach((t) => stop(t.id))}
-                        className="ml-auto inline-flex h-6 items-center gap-1.5 rounded-md px-2 outline-none transition-colors hover:bg-danger/10 hover:text-danger focus-visible:bg-danger/10 focus-visible:text-danger"
+                        className="ml-auto inline-flex h-6 items-center gap-1.5 rounded-md px-2 outline-none transition-colors duration-150 hover:bg-danger/10 hover:text-danger focus-visible:bg-danger/10 focus-visible:text-danger"
                     >
                         <span className="size-2 rounded-[2px] bg-current" />
                         Stop all
@@ -190,7 +190,7 @@ function TaskRow({
     return (
         <div
             className={cn(
-                "group/task relative flex items-center gap-2.5 rounded-md py-1.5 pr-1 pl-2 transition-colors",
+                "group/task relative flex items-center gap-2.5 rounded-md py-1 pr-1 pl-2 transition-colors duration-150",
                 onOpen && "hover:bg-hover/60 has-[>button:focus-visible]:bg-hover/60",
                 stopping && "opacity-60"
             )}
@@ -208,14 +208,12 @@ function TaskRow({
                 {task.kind === "agent" ? (
                     <ActiveHarnessMark className="size-3.5" />
                 ) : (
-                    <Glyph className="size-4 text-muted" />
+                    <Glyph className="size-3.5 text-muted" />
                 )}
             </span>
             <span className="pointer-events-none flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-xs font-medium text-text">{title}</span>
-                <span className={cn("truncate text-[11px] leading-relaxed text-muted", mono && "font-mono")}>
-                    {detail}
-                </span>
+                <span className="truncate text-[13px] leading-5 text-text">{title}</span>
+                <span className={cn("truncate text-xs leading-4 text-muted", mono && "font-mono")}>{detail}</span>
             </span>
             <span className="pointer-events-none relative z-10 flex shrink-0 items-center gap-0.5">
                 <span className="px-1 text-[11px] text-muted tabular-nums">
@@ -226,11 +224,11 @@ function TaskRow({
                     aria-label={`Stop ${title}`}
                     disabled={stopping}
                     onClick={onStop}
-                    className="pointer-events-auto grid size-6 place-items-center rounded-md text-muted outline-none transition-colors hover:bg-danger/10 hover:text-danger focus-visible:bg-danger/10 focus-visible:text-danger disabled:pointer-events-none disabled:opacity-0"
+                    className="pointer-events-auto grid size-6 place-items-center rounded-md text-muted outline-none transition-colors duration-150 hover:bg-danger/10 hover:text-danger focus-visible:bg-danger/10 focus-visible:text-danger disabled:pointer-events-none disabled:opacity-0"
                 >
                     <span className="size-2 rounded-[2px] bg-current" />
                 </button>
-                <span className="grid w-3.5 place-items-center text-muted/70">
+                <span className="grid w-3.5 place-items-center text-muted">
                     {onOpen && <CaretRightIcon className="size-3" />}
                 </span>
             </span>

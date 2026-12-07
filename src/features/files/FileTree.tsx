@@ -5,12 +5,9 @@ import { ContextMenu, FileIcon, useInlineRename } from "@/ui";
 import { renameEntry } from "./actions";
 import { EntryMenu, FolderCaret, GitBadge } from "./EntryParts";
 import { loadFolder } from "./listing";
-import { MARK_TEXT, rowClass, type GitMarks } from "./rows";
+import { MARK_TEXT, rowClass, TREE_INDENT, type GitMarks } from "./rows";
 import { files, useExpanded, useFilesStore } from "./store";
 import { childrenByFolder, nameOf, parentOf, visibleRows, type TreeRow } from "./tree";
-
-/** Indent per tree level, in px. */
-const INDENT = 12;
 
 /**
  * The folder's tree: folders open and close in place; arrows move the pick,
@@ -144,7 +141,7 @@ export function FileTree({
             role="tree"
             aria-label="Files"
             onKeyDown={onKeyDown}
-            className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pt-1 pb-2"
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2"
         >
             {rows.map((row) => {
                 const { entry, depth, open } = row;
@@ -162,10 +159,10 @@ export function FileTree({
                             tabIndex={entry.path === cursor ? 0 : -1}
                             onClick={() => activate(row)}
                             onContextMenu={() => files.select(root, entry.path)}
-                            style={{ paddingLeft: 6 + depth * INDENT }}
+                            style={{ paddingLeft: 6 + depth * TREE_INDENT }}
                             className={rowClass(entry.path === selected)}
                         >
-                            {entry.dir ? <FolderCaret open={open} /> : <span className="size-2.5 shrink-0" />}
+                            {entry.dir ? <FolderCaret open={open} /> : <span className="size-3 shrink-0" />}
                             <FileIcon
                                 name={name}
                                 folder={entry.dir}
@@ -246,7 +243,7 @@ function RenameField({
             aria-label="Name"
             spellCheck={false}
             autoComplete="off"
-            className="-ml-1 h-5 min-w-0 flex-1 cursor-text rounded-sm bg-transparent px-1 text-xs text-text outline-none ring-1 ring-border select-text"
+            className="-ml-1 h-5.5 min-w-0 flex-1 cursor-text rounded-sm bg-transparent px-1 text-[13px] text-text outline-none ring-1 ring-muted/60 select-text"
         />
     );
 }

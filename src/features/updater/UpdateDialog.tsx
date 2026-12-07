@@ -18,7 +18,7 @@ export function UpdateDialog({ open, onClose }: { open: boolean; onClose: () => 
             variant="default"
             onConfirm={async () => void install()}
         >
-            <p className="text-sm text-muted">VespCode will restart. Running agents are stopped.</p>
+            <p>VespCode will restart. Running agents are stopped.</p>
         </ConfirmDialog>
     );
 }

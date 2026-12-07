@@ -78,7 +78,7 @@ function withoutNode<T extends ExtraProps>(props: T): Omit<T, "node"> {
     return copy;
 }
 
-const INLINE_CODE = "rounded bg-raised px-1.5 py-0.5 font-mono text-sm";
+const INLINE_CODE = "rounded-sm bg-raised px-[5px] py-px font-mono text-[12.5px]";
 
 /** An inline code span; one naming a file (`src/a.ts:12`) is a `FileLink` instead. */
 function InlineCode({ className, children, ...rest }: ComponentProps<"code"> & ExtraProps) {

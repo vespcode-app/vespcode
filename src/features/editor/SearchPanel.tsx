@@ -64,12 +64,12 @@ function setQuery(view: EditorView, spec: Spec, jump: boolean) {
 }
 
 const fieldClass = cn(
-    "flex h-7 min-w-0 flex-1 cursor-text items-center gap-1.5 rounded-md border border-border bg-bg px-2",
-    "transition-colors focus-within:border-muted/50"
+    "flex h-7 min-w-0 flex-1 cursor-text items-center gap-1.5 rounded-md border border-border bg-transparent px-2",
+    "transition-colors duration-150 focus-within:border-muted/60"
 );
-const inputClass = "min-w-0 flex-1 bg-transparent text-xs text-text outline-none placeholder:text-muted/70";
+const inputClass = "min-w-0 flex-1 bg-transparent text-[13px] text-text outline-none placeholder:text-muted";
 const textButtonClass = cn(
-    "h-7 shrink-0 rounded-md px-2 text-xs text-muted transition-colors hover:bg-hover hover:text-text",
+    "h-7 shrink-0 rounded-md px-2 text-[13px] text-muted transition-colors duration-150 hover:bg-hover hover:text-text",
     "disabled:pointer-events-none disabled:opacity-40"
 );
 
@@ -126,7 +126,7 @@ export function SearchPanel({ view, state }: { view: EditorView; state: EditorSt
     return (
         <div
             role="search"
-            className="flex w-[420px] max-w-full flex-col gap-1 rounded-lg border border-border bg-surface p-1 font-sans shadow-lg shadow-shadow/40"
+            className="flex w-[420px] max-w-full flex-col gap-1 rounded-lg border border-border bg-surface p-1 font-sans shadow-lg shadow-shadow/25"
         >
             <div className="flex items-center gap-0.5">
                 {editable && (
@@ -140,7 +140,7 @@ export function SearchPanel({ view, state }: { view: EditorView; state: EditorSt
                     </IconButton>
                 )}
                 <label className={cn(fieldClass, invalid && "border-danger/60 focus-within:border-danger/60")}>
-                    <MagnifyingGlassIcon className="size-3 shrink-0 text-muted" />
+                    <MagnifyingGlassIcon className="size-3.5 shrink-0 text-muted" />
                     <input
                         main-field="true"
                         type="text"

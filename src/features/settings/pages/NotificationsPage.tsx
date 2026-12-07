@@ -45,7 +45,7 @@ function AlertsSection() {
                 description="Sends the finished alert now, as set up here"
                 keywords="test try preview notification sound"
                 control={
-                    <Button size="sm" variant="ghost" onClick={() => notify("done", null, true)}>
+                    <Button size="sm" variant="secondary" onClick={() => notify("done", null, true)}>
                         Send test
                     </Button>
                 }
@@ -121,7 +121,7 @@ function SoundRow({
                         disabled={sound.value === "none"}
                         onClick={() => playSound(sound.value, volume)}
                     >
-                        <PlayIcon weight="fill" className="size-3.5" />
+                        <PlayIcon className="size-3.5" />
                     </IconButton>
                     <OptionSelect
                         options={SOUNDS}

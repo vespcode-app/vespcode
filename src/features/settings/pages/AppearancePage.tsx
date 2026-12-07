@@ -77,7 +77,7 @@ function ThemeSection() {
                     isTauri && (
                         <Button
                             size="sm"
-                            variant="ghost"
+                            variant="secondary"
                             onClick={() => void themesApi.openDir()}
                         >
                             <FolderOpenIcon />

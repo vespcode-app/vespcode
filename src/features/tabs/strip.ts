@@ -17,16 +17,18 @@ const DRAG_SLOP = 4;
 /** A strip's tab, shown or not; the strip sets its width. */
 export const tabClassName = (active: boolean) =>
     cn(
-        "group/tab relative flex h-7 shrink cursor-default items-center rounded-md pr-1 pl-2 text-xs outline-none transition-colors duration-100",
+        "group/tab relative flex h-7 shrink cursor-default items-center rounded-md pr-1 pl-2.5 text-[13px] outline-none transition-colors duration-150",
         "focus-visible:ring-1 focus-visible:ring-muted/50",
-        active ? "bg-hover text-text" : "text-text/70 hover:bg-raised hover:text-text data-[popup-open]:bg-raised"
+        active
+            ? "bg-hover text-text"
+            : "text-muted hover:bg-hover/50 hover:text-text data-[popup-open]:bg-hover/50 data-[popup-open]:text-text"
     );
 
 /** A tab's ×, always there on the shown tab (or when `shown`), else on hover. Mark it `data-tab-close`. */
 export const tabCloseClassName = (shown: boolean) =>
     cn(
-        "inline-flex size-5 shrink-0 items-center justify-center rounded-sm text-muted outline-none",
-        "transition-[color,background-color,opacity] duration-100 hover:bg-border hover:text-text",
+        "inline-flex size-5 shrink-0 items-center justify-center rounded-[5px] text-muted outline-none",
+        "transition-[color,background-color,opacity] duration-150 hover:bg-hover hover:text-text",
         shown ? "opacity-100" : "opacity-0 group-hover/tab:opacity-100"
     );
 

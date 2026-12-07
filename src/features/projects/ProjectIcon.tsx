@@ -27,32 +27,9 @@ function loadIcon(path: string): Promise<string | null> {
 }
 
 /**
- * Monogram tones: a stable pick per folder, explicit colours
- * that don't follow the theme.
- */
-const TONES = [
-    "#94a3b8", // slate
-    "#93c5fd", // blue
-    "#c4b5fd", // violet
-    "#fda4af", // rose
-    "#fcd34d", // amber
-    "#6ee7b7", // emerald
-    "#5eead4", // teal
-    "#fdba74" // orange
-];
-
-/** FNV-1a, so a folder keeps its colour across launches. */
-function toneOf(seed: string): string {
-    let hash = 2166136261;
-    for (let i = 0; i < seed.length; i++) {
-        hash = Math.imul(hash ^ seed.charCodeAt(i), 16777619) >>> 0;
-    }
-    return TONES[hash % TONES.length]!;
-}
-
-/**
  * A project folder's icon: its own favicon when it has one, else its name's
- * first letter on a tile tinted by the folder's path. `selected` deepens the tint.
+ * first letter in a hairline square, in the text's colour (`selected` lifts
+ * it to `text`).
  */
 export function ProjectIcon({
     path,
@@ -92,19 +69,14 @@ export function ProjectIcon({
         );
     }
 
-    const tone = toneOf(path);
     const letter = (name.trim()[0] ?? "?").toUpperCase();
     return (
         <span
             aria-hidden="true"
-            style={{
-                // Hex alpha: 8% (24% selected) behind, 85% for the letter.
-                backgroundColor: `${tone}${selected ? "3d" : "14"}`,
-                color: selected ? tone : `${tone}d9`
-            }}
             className={cn(
-                "inline-flex size-4 shrink-0 items-center justify-center rounded-[3px]",
+                "inline-flex size-4 shrink-0 items-center justify-center rounded-[4px] border",
                 "font-mono text-[9px] leading-none font-medium",
+                selected ? "border-muted/60 text-text" : "border-current/40",
                 className
             )}
         >

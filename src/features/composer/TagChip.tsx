@@ -5,7 +5,7 @@ import { FileIcon, Tooltip } from "@/ui";
 import type { Tag } from "./tags";
 
 const chipClassName =
-    "mx-px inline-flex h-5 max-w-64 translate-y-[-1px] items-center gap-1 rounded-md bg-hover pr-1.5 pl-1 align-middle text-xs leading-none text-text select-none";
+    "mx-px inline-flex h-5 max-w-64 translate-y-[-1px] items-center gap-1 rounded-[5px] bg-hover pr-1.5 pl-1 align-middle text-xs leading-none text-text select-none";
 
 /**
  * A tag as drawn in the composer and in a sent prompt alike: a file or
@@ -28,14 +28,14 @@ export function TagFace({ tag }: { tag: Tag }) {
         case "skill":
             return (
                 <span className={chipClassName}>
-                    <BookOpenIcon className="size-3.5 shrink-0 text-info" weight="fill" />
+                    <BookOpenIcon className="size-3.5 shrink-0 text-muted" />
                     <span className="truncate">{tag.name}</span>
                 </span>
             );
         case "element":
             return (
                 <span className={chipClassName}>
-                    <CursorClickIcon className="size-3.5 shrink-0 text-info" weight="fill" />
+                    <CursorClickIcon className="size-3.5 shrink-0 text-muted" />
                     <span className="truncate">{elementLabel(tag)}</span>
                 </span>
             );

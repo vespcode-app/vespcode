@@ -135,10 +135,10 @@ function TooltipContent({
                 <TooltipPrimitive.Popup
                     className={withBase(
                         cn(
-                            "relative max-w-xs rounded-md border wrap-anywhere border-border bg-raised px-2 py-1 text-xs text-text shadow-md shadow-shadow/30",
+                            "relative max-w-xs rounded-md border wrap-anywhere border-border bg-surface px-2 py-1 text-xs text-text shadow-md shadow-shadow/20",
                             "origin-(--transform-origin) transition-[opacity,scale] duration-150 ease-out",
-                            "data-starting-style:scale-95 data-starting-style:opacity-0",
-                            "data-ending-style:scale-95 data-ending-style:opacity-0",
+                            "data-starting-style:scale-98 data-starting-style:opacity-0",
+                            "data-ending-style:scale-98 data-ending-style:opacity-0",
                             "data-instant:transition-none",
                         ),
                         className,
@@ -161,7 +161,7 @@ function TooltipContent({
 }
 
 function TooltipArrow() {
-    return <TooltipPrimitive.Arrow className={cn(popupArrowClassName, "bg-raised")} />;
+    return <TooltipPrimitive.Arrow className={cn(popupArrowClassName, "bg-surface")} />;
 }
 
 /** Shares delays across the tooltips inside it; once one is open, neighbours open instantly. */

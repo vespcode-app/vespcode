@@ -101,14 +101,14 @@ function ShortcutRow({ action }: { action: Action }) {
                     onKeyDown={onKeyDown}
                     onBlur={() => setRecording(false)}
                     className={cn(
-                        "-mr-[7px] flex h-7 min-w-24 items-center justify-end rounded-md border px-1.5 text-xs transition-colors",
+                        "-mr-[7px] flex h-7 min-w-24 items-center justify-end rounded-md border px-1.5 text-xs outline-none transition-colors duration-150",
                         recording
-                            ? "border-muted/60 bg-hover text-text"
-                            : "border-transparent hover:border-border hover:bg-hover"
+                            ? "border-muted/60 text-text"
+                            : "border-transparent hover:bg-hover/60 focus-visible:border-muted/60"
                     )}
                 >
                     {recording ? (
-                        <span className="px-1">Press keys…</span>
+                        <span className="px-1 text-muted">Press keys…</span>
                     ) : bound ? (
                         <ShortcutKeys shortcut={setting.value} />
                     ) : (

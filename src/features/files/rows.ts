@@ -2,12 +2,15 @@ import type { GitFileState } from "@/proto";
 import type { GitMark, GitStatus } from "@/features/git/status";
 import { cn } from "@/lib/cn";
 
+/** Indent per tree level, in px. */
+export const TREE_INDENT = 14;
+
 /** The file panel's rows: the tree's, and the searches'. */
 export const rowClass = (selected: boolean) =>
     cn(
-        "flex h-6 w-full cursor-pointer select-none items-center gap-1.5 rounded-md pr-2 text-xs outline-none",
-        "transition-colors duration-75 focus-visible:ring-1 focus-visible:ring-muted/50",
-        selected ? "bg-hover text-text" : "text-text/85 hover:bg-raised hover:text-text"
+        "flex h-6.5 w-full cursor-pointer select-none items-center gap-1.5 rounded-md pr-1.5 text-[13px] text-text outline-none",
+        "transition-colors duration-150 focus-visible:ring-1 focus-visible:ring-muted/50",
+        selected ? "bg-hover" : "hover:bg-hover/60"
     );
 
 /** A changed entry's name, tinted by its mark. */

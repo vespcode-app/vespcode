@@ -30,7 +30,7 @@ export function Dock() {
         <nav
             aria-label="Dock"
             style={{ width: DOCK_WIDTH }}
-            className="flex h-full shrink-0 flex-col items-center gap-1 pt-2 pb-2"
+            className="flex h-full shrink-0 flex-col items-center gap-1 py-2"
         >
             <DockButton
                 label="Chats"
@@ -54,7 +54,7 @@ export function Dock() {
                 <span className="relative">
                     <QuestionIcon weight={notesOpen ? "fill" : "regular"} className="size-5" />
                     {unseenNotes && (
-                        <span className="absolute -top-px -right-px size-1.5 rounded-full bg-accent" />
+                        <span className="absolute -top-px -right-px size-1.5 rounded-full bg-info ring-2 ring-surface" />
                     )}
                 </span>
             </DockButton>

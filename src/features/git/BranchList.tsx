@@ -110,7 +110,7 @@ export function BranchList({
             />
 
             {!keys.length && (
-                <p className="px-2.5 py-3 text-center text-xs text-muted/75">
+                <p className="px-2 py-3 text-center text-[13px] text-muted">
                     {repo.branches.length ? "No branches match." : "No branches yet."}
                 </p>
             )}
@@ -124,7 +124,7 @@ export function BranchList({
                                 <PlusIcon className="size-3.5 shrink-0 text-muted" />
                                 <span className="flex min-w-0 flex-1 items-baseline gap-1.5">
                                     <span className="min-w-0 truncate">Create {typed}</span>
-                                    <span className="shrink-0 text-[11px] text-muted/75">from {head}</span>
+                                    <span className="shrink-0 text-[11px] text-muted">from {head}</span>
                                 </span>
                             </div>
                         );
@@ -142,15 +142,15 @@ export function BranchList({
                         <div key={name} {...rows.row(name, selected, () => pick(name), disabled)}>
                             <Icon className={cn("size-3.5 shrink-0", selected ? "text-text" : "text-muted")} />
                             <span className="flex min-w-0 flex-1 items-baseline gap-1.5">
-                                <span className="max-w-full shrink-0 truncate font-medium">{name}</span>
+                                <span className="max-w-full shrink-0 truncate">{name}</span>
                                 {detail && <span className={cardRowDetailClassName}>{detail}</span>}
                             </span>
                             <span className={cn(rowMetaClassName, menuFor === name && "hidden")}>
                                 {selected ? (
-                                    <CheckIcon className="size-3" weight="bold" />
+                                    <CheckIcon className="size-3.5 text-text" />
                                 ) : (
                                     branch.committedAt != null && (
-                                        <span className="text-[11px] text-muted/75 tabular-nums">
+                                        <span className="text-[11px] text-muted tabular-nums">
                                             {timeAgo(branch.committedAt, now)}
                                         </span>
                                     )
@@ -195,7 +195,7 @@ export function BranchList({
             </div>
 
             {error && (
-                <p className="mt-1 border-t border-border px-2.5 py-2 text-xs break-words whitespace-pre-wrap text-danger">
+                <p className="-mx-1 mt-1 border-t border-border/80 px-3 py-2 text-xs break-words whitespace-pre-wrap text-danger">
                     {error}
                 </p>
             )}

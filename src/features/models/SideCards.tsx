@@ -10,8 +10,8 @@ import { ROW_PITCH } from "./ModelCard";
  * clips its overflow, placed against the positioner.
  */
 const sideCardClassName = cn(
-    "pointer-events-auto absolute right-full mr-2",
-    "rounded-md border border-border bg-surface p-1 shadow-lg shadow-shadow/40",
+    "pointer-events-auto absolute right-full mr-1.5",
+    "rounded-lg border border-border bg-surface p-1 shadow-lg shadow-shadow/25",
     "transition-opacity duration-150 ease-out starting:opacity-0"
 );
 
@@ -47,9 +47,9 @@ export function HandoffCard({
         <div
             role="group"
             aria-label={`Continue in ${HARNESS_LABELS[harness]}`}
-            className={cn(sideCardClassName, "top-0 w-56")}
+            className={cn(sideCardClassName, "top-0 w-60")}
         >
-            <div className="flex items-center gap-1.5 px-2.5 pt-1.5 pb-1 text-xs text-muted/85">
+            <div className="flex h-7 items-center gap-1.5 px-2 text-xs text-muted">
                 <HarnessMark harness={harness} className="size-3.5 shrink-0" />
                 <span className="min-w-0 truncate">Continue with {model.label}</span>
             </div>
@@ -63,18 +63,19 @@ export function HandoffCard({
                     autoFocus={i === 0}
                     onClick={() => onSelect(mode)}
                     className={cn(
-                        "flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left outline-none select-none",
-                        "text-text hover:bg-hover focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-50"
+                        "flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left outline-none select-none",
+                        "text-text transition-colors duration-150 hover:bg-hover focus-visible:bg-hover",
+                        "disabled:pointer-events-none disabled:opacity-50"
                     )}
                 >
                     <Icon className="size-3.5 shrink-0 text-muted" />
                     <span className="flex min-w-0 flex-col">
-                        <span className="text-xs">{label}</span>
-                        <span className="truncate text-[11px] text-muted/75">{hint}</span>
+                        <span className="text-[13px]">{label}</span>
+                        <span className="truncate text-[11px] text-muted">{hint}</span>
                     </span>
                 </button>
             ))}
-            {blocked && <p className="px-2.5 pt-1 pb-1.5 text-[11px] text-warning">{blocked}</p>}
+            {blocked && <p className="px-2 pt-1 pb-1.5 text-[11px] text-warning">{blocked}</p>}
         </div>
     );
 }
@@ -102,7 +103,7 @@ export function SideCard<T extends string>({
             role="radiogroup"
             aria-label={label}
             style={lift ? { bottom: ROW_PITCH } : undefined}
-            className={cn(sideCardClassName, "bottom-0 w-44")}
+            className={cn(sideCardClassName, "bottom-0 w-40")}
         >
             {options.map((option) => {
                 const checked = option.id === value;
@@ -114,13 +115,13 @@ export function SideCard<T extends string>({
                         aria-checked={checked}
                         onClick={() => onSelect(option.id)}
                         className={cn(
-                            "grid h-8 w-full grid-cols-[1fr_1rem] items-center gap-x-2 rounded-md px-2.5",
-                            "text-left text-xs text-text outline-none select-none",
-                            "hover:bg-hover focus-visible:bg-hover"
+                            "grid h-7 w-full grid-cols-[1fr_0.875rem] items-center gap-x-2 rounded-md px-2",
+                            "text-left text-[13px] text-text outline-none select-none",
+                            "transition-colors duration-150 hover:bg-hover focus-visible:bg-hover"
                         )}
                     >
                         <span>{option.label}</span>
-                        {checked && <CheckIcon className="size-3" weight="bold" />}
+                        {checked && <CheckIcon className="size-3.5" />}
                     </button>
                 );
             })}

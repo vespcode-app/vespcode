@@ -299,9 +299,7 @@ export function ChatView() {
                         <HandoffDivider handoff={topHandoff} />
                     </div>
                 ) : (
-                    <h1 className="mb-8 text-center text-2xl font-medium tracking-tight text-text">
-                        What should we build?
-                    </h1>
+                    <h1 className="mb-6 text-center text-lg font-medium text-text">What should we build?</h1>
                 )}
             </div>
         );
@@ -366,7 +364,7 @@ export function ChatView() {
     // The composer keeps its place in the tree across the layouts, so it
     // stays mounted (focus, caret) while it moves.
     return (
-        // A chat brings its header (h-9) in above this view: the extra foot
+        // A chat brings its header (h-10) in above this view: the extra foot
         // keeps the centred composer where it is without one, so it doesn't
         // jump as the header comes in ahead of the morph. Side by side, the
         // new-chat view has a header too.
@@ -391,7 +389,7 @@ export function ChatView() {
                 setDragging(false);
                 void composerRef.current.attach(Array.from(event.dataTransfer.files));
             }}
-            className={cn("relative flex h-full w-full flex-col", centred && (chat || pane.split ? "pb-25" : "pb-16"))}
+            className={cn("relative flex h-full w-full flex-col", centred && (chat || pane.split ? "pb-26" : "pb-16"))}
         >
             {top}
             {(centred || pendingSetup || !openSpawn || opening) && (
@@ -406,14 +404,14 @@ export function ChatView() {
     );
 }
 
-/** The placeholder turns: each prompt's width (px), then its reply's lines (%). */
+/** The placeholder turns: how many lines each prompt takes, then its reply's lines (%). */
 const SKELETON_TURNS: [prompt: number, reply: number[]][] = [
-    [280, [92, 100, 84, 96, 58]],
-    [190, [100, 88, 95, 71]],
-    [340, [96, 100, 90, 100, 82, 44]]
+    [1, [92, 100, 84, 96, 58]],
+    [2, [100, 88, 95, 71]],
+    [1, [96, 100, 90, 100, 82, 44]]
 ];
 
-/** A chat whose messages haven't come: prompts on the right, replies' lines under them, in the lane. */
+/** A chat whose messages haven't come: prompts as blocks across the lane, replies' lines under them. */
 function TranscriptSkeleton() {
     return (
         <Skeleton.Group
@@ -422,11 +420,14 @@ function TranscriptSkeleton() {
             className="min-h-0 flex-1 overflow-hidden px-6 [scrollbar-gutter:stable_both-edges]"
         >
             <div className={cn(laneClassName, "flex flex-col gap-5 py-6 compact:gap-3 compact:py-4")}>
-                {SKELETON_TURNS.map(([prompt, reply]) => (
-                    <Fragment key={prompt}>
+                {SKELETON_TURNS.map(([prompt, reply], turn) => (
+                    <Fragment key={turn}>
+                        {/* A prompt's block: its lines at 22px (20px compact) and its padding. */}
                         <Skeleton
-                            className="h-9 max-w-[75%] self-end rounded-2xl rounded-br-md compact:h-7"
-                            style={{ width: prompt }}
+                            className={cn(
+                                "w-full rounded-lg",
+                                prompt > 1 ? "h-16 compact:h-14" : "h-[42px] compact:h-9"
+                            )}
                         />
                         <div className="flex flex-col gap-2.5">
                             {reply.map((width, line) => (

@@ -1,4 +1,3 @@
-import type { CSSProperties } from "react";
 import { Collapsible } from "@base-ui/react/collapsible";
 import { CaretRightIcon, TerminalWindowIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/cn";
@@ -46,7 +45,7 @@ export function SubagentAvatar({ state, className }: { state: SubagentPhase; cla
 
 /** A row: a subagent's own, or the one its stack folds into. */
 const rowClassName =
-    "flex w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-left compact:py-1 transition-colors hover:bg-(--row) hover:[--row:color-mix(in_srgb,var(--color-hover)_60%,var(--color-bg))] focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none focus-visible:ring-inset";
+    "flex w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-md px-2 py-1 text-left outline-none transition-colors duration-150 compact:py-0.5 hover:bg-(--row) hover:[--row:color-mix(in_srgb,var(--color-hover)_60%,var(--color-bg))] focus-visible:bg-(--row) focus-visible:[--row:color-mix(in_srgb,var(--color-hover)_60%,var(--color-bg))]";
 
 /** Consecutive subagent spawns: one is a row, more fold into a stack. */
 export function SubagentStack({ parts, streaming }: { parts: ToolPart[]; streaming: boolean }) {
@@ -138,10 +137,10 @@ function Stack({ parts, streaming }: { parts: ToolPart[]; streaming: boolean }) 
             <Collapsible.Trigger className={cn(rowClassName, "group/stack")}>
                 <Pile states={ranked.map((a) => a.state)} />
                 <span className="min-w-0 flex-1">
-                    <span className="block truncate text-xs font-medium text-text">{agents.length} subagents</span>
+                    <span className="block truncate text-[13px] leading-5 text-text">{agents.length} subagents</span>
                     <span
                         className={cn(
-                            "block truncate text-[11px] leading-relaxed",
+                            "block truncate text-xs leading-4",
                             lead.state === "failed" ? "text-danger" : "text-muted"
                         )}
                     >
@@ -163,16 +162,15 @@ function Stack({ parts, streaming }: { parts: ToolPart[]; streaming: boolean }) 
                         {formatElapsed(elapsed, { round: true })}
                     </span>
                 )}
-                <CaretRightIcon className="size-3.5 shrink-0 text-muted/70 transition-[color,rotate] duration-200 group-hover/stack:text-text group-data-panel-open/stack:rotate-90" />
+                <CaretRightIcon className="size-3 shrink-0 text-muted transition-[color,rotate] duration-150 group-hover/stack:text-text group-data-panel-open/stack:rotate-90" />
             </Collapsible.Trigger>
             <Collapsible.Panel className={cn(panelTransition, "group/panel")}>
                 {/* A rail under the pile's first avatar. */}
-                <div className="ml-[19px] flex flex-col border-l border-border pl-2">
-                    {parts.map((part, i) => (
+                <div className="ml-[19px] flex flex-col border-l border-border/80 pl-2">
+                    {parts.map((part) => (
                         <div
                             key={part.id}
-                            style={{ "--stagger": `${Math.min(i, 8) * 22}ms` } as CSSProperties}
-                            className="transition-[opacity,translate] delay-(--stagger) duration-200 ease-out group-data-ending-style/panel:delay-0 group-data-ending-style/panel:opacity-0 group-data-starting-style/panel:-translate-y-1.5 group-data-starting-style/panel:opacity-0 motion-reduce:transition-none"
+                            className="transition-opacity duration-150 ease-out group-data-ending-style/panel:opacity-0 group-data-starting-style/panel:opacity-0 motion-reduce:transition-none"
                         >
                             <SubagentRow part={part} streaming={streaming} />
                         </div>
@@ -208,8 +206,8 @@ function SubagentRow({ part, streaming }: { part: ToolPart; streaming: boolean }
         >
             <SubagentAvatar state={state} />
             <span className="min-w-0 flex-1">
-                <span className="block truncate text-xs font-medium text-text">{title}</span>
-                <span className={cn("block truncate text-[11px] leading-relaxed", failed ? "text-danger" : "text-muted")}>
+                <span className="block truncate text-[13px] leading-5 text-text">{title}</span>
+                <span className={cn("block truncate text-xs leading-4", failed ? "text-danger" : "text-muted")}>
                     {/* Shimmer on a span the text's width, as tool labels do. */}
                     <span className={cn(running && !detail && "shimmer")}>{detail ?? visual.label}</span>
                 </span>
@@ -224,7 +222,7 @@ function SubagentRow({ part, streaming }: { part: ToolPart; streaming: boolean }
                     {formatElapsed(elapsed, { round: true })}
                 </span>
             )}
-            <CaretRightIcon className="size-3.5 shrink-0 text-muted/70 transition-colors group-hover/subagent:text-text" />
+            <CaretRightIcon className="size-3 shrink-0 text-muted transition-colors duration-150 group-hover/subagent:text-text" />
         </button>
     );
 
@@ -274,29 +272,29 @@ function SubagentCard({
     return (
         <div className="flex flex-col gap-2.5">
             <p className="text-[13px] leading-snug font-medium break-words text-text">{title}</p>
-            <div className="flex flex-col gap-1.5 border-t border-border pt-2.5 text-xs">
+            <div className="flex flex-col gap-1.5 border-t border-border/80 pt-2.5 text-xs">
                 <div className="flex min-w-0 items-center gap-2">
                     <span className="flex w-4 shrink-0 justify-center">
                         <HarnessMark harness={harness} className="size-3.5" />
                     </span>
-                    <span className="min-w-0 truncate text-text/85">
+                    <span className="min-w-0 truncate text-text">
                         {named ?? (
                             <>
                                 {HARNESS_LABELS[harness]}
-                                <span className="text-muted/75"> · chat's model</span>
+                                <span className="text-muted"> · chat's model</span>
                             </>
                         )}
                     </span>
                 </div>
                 <div className="flex min-w-0 items-center gap-2">
                     <span className="flex w-4 shrink-0 justify-center">
-                        <span className={cn("size-2 rounded-full", visual.dot)} />
+                        <span className={cn("size-1.5 rounded-full", visual.dot)} />
                     </span>
-                    <span className={cn("min-w-0 flex-1 truncate", state === "failed" ? "text-danger" : "text-text/85")}>
+                    <span className={cn("min-w-0 flex-1 truncate", state === "failed" ? "text-danger" : "text-text")}>
                         {visual.label}
                     </span>
                     {elapsed !== null && (
-                        <span className="shrink-0 text-muted/75 tabular-nums">
+                        <span className="shrink-0 text-muted tabular-nums">
                             {formatElapsed(elapsed, { round: true })}
                         </span>
                     )}

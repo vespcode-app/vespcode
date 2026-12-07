@@ -86,7 +86,7 @@ function SubagentBar({ spawn, streaming }: { spawn: ToolPart; streaming: boolean
     const { state, elapsed } = useSubagent(spawn, streaming);
     const running = state === "running";
     return (
-        <div className="flex min-h-12 items-center gap-3 rounded-[22px] border border-border bg-surface py-2 ps-3 pe-2 text-sm">
+        <div className="flex min-h-12 items-center gap-3 rounded-[10px] border border-border bg-surface py-1.5 ps-3 pe-1.5 text-[13px]">
             <SubagentAvatar state={state} />
             <div className="flex min-w-0 flex-1 flex-col @lg/pane:flex-row @lg/pane:items-center @lg/pane:gap-3">
                 <span className="min-w-0 truncate font-medium text-text">{subagentName(spawn)}</span>
@@ -99,7 +99,7 @@ function SubagentBar({ spawn, streaming }: { spawn: ToolPart; streaming: boolean
                     {elapsed !== null && ` · ${formatElapsed(elapsed, { round: true })}`}
                 </span>
             </div>
-            <Button size="sm" variant="ghost" className="rounded-full" onClick={() => chats.openSubagentDepth(-1)}>
+            <Button size="sm" variant="ghost" onClick={() => chats.openSubagentDepth(-1)}>
                 <ArrowUpLeftIcon className="size-3.5" />
                 Open parent
             </Button>
@@ -110,7 +110,7 @@ function SubagentBar({ spawn, streaming }: { spawn: ToolPart; streaming: boolean
 /** The spawn isn't in the transcript (yet, or any more). */
 function Gone() {
     return (
-        <div className="flex h-full w-full flex-col items-center justify-center gap-3 text-sm text-muted">
+        <div className="flex h-full w-full flex-col items-center justify-center gap-3 text-[13px] text-muted">
             This subagent isn't in the chat.
             <Button size="sm" variant="secondary" onClick={() => chats.openSubagentDepth(0)}>
                 <ArrowUpLeftIcon className="size-3.5" />

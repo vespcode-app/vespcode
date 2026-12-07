@@ -124,48 +124,50 @@ export function FileExplorer({ shown }: { shown: boolean }) {
 
     return (
         <>
-            <div className="flex shrink-0 flex-col gap-1 px-2 pt-2 pb-1">
-                {/* The folder shown, and the tree's actions. */}
-                <div className="flex h-7 min-w-0 items-center gap-0.5 pr-0.5 pl-0.5">
-                    <FolderSwitch root={root} />
-                    <IconButton
-                        label="Search in files"
-                        shortcut="searchInFiles"
-                        aria-pressed={inText}
-                        disabled={!root}
-                        onClick={() => (inText ? files.setMode("names") : files.searchText())}
-                        className={cn(inText && "bg-hover text-text")}
-                    >
-                        <ListMagnifyingGlassIcon className="size-3.5" />
-                    </IconButton>
-                    <IconButton
-                        label={showIgnored ? "Hide ignored files" : "Show ignored files"}
-                        aria-pressed={showIgnored}
-                        disabled={!root}
-                        onClick={files.toggleIgnored}
-                        className={cn(showIgnored && "bg-hover text-text")}
-                    >
-                        {showIgnored ? <EyeIcon className="size-3.5" /> : <EyeSlashIcon className="size-3.5" />}
-                    </IconButton>
-                    <IconButton
-                        label="Collapse folders"
-                        disabled={!root}
-                        onClick={() => files.collapseAll(root)}
-                    >
-                        <CollapseAllIcon className="size-3.5" />
-                    </IconButton>
-                    <IconButton
-                        label="Refresh"
-                        disabled={!root}
-                        onClick={() => {
-                            void refreshFiles(root, { force: true, ignored: showIgnored });
-                            void refreshGitStatus(root);
-                            if (textQuery.text) void searchText(root, textQuery);
-                        }}
-                    >
-                        <ArrowClockwiseIcon className="size-3.5" />
-                    </IconButton>
-                </div>
+            {/* The folder shown, and the tree's actions. */}
+            <div className="flex h-10 min-w-0 shrink-0 items-center gap-0.5 border-b border-border/80 px-2">
+                <FolderSwitch root={root} />
+                <IconButton
+                    label="Search in files"
+                    shortcut="searchInFiles"
+                    aria-pressed={inText}
+                    disabled={!root}
+                    onClick={() => (inText ? files.setMode("names") : files.searchText())}
+                    className={cn("size-7", inText && "bg-hover text-text")}
+                >
+                    <ListMagnifyingGlassIcon className="size-4" />
+                </IconButton>
+                <IconButton
+                    label={showIgnored ? "Hide ignored files" : "Show ignored files"}
+                    aria-pressed={showIgnored}
+                    disabled={!root}
+                    onClick={files.toggleIgnored}
+                    className={cn("size-7", showIgnored && "bg-hover text-text")}
+                >
+                    {showIgnored ? <EyeIcon className="size-4" /> : <EyeSlashIcon className="size-4" />}
+                </IconButton>
+                <IconButton
+                    label="Collapse folders"
+                    disabled={!root}
+                    onClick={() => files.collapseAll(root)}
+                    className="size-7"
+                >
+                    <CollapseAllIcon className="size-4" />
+                </IconButton>
+                <IconButton
+                    label="Refresh"
+                    disabled={!root}
+                    onClick={() => {
+                        void refreshFiles(root, { force: true, ignored: showIgnored });
+                        void refreshGitStatus(root);
+                        if (textQuery.text) void searchText(root, textQuery);
+                    }}
+                    className="size-7"
+                >
+                    <ArrowClockwiseIcon className="size-4" />
+                </IconButton>
+            </div>
+            <div className="shrink-0 p-2">
                 <SearchField
                     ref={inputRef}
                     value={query}
@@ -174,7 +176,13 @@ export function FileExplorer({ shown }: { shown: boolean }) {
                     disabled={!root}
                     placeholder={inText ? "Search in files" : "Search files"}
                     aria-label={inText ? "Search in files" : "Search files"}
-                    className={cn(textQuery.text && regex && text.error && !text.pending && "ring-1 ring-danger/60")}
+                    className={cn(
+                        textQuery.text &&
+                            regex &&
+                            text.error &&
+                            !text.pending &&
+                            "border-danger/60 hover:border-danger/60 focus-within:border-danger/60 focus-within:hover:border-danger/60"
+                    )}
                 >
                     {query && <SearchField.Clear label="Clear search" onClick={() => files.setQuery("")} />}
                     {inText && <SearchToggles value={{ caseSensitive, wholeWord, regex }} onToggle={files.toggleOption} />}

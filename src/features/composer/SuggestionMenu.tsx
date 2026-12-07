@@ -24,8 +24,8 @@ export function SuggestionMenu({
             role="listbox"
             aria-label={label}
             className={cn(
-                "absolute inset-x-0 bottom-full z-20 mb-2 overflow-hidden rounded-xl border border-border bg-surface shadow-lg shadow-shadow/30",
-                "origin-bottom transition-[opacity,scale] duration-150 ease-out starting:scale-95 starting:opacity-0"
+                "absolute inset-x-0 bottom-full z-20 mb-1.5 overflow-hidden rounded-lg border border-border bg-surface shadow-lg shadow-shadow/25",
+                "origin-bottom transition-[opacity,scale] duration-150 ease-out starting:scale-[0.98] starting:opacity-0"
             )}
         >
             <div ref={listRef} className="flex max-h-72 flex-col overflow-y-auto p-1">
@@ -63,7 +63,7 @@ export function SuggestionRow({
                 onPick();
             }}
             className={cn(
-                "flex min-h-8 cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs",
+                "flex h-7 shrink-0 cursor-pointer items-center gap-2 rounded-md px-2 text-[13px]",
                 highlighted && "bg-hover",
                 className
             )}

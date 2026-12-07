@@ -10,12 +10,13 @@ import { SubagentStack } from "./Subagent";
 import { ToolGroup } from "./ToolGroup";
 import { toBlocks, type Block } from "./blocks";
 
-function ErrorChip({ message }: { message: string }) {
+/** An error in a turn: a line in the danger colour, as a step's line is laid out. */
+function ErrorLine({ message }: { message: string }) {
     return (
-        <span className="inline-flex min-h-7 max-w-full items-center gap-1.5 self-start rounded-[9px] border border-danger/25 bg-danger/10 px-2.5 py-1 text-xs text-danger">
-            <WarningCircleIcon className="size-3.5 shrink-0" weight="fill" />
+        <div className="flex min-h-6.5 max-w-full items-start gap-2.5 py-[3px] text-[13px] leading-5 text-danger compact:min-h-5.5 compact:py-px">
+            <WarningCircleIcon className="mt-[3px] size-3.5 shrink-0" />
             <span className="min-w-0 break-words whitespace-pre-wrap">{message}</span>
-        </span>
+        </div>
     );
 }
 
@@ -47,7 +48,7 @@ export function TurnParts({ parts, streaming }: { parts: MessagePart[]; streamin
                     </Markdown>
                 );
             case "error":
-                return <ErrorChip key={part.id} message={part.message} />;
+                return <ErrorLine key={part.id} message={part.message} />;
             case "input":
                 return <InputRecord key={part.id} part={part} />;
             case "compaction":

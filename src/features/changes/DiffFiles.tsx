@@ -12,8 +12,14 @@ import type { Changed } from "./patchFiles";
 
 /*
  * A patch shown a file at a time, as the changes and commit tabs show it:
- * a sticky header per file (a press collapses it) over its diff.
+ * a frame per file, a sticky header (a press collapses it) over its diff.
  */
+
+/** The list the frames sit in (a `Virtualizer`'s content, or the skeleton). */
+export const diffListClassName = "flex flex-col gap-3 p-3";
+
+/** A file's frame. `overflow-clip` rounds its diff without breaking the sticky header. */
+const frameClassName = "overflow-clip rounded-lg border border-border/80";
 
 export function LineCounts({ additions, deletions }: { additions: number; deletions: number }) {
     return (
@@ -53,7 +59,7 @@ export function FileSection({
     const empty = diff.hunks.length === 0;
 
     return (
-        <section className="border-b border-border">
+        <section className={frameClassName}>
             <div
                 role="button"
                 tabIndex={0}
@@ -66,9 +72,12 @@ export function FileSection({
                     onToggle();
                 }}
                 className={cn(
-                    "group/file sticky top-0 z-10 flex h-8 cursor-default items-center gap-1.5 bg-bg pr-1.5 pl-2 text-xs",
-                    "outline-none hover:bg-raised focus-visible:bg-raised",
-                    !collapsed && "border-b border-border"
+                    "group/file sticky top-0 z-10 flex h-9 cursor-default items-center gap-1.5 bg-bg pr-1.5 pl-2.5",
+                    "outline-none transition-colors duration-150",
+                    // Opaque, as the diff scrolls under the header.
+                    "hover:bg-[color-mix(in_srgb,var(--color-hover)_60%,var(--color-bg))]",
+                    "focus-visible:bg-[color-mix(in_srgb,var(--color-hover)_60%,var(--color-bg))]",
+                    !collapsed && "border-b border-border/80"
                 )}
             >
                 <CaretRightIcon
@@ -80,8 +89,8 @@ export function FileSection({
                         delay={600}
                         render={
                             <div className="flex min-w-0 flex-1 items-baseline">
-                                {folder && <span className="min-w-0 truncate text-muted">{folder}</span>}
-                                <span className="shrink-0 font-medium text-text">{name}</span>
+                                {folder && <span className="min-w-0 truncate text-xs text-muted">{folder}</span>}
+                                <span className="shrink-0 text-[13px] text-text">{name}</span>
                             </div>
                         }
                     />
@@ -118,7 +127,7 @@ export function FileSection({
             </div>
             {!collapsed &&
                 (empty ? (
-                    <p className="px-3 py-2.5 text-xs text-muted">
+                    <p className="px-3 py-2.5 text-[13px] text-muted">
                         {diff.type === "rename-pure"
                             ? `Renamed from ${diff.prevName ?? "another path"}, unchanged.`
                             : "A binary file, or only its mode changed."}
@@ -140,11 +149,11 @@ const SKELETON_FILES = [
 /** A patch still being read: a few files' headers over lines; `children` (a commit's header) lead. */
 export function DiffSkeleton({ label, children }: { label: string; children?: ReactNode }) {
     return (
-        <Skeleton.Group label={label} className="min-h-0 flex-1 overflow-hidden">
+        <Skeleton.Group label={label} className={cn("min-h-0 flex-1 overflow-hidden", diffListClassName)}>
             {children}
             {SKELETON_FILES.map((lines, at) => (
-                <section key={at} className="border-b border-border">
-                    <div className="flex h-8 items-center gap-1.5 border-b border-border pr-3 pl-2">
+                <section key={at} className={cn("shrink-0", frameClassName)}>
+                    <div className="flex h-9 items-center gap-1.5 border-b border-border/80 pr-3 pl-2.5">
                         <Skeleton className="size-3 rounded-sm" />
                         <Skeleton className="size-3.5 rounded-sm" />
                         <Skeleton className="h-3 rounded-sm" style={{ width: [128, 196, 152][at % 3] }} />
@@ -171,7 +180,7 @@ export function Centered({ children }: { children: ReactNode }) {
 export function Notice({ icon, children }: { icon: ReactNode; children: ReactNode }) {
     return (
         <Centered>
-            <div className="flex max-w-64 flex-col items-center gap-2 px-4 text-center text-xs">
+            <div className="flex max-w-64 flex-col items-center gap-2 px-4 text-center text-[13px]">
                 <span className="text-muted">{icon}</span>
                 <span>{children}</span>
             </div>

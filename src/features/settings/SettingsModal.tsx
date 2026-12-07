@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react";
+import { CaretRightIcon, MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/cn";
 import { Button, Input, Modal } from "@/ui";
 import { getSettingsPage, SETTINGS_CATEGORIES, SETTINGS_PAGES } from "./pages";
@@ -40,31 +40,35 @@ export function SettingsModal() {
             <Modal.Content
                 size="xl"
                 showCloseButton={false}
-                className="h-[min(38rem,100%)] flex-row gap-0 overflow-hidden p-0"
+                className="h-[min(40rem,100%)] flex-row gap-0 overflow-hidden rounded-lg p-0"
             >
-                <aside className="flex w-52 shrink-0 flex-col border-r border-border bg-bg">
-                    <div className="p-2.5">
+                {/* The nav on the dialog's own surface; its search row lines up with the page's header. */}
+                <aside className="flex w-52 shrink-0 flex-col border-r border-border bg-surface">
+                    <div className="flex h-12 shrink-0 items-center px-2">
                         <SearchInput query={query} onChange={setQuery} />
                     </div>
 
                     <SettingsNav activeId={searching ? null : pageId} onSelect={go} />
                 </aside>
 
-                <div className="flex min-w-0 flex-1 flex-col">
-                    <header className="flex shrink-0 items-center gap-3 px-6 pt-5 pb-4">
-                        <Modal.Title className="min-w-0 flex-1 truncate">
+                <div className="flex min-w-0 flex-1 flex-col bg-bg">
+                    <header className="flex h-12 shrink-0 items-center gap-3 border-b border-border/80 pr-3 pl-8">
+                        <Modal.Title className="min-w-0 flex-1 truncate text-base leading-tight font-medium">
                             {searching ? "Search results" : page.label}
                         </Modal.Title>
                         <Modal.Close
                             aria-label="Close settings"
-                            render={<Button variant="ghost" size="icon-sm" />}
-                            className="-mr-2 text-muted hover:text-text"
+                            render={<Button variant="ghost" size="icon-xs" />}
+                            className="text-muted hover:bg-hover hover:text-text"
                         >
-                            <XIcon />
+                            <XIcon className="size-4" />
                         </Modal.Close>
                     </header>
 
-                    <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto pr-4 pb-6 pl-6 [scrollbar-gutter:stable]">
+                    <div
+                        ref={scroller}
+                        className="min-h-0 flex-1 overflow-y-auto pt-5 pr-6 pb-10 pl-8 [scrollbar-gutter:stable]"
+                    >
                         <SettingsQueryContext.Provider value={query.trim().toLowerCase()}>
                             {searching ? (
                                 <SearchResults onOpenPage={go} />
@@ -83,7 +87,7 @@ export function SettingsModal() {
 
 function SearchInput({ query, onChange }: { query: string; onChange: (query: string) => void }) {
     return (
-        <Input.Group size="xs">
+        <Input.Group size="xs" className="bg-bg">
             <Input.Addon>
                 <MagnifyingGlassIcon />
             </Input.Addon>
@@ -152,18 +156,18 @@ function SettingsNav({
         <nav
             aria-label="Settings pages"
             onKeyDown={onKeyDown}
-            className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-2 pb-2"
+            className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-2 pt-1 pb-2"
         >
             {SETTINGS_CATEGORIES.map((category) => (
                 <div
                     key={category.id}
                     role="group"
                     aria-labelledby={`settings-category-${category.id}`}
-                    className="flex flex-col gap-0.5"
+                    className="flex flex-col gap-px"
                 >
                     <div
                         id={`settings-category-${category.id}`}
-                        className="px-2 pb-1 text-[11px] font-medium text-muted select-none"
+                        className="flex h-6.5 items-center px-2 text-xs font-medium text-muted select-none"
                     >
                         {category.label}
                     </div>
@@ -176,11 +180,11 @@ function SettingsNav({
                                 aria-current={active ? "page" : undefined}
                                 onClick={() => onSelect(id)}
                                 className={cn(
-                                    "flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-xs",
+                                    "flex h-7.5 w-full shrink-0 items-center gap-2 rounded-md px-2 text-left text-[13px] outline-none",
                                     "transition-colors duration-150",
                                     active
                                         ? "bg-hover text-text"
-                                        : "text-muted hover:bg-raised hover:text-text focus-visible:bg-raised"
+                                        : "text-muted hover:bg-hover/60 hover:text-text focus-visible:bg-hover/60 focus-visible:text-text"
                                 )}
                             >
                                 <Icon
@@ -188,7 +192,6 @@ function SettingsNav({
                                         "size-3.5 shrink-0",
                                         active ? "text-text" : "text-muted"
                                     )}
-                                    weight={active ? "fill" : "regular"}
                                 />
                                 <span className="min-w-0 truncate">{label}</span>
                             </button>
@@ -203,19 +206,20 @@ function SettingsNav({
 /** Every page, each filtering its own rows; empty pages and sections hide via `:has()`. */
 function SearchResults({ onOpenPage }: { onOpenPage: (id: SettingsPageId) => void }) {
     return (
-        <div className="flex flex-col gap-8 [&:has([data-setting-row])>[data-no-matches]]:hidden">
+        <div className="flex flex-col gap-10 [&:has([data-setting-row])>[data-no-matches]]:hidden">
             {SETTINGS_PAGES.map(({ id, label, icon: Icon, Component }) => (
                 <div
                     key={id}
-                    className="flex flex-col gap-3 [&:not(:has([data-setting-row]))]:hidden"
+                    className="flex flex-col gap-4 [&:not(:has([data-setting-row]))]:hidden"
                 >
                     <button
                         type="button"
                         onClick={() => onOpenPage(id)}
-                        className="flex w-fit items-center gap-1.5 text-xs font-medium text-muted transition-colors hover:text-text"
+                        className="group/page -mx-2 flex h-7 w-fit items-center gap-2 rounded-md px-2 text-[13px] font-medium text-text outline-none transition-colors duration-150 hover:bg-hover/60 focus-visible:bg-hover/60"
                     >
-                        <Icon className="size-3.5 shrink-0" />
+                        <Icon className="size-3.5 shrink-0 text-muted group-hover/page:text-text" />
                         {label}
+                        <CaretRightIcon className="size-3 shrink-0 text-muted" />
                     </button>
                     <div className="flex flex-col gap-7">
                         <Component />
@@ -224,8 +228,8 @@ function SearchResults({ onOpenPage }: { onOpenPage: (id: SettingsPageId) => voi
             ))}
 
             <div data-no-matches className="flex flex-col items-center gap-2 py-16 text-center">
-                <MagnifyingGlassIcon className="size-6 text-muted" />
-                <p className="text-xs text-muted">No settings match</p>
+                <MagnifyingGlassIcon className="size-5 text-muted" />
+                <p className="text-[13px] text-muted">No settings match</p>
             </div>
         </div>
     );

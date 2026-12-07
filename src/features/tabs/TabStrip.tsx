@@ -75,8 +75,8 @@ export function TabStrip() {
                 ))}
             </div>
             {overflowing && <OverflowMenu hidden={hidden} />}
-            <IconButton label="New chat" shortcut="newTab" onClick={tabs.openNew}>
-                <PlusIcon className="size-3.5" />
+            <IconButton label="New chat" shortcut="newTab" onClick={tabs.openNew} className="size-7">
+                <PlusIcon className="size-4" />
             </IconButton>
             {/* An empty strip to grab the window by. */}
             <div data-tauri-drag-region className="h-full min-w-10 flex-1" />
@@ -216,7 +216,9 @@ function TabItem({
                     className={cn(
                         tabClassName(active),
                         "w-48 min-w-24 gap-2",
-                        onScreen && !active && "bg-raised text-text"
+                        // The shown tab sits on the work plane's colour, outlined.
+                        active && "bg-bg shadow-[inset_0_0_0_1px_var(--color-border)]",
+                        onScreen && !active && "text-text"
                     )}
                 >
                     <TabIcon tab={tab} harness={chat?.config.harness} />

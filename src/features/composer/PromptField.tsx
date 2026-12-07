@@ -153,7 +153,7 @@ const theme = EditorView.theme({
     },
     ".cm-content": { padding: "4px 0", caretColor: "currentColor" },
     ".cm-line": { padding: "0" },
-    ".cm-placeholder": { color: "color-mix(in srgb, var(--color-muted) 75%, transparent)" }
+    ".cm-placeholder": { color: "var(--color-muted)" }
 });
 
 /** The tags in `state`, in order. */

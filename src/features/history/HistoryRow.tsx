@@ -89,10 +89,11 @@ export function HistoryRow({
                 onMouseEnter={() => onRowHover(row.color)}
                 style={{ height: ROW_HEIGHT }}
                 className={cn(
-                    "flex cursor-default items-center bg-(--row-bg) text-xs transition-colors duration-100",
+                    "flex cursor-default items-center bg-(--row-bg) text-[13px] transition-colors duration-150",
+                    // Opaque: the head's ring and the fold button are filled with it.
                     open
                         ? "[--row-bg:var(--color-hover)]"
-                        : "[--row-bg:var(--color-bg)] hover:[--row-bg:var(--color-raised)] data-[popup-open]:[--row-bg:var(--color-raised)]"
+                        : "[--row-bg:var(--color-bg)] hover:[--row-bg:color-mix(in_srgb,var(--color-hover)_60%,var(--color-bg))] data-[popup-open]:[--row-bg:color-mix(in_srgb,var(--color-hover)_60%,var(--color-bg))]"
                 )}
             >
                 <GraphCell
@@ -117,7 +118,7 @@ export function HistoryRow({
                     )}
                 </div>
                 <div
-                    className="flex h-full shrink-0 items-center gap-2 pr-3 text-muted transition-opacity duration-150"
+                    className="flex h-full shrink-0 items-center gap-2 pr-3 text-xs text-muted transition-opacity duration-150"
                     style={{ opacity: faded ? FADED_OPACITY : 1 }}
                 >
                     <Tooltip disableHoverablePopup>
@@ -140,7 +141,7 @@ export function HistoryRow({
                         <Tooltip.Trigger
                             delay={400}
                             render={
-                                <span className="w-8 text-right tabular-nums">
+                                <span className="w-8 text-right text-[11px] tabular-nums">
                                     {at === undefined ? "—" : timeAgo(at, now)}
                                 </span>
                             }

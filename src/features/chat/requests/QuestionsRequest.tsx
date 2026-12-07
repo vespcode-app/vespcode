@@ -25,7 +25,7 @@ function labelsOf(draft: Draft = EMPTY): string[] {
     return custom ? [...draft.picked, custom] : draft.picked;
 }
 
-const optionClassName = "flex w-full shrink-0 gap-2 rounded-lg px-2.5 text-left outline-none transition-colors";
+const optionClassName = "flex w-full shrink-0 gap-2 rounded-md px-2.5 text-left outline-none transition-colors duration-150";
 
 /**
  * The agent's questions, a tab each when there are several. A single-choice
@@ -168,7 +168,7 @@ export function QuestionsRequest({
                                         {selected ? <On className="size-4" weight="fill" /> : <Off className="size-4" />}
                                     </span>
                                     <span className="flex min-w-0 flex-1 flex-col gap-0.5 leading-5 wrap-anywhere">
-                                        <span className={selected ? "text-text" : "text-text/90"}>{option.label}</span>
+                                        <span className="text-text">{option.label}</span>
                                         {option.description && option.description !== option.label && (
                                             <span className="text-xs leading-[17px] text-muted">
                                                 {option.description}

@@ -78,7 +78,7 @@ export function BrowserView({ id }: { id: string }) {
         >
             {tab && <Toolbar tab={tab} />}
             {/* Inset, so the panel's resize edge and the box's rounded corners stay the page's. */}
-            <div className="flex min-h-0 flex-1 px-1.5 pt-0.5 pb-1.5">
+            <div className="flex min-h-0 flex-1 px-2 pt-0.5 pb-2">
                 <div
                     ref={frame}
                     className={cn(
@@ -89,9 +89,9 @@ export function BrowserView({ id }: { id: string }) {
                 >
                     {blank && tab && (
                         <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-6 text-center">
-                            <GlobeIcon className="size-7 text-muted/60" />
-                            <div className="text-[13px] font-medium text-text/80">New tab</div>
-                            <div className="max-w-64 text-xs text-muted">
+                            <GlobeIcon className="size-5 text-muted" />
+                            <div className="text-[13px] font-medium text-text">New tab</div>
+                            <div className="max-w-64 text-[13px] text-muted">
                                 Enter an address or a search above, or ask an agent to open a page here
                             </div>
                         </div>
@@ -114,29 +114,41 @@ export function BrowserView({ id }: { id: string }) {
 function Toolbar({ tab }: { tab: BrowserTab }) {
     const picking = useBrowserStore((s) => s.picking === tab.id);
     return (
-        <div className="relative flex h-9 shrink-0 items-center gap-0.5 px-1.5">
-            <IconButton label="Back" side="top" disabled={!tab.canGoBack} onClick={() => void browserApi.go(tab.id, "back")}>
-                <ArrowLeftIcon className="size-3.5" />
+        <div className="relative flex h-10 shrink-0 items-center gap-0.5 px-2">
+            <IconButton
+                label="Back"
+                side="top"
+                disabled={!tab.canGoBack}
+                onClick={() => void browserApi.go(tab.id, "back")}
+                className="size-7"
+            >
+                <ArrowLeftIcon className="size-4" />
             </IconButton>
             <IconButton
                 label="Forward"
                 side="top"
                 disabled={!tab.canGoForward}
                 onClick={() => void browserApi.go(tab.id, "forward")}
+                className="size-7"
             >
-                <ArrowRightIcon className="size-3.5" />
+                <ArrowRightIcon className="size-4" />
             </IconButton>
             {tab.loading ? (
-                <IconButton label="Stop" side="top" onClick={() => void browserApi.go(tab.id, "stop")}>
-                    <XIcon className="size-3.5" />
+                <IconButton label="Stop" side="top" onClick={() => void browserApi.go(tab.id, "stop")} className="size-7">
+                    <XIcon className="size-4" />
                 </IconButton>
             ) : (
-                <IconButton label="Reload" side="top" onClick={() => void browserApi.go(tab.id, "reload")}>
-                    <ArrowClockwiseIcon className="size-3.5" />
+                <IconButton
+                    label="Reload"
+                    side="top"
+                    onClick={() => void browserApi.go(tab.id, "reload")}
+                    className="size-7"
+                >
+                    <ArrowClockwiseIcon className="size-4" />
                 </IconButton>
             )}
             {picking ? (
-                <div className="mx-1 flex h-6 min-w-0 flex-1 items-center rounded-md bg-raised px-2 text-xs text-muted">
+                <div className={cn(addressClassName, "text-[13px] text-muted")}>
                     <span className="truncate">Click an element in the page, or press Esc there</span>
                 </div>
             ) : (
@@ -149,17 +161,18 @@ function Toolbar({ tab }: { tab: BrowserTab }) {
                 side="top"
                 aria-pressed={picking}
                 onClick={() => void pickElement(tab.id)}
-                className={cn(picking && "bg-hover text-text")}
+                className={cn("size-7", picking && "bg-hover text-text")}
             >
-                <CursorClickIcon className="size-3.5" />
+                <CursorClickIcon className="size-4" />
             </IconButton>
             <IconButton
                 label="Attach a screenshot"
                 tooltip="Attach a screenshot to the prompt"
                 side="top"
                 onClick={() => void attachScreenshot(tab.id)}
+                className="size-7"
             >
-                <CameraIcon className="size-3.5" />
+                <CameraIcon className="size-4" />
             </IconButton>
             <SizeMenu tab={tab} />
             <MoreMenu tab={tab} />
@@ -167,6 +180,12 @@ function Toolbar({ tab }: { tab: BrowserTab }) {
         </div>
     );
 }
+
+/** The address field's box (and the picking hint's in its place). */
+const addressClassName = cn(
+    "mx-1 flex h-7 min-w-0 flex-1 items-center rounded-md border border-border px-2.5",
+    "transition-colors duration-150 hover:border-muted/40 focus-within:border-muted/60 focus-within:hover:border-muted/60"
+);
 
 /** The address field: the page's URL until typed in; Enter loads a URL, a host or a search. */
 function Address({ tab }: { tab: BrowserTab }) {
@@ -188,7 +207,7 @@ function Address({ tab }: { tab: BrowserTab }) {
     }, [blank]);
     return (
         <form
-            className="mx-1 flex h-6 min-w-0 flex-1 items-center rounded-md bg-raised px-2 focus-within:ring-1 focus-within:ring-muted/50"
+            className={addressClassName}
             onSubmit={(event) => {
                 event.preventDefault();
                 const text = (draft ?? tab.url).trim();
@@ -212,7 +231,7 @@ function Address({ tab }: { tab: BrowserTab }) {
                     setDraft(null);
                     event.currentTarget.blur();
                 }}
-                className="h-full min-w-0 flex-1 bg-transparent text-xs text-text outline-none placeholder:text-muted"
+                className="h-full min-w-0 flex-1 bg-transparent text-[13px] text-text outline-none placeholder:text-muted"
             />
         </form>
     );
@@ -240,11 +259,15 @@ function SizeMenu({ tab }: { tab: BrowserTab }) {
                     render={
                         <Menu.Trigger
                             aria-label="Page size"
-                            className={cn(iconButtonClassName, "shrink-0", tab.viewport && "w-auto gap-1 px-1.5 text-[11px] text-text")}
+                            className={cn(
+                                iconButtonClassName,
+                                "size-7 shrink-0",
+                                tab.viewport && "w-auto gap-1.5 px-2 text-[11px] text-text tabular-nums"
+                            )}
                         />
                     }
                 >
-                    <DevicesIcon className="size-3.5" />
+                    <DevicesIcon className="size-4" />
                     {tab.viewport && `${tab.viewport.width}×${tab.viewport.height}`}
                 </Tooltip.Trigger>
                 <Tooltip.Content side="top">Page size</Tooltip.Content>
@@ -286,8 +309,8 @@ function MoreMenu({ tab }: { tab: BrowserTab }) {
     return (
         <Menu>
             <Tooltip>
-                <Tooltip.Trigger render={<Menu.Trigger aria-label="More" className={cn(iconButtonClassName, "shrink-0")} />}>
-                    <DotsThreeIcon className="size-3.5" weight="bold" />
+                <Tooltip.Trigger render={<Menu.Trigger aria-label="More" className={cn(iconButtonClassName, "size-7 shrink-0")} />}>
+                    <DotsThreeIcon className="size-4" weight="bold" />
                 </Tooltip.Trigger>
                 <Tooltip.Content side="top">More</Tooltip.Content>
             </Tooltip>

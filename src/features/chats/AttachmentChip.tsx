@@ -6,8 +6,9 @@ import { formatBytes, isImage, useAttachmentUrl } from "./attachments";
 
 /**
  * A file sent (or about to be sent) with a prompt: an image as a thumbnail,
- * anything else as its icon, name and size. `onRemove` adds a remove button;
- * `onOpen` makes an image clickable (to open it in the viewer).
+ * anything else as a bordered chip with its icon, name and size. `onRemove`
+ * adds a remove button; `onOpen` makes an image clickable (to open it in the
+ * viewer).
  */
 export function AttachmentChip({
     attachment,
@@ -22,14 +23,34 @@ export function AttachmentChip({
 }) {
     const url = useAttachmentUrl(attachment);
     const image = isImage(attachment);
+    const remove = onRemove && (
+        <button
+            type="button"
+            aria-label={`Remove ${attachment.name}`}
+            onClick={onRemove}
+            className={
+                image
+                    ? cn(
+                          "absolute top-1 right-1 inline-flex size-4 items-center justify-center rounded-sm",
+                          "bg-black/70 text-white opacity-0 transition-opacity duration-150 group-hover/chip:opacity-100 focus-visible:opacity-100"
+                      )
+                    : cn(
+                          "-mr-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-sm text-muted outline-none",
+                          "transition-colors duration-150 hover:bg-hover hover:text-text focus-visible:bg-hover focus-visible:text-text"
+                      )
+            }
+        >
+            <XIcon className={image ? "size-2.5" : "size-3"} weight={image ? "bold" : "regular"} />
+        </button>
+    );
     return (
         <Tooltip>
             <Tooltip.Trigger
                 render={
                     <div
                         className={cn(
-                            "group/chip relative flex shrink-0 items-center overflow-hidden rounded-lg border border-border bg-raised",
-                            image ? "size-14" : "h-9 max-w-56 gap-2 pr-2.5 pl-2",
+                            "group/chip relative flex shrink-0 items-center overflow-hidden border border-border bg-bg",
+                            image ? "size-14 rounded-md" : "h-6 max-w-56 gap-1.5 rounded-md px-1.5 text-xs text-muted",
                             className
                         )}
                     >
@@ -40,7 +61,7 @@ export function AttachmentChip({
                                         type="button"
                                         aria-label={`View ${attachment.name}`}
                                         onClick={onOpen}
-                                        className="size-full cursor-zoom-in transition-opacity hover:opacity-85"
+                                        className="size-full cursor-zoom-in transition-opacity duration-150 hover:opacity-85"
                                     >
                                         <img src={url} alt={attachment.name} className="size-full object-cover" />
                                     </button>
@@ -52,26 +73,14 @@ export function AttachmentChip({
                             )
                         ) : (
                             <>
-                                <FileIcon name={attachment.name} className="size-4 shrink-0" />
-                                <span className="flex min-w-0 flex-col leading-tight">
-                                    <span className="truncate text-xs text-text">{attachment.name}</span>
-                                    <span className="text-[10px] text-muted/85">{formatBytes(attachment.size)}</span>
+                                <FileIcon name={attachment.name} className="size-3.5 shrink-0" />
+                                <span className="min-w-0 truncate">{attachment.name}</span>
+                                <span className="shrink-0 text-[11px] tabular-nums opacity-70">
+                                    {formatBytes(attachment.size)}
                                 </span>
                             </>
                         )}
-                        {onRemove && (
-                            <button
-                                type="button"
-                                aria-label={`Remove ${attachment.name}`}
-                                onClick={onRemove}
-                                className={cn(
-                                    "absolute top-0.5 right-0.5 inline-flex size-4 items-center justify-center rounded-full",
-                                    "bg-black/70 text-white opacity-0 transition-opacity group-hover/chip:opacity-100 focus-visible:opacity-100"
-                                )}
-                            >
-                                <XIcon className="size-2.5" weight="bold" />
-                            </button>
-                        )}
+                        {remove}
                     </div>
                 }
             />

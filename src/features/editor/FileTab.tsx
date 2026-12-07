@@ -120,7 +120,7 @@ export function FileTab({ id, cwd, path }: { id: string; cwd: string; path: stri
                 <Notice icon={<WarningIcon className="size-5 text-warning" />}>{doc.error}</Notice>
             ) : doc.file?.text == null ? (
                 <Notice
-                    icon={<FileIcon name={path} className="size-6 opacity-70" />}
+                    icon={<FileIcon name={path} className="size-5 opacity-70" />}
                     action={
                         <Button variant="outline" size="xs" onClick={() => void openElsewhere(cwd, path)}>
                             <ArrowSquareOutIcon />
@@ -185,14 +185,14 @@ function Toolbar({
     const readOnly = text ? doc?.file?.readOnly : null;
 
     return (
-        <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border pr-1.5 pl-3">
-            <FileIcon name={name} className="mr-0.5 size-3.5" />
+        <div className="flex h-10 shrink-0 items-center gap-1 border-b border-border/80 pr-2 pl-3">
+            <FileIcon name={name} className="mr-1 size-3.5" />
             <Tooltip>
                 <Tooltip.Trigger
                     render={
-                        <div className="flex min-w-0 flex-1 items-baseline text-xs">
-                            {folder && <span className="min-w-0 truncate text-muted">{folder}</span>}
-                            <span className="shrink-0 font-medium text-text">{name}</span>
+                        <div className="flex min-w-0 flex-1 items-baseline">
+                            {folder && <span className="min-w-0 truncate text-xs text-muted">{folder}</span>}
+                            <span className="shrink-0 text-[13px] font-medium text-text">{name}</span>
                         </div>
                     }
                 />
@@ -205,7 +205,7 @@ function Toolbar({
                 <Tooltip>
                     <Tooltip.Trigger
                         render={
-                            <span className="flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-muted">
+                            <span className="flex shrink-0 items-center gap-1 px-1 text-[11px] text-muted">
                                 <LockSimpleIcon className="size-3" />
                                 Read-only
                             </span>
@@ -220,8 +220,9 @@ function Toolbar({
                     <IconButton
                         label={doc.preview ? "Edit Markdown" : "Preview Markdown"}
                         onClick={() => togglePreview(id)}
+                        className="size-7"
                     >
-                        {doc.preview ? <CodeIcon className="size-3.5" /> : <EyeIcon className="size-3.5" />}
+                        {doc.preview ? <CodeIcon className="size-4" /> : <EyeIcon className="size-4" />}
                     </IconButton>
                 )}
                 {text && !(isMarkdown(path) && doc?.preview) && (
@@ -229,21 +230,21 @@ function Toolbar({
                         label={wrap ? "Don't wrap lines" : "Wrap lines"}
                         aria-pressed={wrap}
                         onClick={toggleWrap}
-                        className={cn(wrap && "bg-hover text-text")}
+                        className={cn("size-7", wrap && "bg-hover text-text")}
                     >
-                        <TextAlignLeftIcon className="size-3.5" />
+                        <TextAlignLeftIcon className="size-4" />
                     </IconButton>
                 )}
                 {isHtml(path) && doc?.phase === "ready" && doc.status?.kind !== "deleted" && (
-                    <IconButton label="Open in browser" onClick={() => void openInBrowser(id, cwd, path)}>
-                        <GlobeIcon className="size-3.5" />
+                    <IconButton label="Open in browser" onClick={() => void openInBrowser(id, cwd, path)} className="size-7">
+                        <GlobeIcon className="size-4" />
                     </IconButton>
                 )}
-                <IconButton label="Show in file tree" onClick={() => revealInTree(cwd, path)}>
-                    <FolderTreeIcon className="size-3.5" />
+                <IconButton label="Show in file tree" onClick={() => revealInTree(cwd, path)} className="size-7">
+                    <FolderTreeIcon className="size-4" />
                 </IconButton>
-                <IconButton label="Open in default app" onClick={() => void openElsewhere(cwd, path)}>
-                    <ArrowSquareOutIcon className="size-3.5" />
+                <IconButton label="Open in default app" onClick={() => void openElsewhere(cwd, path)} className="size-7">
+                    <ArrowSquareOutIcon className="size-4" />
                 </IconButton>
             </div>
         </div>
@@ -270,7 +271,7 @@ function StatusLabel({ id, doc }: { id: string; doc: Doc }) {
                         type="button"
                         onClick={() => status.kind === "saveFailed" && void save(id)}
                         className={cn(
-                            "shrink-0 rounded-md px-1.5 py-0.5 text-[11px] outline-none hover:bg-hover",
+                            "h-6 shrink-0 rounded-md px-1.5 text-[11px] outline-none transition-colors duration-150 hover:bg-hover",
                             tone
                         )}
                     >
@@ -293,12 +294,7 @@ function Banner({
     tone?: "warning" | "danger";
 }) {
     return (
-        <div
-            className={cn(
-                "flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2 text-xs text-text",
-                tone === "danger" ? "border-danger/25 bg-danger/8" : "border-warning/25 bg-warning/8"
-            )}
-        >
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border/80 py-1.5 pr-2 pl-3 text-xs text-text">
             <WarningIcon className={cn("size-3.5 shrink-0", tone === "danger" ? "text-danger" : "text-warning")} />
             <span className="min-w-0 flex-1">{children}</span>
             <span className="flex shrink-0 gap-1.5">{actions}</span>
@@ -366,7 +362,7 @@ function Banners({ id, doc }: { id: string; doc: Doc }) {
 
 function Notice({ children, icon, action }: { children: ReactNode; icon?: ReactNode; action?: ReactNode }) {
     return (
-        <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center text-xs text-muted">
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center text-[13px] text-muted">
             {icon}
             <p className="max-w-64">{children}</p>
             {action}
@@ -425,7 +421,7 @@ function ImagePreview({ cwd, path, type }: { cwd: string; path: string; type: st
                             height: event.currentTarget.naturalHeight
                         })
                     }
-                    className="checkerboard max-h-full max-w-full rounded-sm object-contain shadow-sm shadow-shadow/20"
+                    className="checkerboard max-h-full max-w-full rounded-sm object-contain ring-1 ring-border/60"
                 />
             </div>
             {size && (

@@ -7,7 +7,7 @@ import { closeTabOnShortcut } from "@/features/panel-tabs/keys";
 import { cn } from "@/lib/cn";
 import { holdLoading } from "@/lib/devLoading";
 import { CollapseAllIcon, IconButton, Tooltip } from "@/ui";
-import { DiffSkeleton, FileSection, LineCounts, Notice } from "./DiffFiles";
+import { diffListClassName, DiffSkeleton, FileSection, LineCounts, Notice } from "./DiffFiles";
 import { lineTotals, parsePatch, useCollapsedFiles, type Changed } from "./patchFiles";
 import { RevertTurnDialog } from "./RevertTurnDialog";
 import { useTurnChanges, type RevertRequest } from "./turn";
@@ -106,7 +106,7 @@ function ChangesView({
         body = <Notice icon={<GitDiffIcon className="size-5" />}>{empty}</Notice>;
     } else {
         body = (
-            <Virtualizer className="min-h-0 flex-1 overflow-y-auto">
+            <Virtualizer className="min-h-0 flex-1 overflow-y-auto" contentClassName={diffListClassName}>
                 {files.map((file) => (
                     <FileSection
                         key={file.diff.name}
@@ -118,7 +118,7 @@ function ChangesView({
                     />
                 ))}
                 {!!changes?.skipped && (
-                    <p className="px-3 py-3 text-xs text-muted">
+                    <p className="px-1 text-xs text-muted">
                         {changes.skipped} untracked {changes.skipped === 1 ? "file isn't" : "files aren't"} shown
                         (too many, or too big).
                     </p>
@@ -174,9 +174,9 @@ function Toolbar({
     const count = `${files.length} ${files.length === 1 ? "file" : "files"} changed`;
 
     return (
-        <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border pr-1.5 pl-3">
-            <div className="flex min-w-0 flex-1 items-center gap-2 text-xs">
-                <span className="truncate font-medium text-text">
+        <div className="flex h-10 shrink-0 items-center gap-1 border-b border-border/80 pr-2 pl-3">
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+                <span className="truncate text-[13px] font-medium text-text">
                     {files.length === 0 ? (turn ? "Last turn" : "Changes") : turn ? `${count} last turn` : count}
                 </span>
                 {files.length > 0 && <LineCounts additions={additions} deletions={deletions} />}
@@ -193,19 +193,21 @@ function Toolbar({
                         label="Undo the turn's changes"
                         disabled={!onRevert || files.length === 0}
                         onClick={onRevert}
+                        className="size-7"
                     >
-                        <ArrowUUpLeftIcon className="size-3.5" />
+                        <ArrowUUpLeftIcon className="size-4" />
                     </IconButton>
                 )}
                 <IconButton
                     label={allCollapsed ? "Expand all" : "Collapse all"}
                     disabled={files.length === 0}
                     onClick={onToggleAll}
+                    className="size-7"
                 >
-                    <CollapseAllIcon className="size-3.5" />
+                    <CollapseAllIcon className="size-4" />
                 </IconButton>
-                <IconButton label="Refresh" onClick={onRefresh}>
-                    <ArrowClockwiseIcon className={cn("size-3.5", loading && "animate-spin")} />
+                <IconButton label="Refresh" onClick={onRefresh} className="size-7">
+                    <ArrowClockwiseIcon className={cn("size-4", loading && "animate-spin")} />
                 </IconButton>
             </div>
         </div>

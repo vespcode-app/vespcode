@@ -25,7 +25,7 @@ export function ChatHeader() {
     const canSplit = useCanSplit(pane.tabId);
     if (!chat && !pane.split) return null;
     return (
-        <header className="flex h-9 min-w-0 shrink-0 items-center gap-1.5 pr-2 pl-3">
+        <header className="flex h-10 min-w-0 shrink-0 items-center gap-1 border-b border-border/80 pr-2 pl-3">
             <div
                 className={cn(
                     "flex min-w-0 flex-1 items-center gap-1.5 transition-opacity duration-150",
@@ -37,19 +37,19 @@ export function ChatHeader() {
                 ) : (
                     <>
                         <NotePencilIcon className="size-3.5 shrink-0 text-muted" />
-                        <h1 className="truncate text-[13px] text-text">{UNTITLED}</h1>
+                        <h1 className="truncate text-[13px] font-medium text-text">{UNTITLED}</h1>
                     </>
                 )}
             </div>
             <div className="flex shrink-0 items-center gap-0.5">
                 {canSplit && (
-                    <IconButton label="Split" shortcut="splitChat" onClick={tabs.split}>
+                    <IconButton label="Split" shortcut="splitChat" onClick={tabs.split} className="size-7">
                         <SquareSplitHorizontalIcon className="size-4" />
                     </IconButton>
                 )}
                 {pane.split && (
-                    <IconButton label="Close pane" onClick={() => tabs.unsplit(pane.tabId)}>
-                        <XIcon className="size-3.5" />
+                    <IconButton label="Close pane" onClick={() => tabs.unsplit(pane.tabId)} className="size-7">
+                        <XIcon className="size-4" />
                     </IconButton>
                 )}
             </div>
@@ -77,16 +77,16 @@ function Crumbs({ chat, path }: { chat: Chat; path: string[] }) {
                         key={depth}
                         className={cn("flex min-w-0 items-center gap-1.5 text-[13px]", !last && "max-w-[40%] shrink")}
                     >
-                        {depth > 0 && <span className="shrink-0 text-muted/60">/</span>}
+                        {depth > 0 && <span className="shrink-0 text-muted opacity-50">/</span>}
                         {last && depth === 0 ? (
                             <TitleMenu chat={chat} title={name} />
                         ) : last ? (
-                            <h1 className="truncate text-text">{name}</h1>
+                            <h1 className="truncate font-medium text-text">{name}</h1>
                         ) : (
                             <button
                                 type="button"
                                 onClick={() => chats.openSubagentDepth(depth)}
-                                className="cursor-pointer truncate text-muted transition-colors hover:text-text"
+                                className="cursor-pointer truncate rounded-sm text-muted outline-none transition-colors duration-150 hover:text-text focus-visible:text-text"
                             >
                                 {name}
                             </button>
@@ -107,7 +107,7 @@ function TitleMenu({ chat, title }: { chat: Chat; title: string }) {
     return (
         <>
             {renaming ? (
-                <span className="-mx-1.5 flex h-6 min-w-0 items-center gap-1.5 rounded-md bg-raised px-1.5 ring-1 ring-border">
+                <span className="-mx-1.5 flex h-7 min-w-0 items-center gap-2 rounded-md border border-muted/60 px-1.5">
                     <HarnessMark harness={chat.config.harness} className="size-3.5 shrink-0" />
                     <TitleField key={chat.id} chat={chat} onDone={() => setRenaming(false)} />
                 </span>
@@ -116,13 +116,13 @@ function TitleMenu({ chat, title }: { chat: Chat; title: string }) {
                     <Menu.Trigger
                         aria-label={`Options for ${title}`}
                         className={cn(
-                            "-mx-1.5 flex h-6 min-w-0 cursor-pointer items-center gap-1.5 rounded-md px-1.5 text-text outline-none",
-                            "transition-colors hover:bg-hover focus-visible:bg-hover data-[popup-open]:bg-hover"
+                            "-mx-1.5 flex h-7 min-w-0 cursor-pointer items-center gap-2 rounded-md px-1.5 text-text outline-none",
+                            "transition-colors duration-150 hover:bg-hover focus-visible:bg-hover data-[popup-open]:bg-hover"
                         )}
                     >
                         <HarnessMark harness={chat.config.harness} className="size-3.5 shrink-0" />
-                        <h1 className="truncate">{title}</h1>
-                        <CaretDownIcon className="-ml-0.5 size-3 shrink-0 text-muted" weight="bold" />
+                        <h1 className="truncate font-medium">{title}</h1>
+                        <CaretDownIcon className="-ml-1 size-3 shrink-0 text-muted" />
                     </Menu.Trigger>
                     <Menu.Content finalFocus={finalFocus} className="w-48 min-w-0">
                         <ChatMenuItems
@@ -147,7 +147,7 @@ function TitleField({ chat, onDone }: { chat: Chat; onDone: () => void }) {
     return (
         <input
             {...inputProps}
-            className="w-72 min-w-0 bg-transparent text-[13px] text-text outline-none placeholder:text-muted/75"
+            className="w-72 min-w-0 bg-transparent text-[13px] font-medium text-text outline-none placeholder:text-muted"
         />
     );
 }

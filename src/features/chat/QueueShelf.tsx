@@ -116,7 +116,7 @@ export function QueueShelf({
                             >
                                 {open ? "Show less" : `${queued.length - 1} more`}
                                 <CaretDownIcon
-                                    className={cn("size-2.5 transition-transform duration-200", open && "rotate-180")}
+                                    className={cn("size-3 transition-transform duration-150", open && "rotate-180")}
                                 />
                             </button>
                         )}

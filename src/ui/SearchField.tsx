@@ -18,7 +18,8 @@ export function SearchField({ className, children, ...props }: SearchFieldProps)
     return (
         <label
             className={cn(
-                "flex h-7 min-w-0 cursor-text items-center gap-1.5 rounded-md bg-raised px-2 transition-colors hover:bg-hover",
+                "flex h-7 min-w-0 cursor-text items-center gap-2 rounded-md border border-border px-2 transition-colors duration-150",
+                "hover:border-muted/40 focus-within:border-muted/60 focus-within:hover:border-muted/60",
                 className
             )}
         >
@@ -28,7 +29,7 @@ export function SearchField({ className, children, ...props }: SearchFieldProps)
                 spellCheck={false}
                 autoComplete="off"
                 {...props}
-                className="min-w-0 flex-1 bg-transparent text-xs text-text outline-none placeholder:text-muted"
+                className="min-w-0 flex-1 bg-transparent text-[13px] text-text outline-none placeholder:text-muted"
             />
             {children}
         </label>

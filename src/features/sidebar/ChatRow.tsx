@@ -24,7 +24,7 @@ import { tabs, useRoomBeside } from "@/features/tabs/store";
 import { cn } from "@/lib/cn";
 import { timeAgo, useMinuteClock } from "@/lib/time";
 import type { Chat } from "@/proto";
-import { ContextMenu, Menu, Tooltip } from "@/ui";
+import { ContextMenu, Menu, Spinner, Tooltip } from "@/ui";
 import { ChatCard } from "./ChatCard";
 import { useChatRename, useKeepFocus } from "./rename";
 import { ROW_ACTION, rowClassName, warn } from "./rows";
@@ -39,9 +39,8 @@ export const CARD_DWELL = 300;
 
 /**
  * One chat in the sidebar: its provider's mark, its title (a split after it
- * for a fork, a pin when pinned), then "Needs you" while it waits on the user, else the time
- * since its last activity, with a dot while it has unread replies. The title
- * shimmers while it works. Idle chats are dimmed, so the others stand out.
+ * for a fork), then what it's doing (`RowStatus`). The row is muted; a chat
+ * with unread replies or waiting on the user lifts its title.
  * The "⋯" button (on hover, over the status) and a right-click open the
  * same menu: Open in new tab or beside, Rename (in place), Pin, Archive, Delete. A
  * click shows it in the shown tab; with Ctrl/Cmd, or the middle button, it
@@ -122,29 +121,26 @@ export function ChatRow({
                             aria-current={active ? "page" : undefined}
                             className={cn(
                                 rowClassName(active),
-                                // Idle chats step back; the open one and those doing something don't.
-                                !active && (status === "idle" ? "text-text/70" : "text-text"),
-                                nested && "pl-6",
-                                "group-has-[[data-popup-open]]/chat:bg-raised"
+                                nested && "pl-6.5",
+                                !active && "group-has-[[data-popup-open]]/chat:bg-hover/60"
                             )}
                         >
                             <span
                                 className={cn(
-                                    "flex w-4 shrink-0 justify-center",
+                                    "flex w-3.5 shrink-0 justify-center",
                                     // The fold's caret takes its place.
                                     fold && "group-hover/chat:invisible group-has-[[data-fold]:focus-visible]/chat:invisible"
                                 )}
                             >
-                                <HarnessMark harness={chat.config.harness} className="size-3 shrink-0" />
+                                <HarnessMark harness={chat.config.harness} className="size-3.5 shrink-0" />
                             </span>
                             <span className="flex min-w-0 flex-1 items-center gap-1.5">
                                 <span
                                     className={cn(
                                         "min-w-0 truncate",
-                                        !chat.title && "text-muted",
-                                        status === "unread" && "font-medium",
-                                        // Light sweeps across a dimmed title while it works.
-                                        status === "working" && "shimmer text-muted"
+                                        // What wants a look lifts its title; the rest of the row stays muted.
+                                        (status === "unread" || status === "asking") && "text-text",
+                                        !chat.title && "text-muted"
                                     )}
                                 >
                                     {title}
@@ -153,21 +149,13 @@ export function ChatRow({
                                     <ArrowsSplitIcon
                                         role="img"
                                         aria-label="Fork"
-                                        className="size-3 shrink-0 text-muted/75"
-                                    />
-                                )}
-                                {chat.pinnedAt != null && (
-                                    <PushPinIcon
-                                        weight="fill"
-                                        role="img"
-                                        aria-label="Pinned"
-                                        className="size-2.5 shrink-0 text-muted/75"
+                                        className="size-3 shrink-0 text-muted"
                                     />
                                 )}
                                 {tucked > 0 && (
                                     <span
                                         title={`${tucked} hidden ${tucked === 1 ? "chat" : "chats"}`}
-                                        className="flex shrink-0 items-center gap-1 text-[11px] text-muted/75 tabular-nums"
+                                        className="flex shrink-0 items-center gap-1 text-[11px] text-muted tabular-nums"
                                     >
                                         +{tucked}
                                         {tuckedStatuses.map((s) => (
@@ -183,7 +171,7 @@ export function ChatRow({
                             </span>
                             <span
                                 className={cn(
-                                    "flex min-w-7 shrink-0 items-center justify-end gap-1.5 text-[11px]",
+                                    "flex min-w-5 shrink-0 items-center justify-end gap-1.5 text-[11px] text-muted tabular-nums",
                                     "group-hover/chat:invisible group-has-[[data-popup-open]]/chat:invisible"
                                 )}
                             >
@@ -202,13 +190,10 @@ export function ChatRow({
                             className={cn(
                                 ROW_ACTION,
                                 // Over the provider's mark.
-                                "left-1.5 group-hover/chat:opacity-100"
+                                "left-1.25 size-5 group-hover/chat:opacity-100"
                             )}
                         >
-                            <CaretRightIcon
-                                weight="bold"
-                                className={cn("size-2.5 transition-transform duration-150", !folded && "rotate-90")}
-                            />
+                            <CaretRightIcon className={cn("size-3", !folded && "rotate-90")} />
                         </button>
                     )}
 
@@ -219,8 +204,7 @@ export function ChatRow({
                                 className={cn(
                                     ROW_ACTION,
                                     // Over the status, which hides on hover.
-                                    "right-1.5 group-hover/chat:opacity-100",
-                                    "data-[popup-open]:bg-border data-[popup-open]:text-text data-[popup-open]:opacity-100"
+                                    "right-1 group-hover/chat:opacity-100"
                                 )}
                             >
                                 <DotsThreeIcon className="size-3.5" weight="bold" />
@@ -259,36 +243,48 @@ export function ChatRow({
 }
 
 /**
- * A row's right end: what the chat is doing, else when it was last active;
- * a pencil in that place while an unsent prompt waits in its composer.
+ * A row's right end: "Needs you" while the chat waits on the user, a spinner
+ * while it works, else when it was last active, after a dot while it has
+ * unread replies; a pencil in the time's place while an unsent prompt waits
+ * in its composer. A pinned chat's pin leads it.
  */
 function RowStatus({ chat, status }: { chat: Chat; status: ChatStatus }) {
     const now = useMinuteClock();
     const drafted = useHasDraft(chat.id);
     const shown = useChatsStore((s) => s.activeChatId === chat.id);
+    const pin = chat.pinnedAt != null && (
+        <PushPinIcon role="img" aria-label="Pinned" className="size-3 shrink-0 opacity-70" />
+    );
     if (status === "asking") {
         return (
             <>
-                <span className={cn("size-1.5 rounded-full", STATUS.asking.className)} />
-                <span className="font-medium text-warning">{STATUS.asking.label}</span>
+                {pin}
+                <span className="text-warning">{STATUS.asking.label}</span>
+            </>
+        );
+    }
+    if (status === "working") {
+        return (
+            <>
+                {pin}
+                <Spinner size="xs" role="img" label={STATUS.working.label} />
             </>
         );
     }
     return (
         <>
+            {pin}
             {status === "unread" && (
                 <span
                     role="img"
                     aria-label={STATUS.unread.label}
-                    className={cn("size-1.5 rounded-full", STATUS.unread.className)}
+                    className={cn("size-1.5 shrink-0 rounded-full", STATUS.unread.className)}
                 />
             )}
             {drafted && !shown ? (
-                <NotePencilIcon role="img" aria-label="Draft" className="size-3 text-muted" />
+                <NotePencilIcon role="img" aria-label="Draft" className="size-3 shrink-0" />
             ) : (
-                <span className={cn("tabular-nums", status === "unread" ? "text-text/85" : "text-muted/75")}>
-                    {timeAgo(activity(chat), now)}
-                </span>
+                <span>{timeAgo(activity(chat), now)}</span>
             )}
         </>
     );
@@ -370,16 +366,18 @@ function RenameField({ chat, nested, onDone }: { chat: Chat; nested: boolean; on
     return (
         <div
             className={cn(
-                "flex h-7 items-center gap-2 rounded-md bg-raised pr-1.5 pl-2 ring-1 ring-border",
-                nested && "pl-6"
+                // The border takes a pixel: the mark and title stay where the row has them.
+                "flex h-7.5 items-center gap-2 rounded-md border border-border bg-bg pr-[7px] pl-[7px]",
+                "transition-colors duration-150 focus-within:border-muted/60",
+                nested && "pl-[25px]"
             )}
         >
-            <span className="flex w-4 shrink-0 justify-center">
-                <HarnessMark harness={chat.config.harness} className="size-3 shrink-0" />
+            <span className="flex w-3.5 shrink-0 justify-center">
+                <HarnessMark harness={chat.config.harness} className="size-3.5 shrink-0" />
             </span>
             <input
                 {...inputProps}
-                className="min-w-0 flex-1 bg-transparent text-xs text-text outline-none placeholder:text-muted/75"
+                className="min-w-0 flex-1 bg-transparent text-[13px] text-text outline-none placeholder:text-muted"
             />
         </div>
     );

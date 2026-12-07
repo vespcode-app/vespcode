@@ -8,7 +8,7 @@ import { withBase } from "./classNames";
 // the border so their inset roughly matches the vertical one, like Input.Group.
 const inputSizes = {
     xs: "h-7 gap-1.5 px-2 text-xs [&_svg:not([class*='size-'])]:size-3.5 [&_button]:size-5 [&>[data-slot=autocomplete-actions]]:-mr-1.5",
-    sm: "h-8 gap-2 px-2.5 text-xs [&_svg:not([class*='size-'])]:size-3.5 [&_button]:size-6 [&>[data-slot=autocomplete-actions]]:-mr-2",
+    sm: "h-8 gap-2 px-2.5 text-[13px] [&_svg:not([class*='size-'])]:size-3.5 [&_button]:size-6 [&>[data-slot=autocomplete-actions]]:-mr-2",
     md: "h-9 gap-2 px-3 text-[13px] [&_svg:not([class*='size-'])]:size-4 [&_button]:size-7 [&>[data-slot=autocomplete-actions]]:-mr-2.5",
     lg: "h-10 gap-2 px-3.5 text-sm [&_svg:not([class*='size-'])]:size-4.5 [&_button]:size-7 [&>[data-slot=autocomplete-actions]]:-mr-2.5",
     xl: "h-11 gap-2.5 px-4 text-base [&_svg:not([class*='size-'])]:size-5 [&_button]:size-8 [&>[data-slot=autocomplete-actions]]:-mr-3",
@@ -21,7 +21,7 @@ const SizeContext = createContext<AutocompleteSize>("sm");
 
 const itemSizes = {
     xs: "py-1 text-xs",
-    sm: "py-1.5 text-xs",
+    sm: "py-1.5 text-[13px]",
     md: "py-1.5 text-[13px]",
     lg: "py-2 text-sm",
     xl: "py-2 text-base",
@@ -151,10 +151,10 @@ function AutocompleteContent({
                 <AutocompletePrimitive.Popup
                     className={withBase(
                         cn(
-                            "flex max-h-[min(20rem,var(--available-height))] w-(--anchor-width) max-w-(--available-width) flex-col overflow-hidden rounded-md border border-border bg-raised text-text shadow-lg shadow-shadow/40 outline-none",
+                            "flex max-h-[min(20rem,var(--available-height))] w-(--anchor-width) max-w-(--available-width) flex-col overflow-hidden rounded-lg border border-border bg-surface text-text shadow-lg shadow-shadow/25 outline-none",
                             "origin-(--transform-origin) transition-[opacity,scale] duration-150 ease-out",
-                            "data-starting-style:scale-95 data-starting-style:opacity-0",
-                            "data-ending-style:scale-95 data-ending-style:opacity-0",
+                            "data-starting-style:scale-98 data-starting-style:opacity-0",
+                            "data-ending-style:scale-98 data-ending-style:opacity-0",
                         ),
                         className,
                     )}
@@ -179,7 +179,7 @@ function AutocompleteItem({ className, ...props }: AutocompletePrimitive.Item.Pr
         <AutocompletePrimitive.Item
             className={withBase(
                 cn(
-                    "flex cursor-pointer items-center gap-2 rounded-sm px-2.5 text-text outline-none select-none",
+                    "flex cursor-pointer items-center gap-2 rounded-md px-2 text-text outline-none select-none",
                     "data-highlighted:bg-hover data-disabled:pointer-events-none data-disabled:opacity-50",
                     "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5 [&_svg:not([class*='text-'])]:text-muted",
                     itemSizes[size],
@@ -203,7 +203,7 @@ function AutocompleteLabel({ className, ...props }: AutocompletePrimitive.GroupL
 
 function AutocompleteSeparator({ className, ...props }: AutocompletePrimitive.Separator.Props) {
     return (
-        <AutocompletePrimitive.Separator className={withBase("-mx-1 my-1 h-px bg-border", className)} {...props} />
+        <AutocompletePrimitive.Separator className={withBase("-mx-1 my-1 h-px bg-border/60", className)} {...props} />
     );
 }
 

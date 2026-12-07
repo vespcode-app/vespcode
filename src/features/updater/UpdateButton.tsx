@@ -47,7 +47,7 @@ export function UpdateButton({ side }: { side: "left" | "right" }) {
                 aria-disabled={working}
                 className={cn(
                     "size-8",
-                    failed ? "text-danger hover:text-danger" : "text-accent hover:text-accent",
+                    failed ? "text-danger hover:text-danger" : "text-info hover:text-info",
                     working && "cursor-default"
                 )}
             >
@@ -56,7 +56,7 @@ export function UpdateButton({ side }: { side: "left" | "right" }) {
                 ) : failed ? (
                     <WarningCircleIcon className="size-5" />
                 ) : (
-                    <ArrowCircleUpIcon className="size-5" weight="fill" />
+                    <ArrowCircleUpIcon className="size-5" />
                 )}
             </IconButton>
             <UpdateDialog open={confirming} onClose={() => setConfirming(false)} />

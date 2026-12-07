@@ -25,14 +25,18 @@ function ControlButton({ label, className, ...props }: ComponentProps<"button"> 
             type="button"
             aria-label={label}
             tabIndex={-1}
-            className={cn(iconButtonClassName, className)}
+            className={cn(
+                iconButtonClassName,
+                "h-full w-10 rounded-none hover:bg-hover active:bg-hover",
+                className
+            )}
             {...props}
         />
     );
 }
 
-/** Three 24px buttons, their gaps and padding: what a modal's drag strip leaves clear (mirrored in `ui/Modal`). */
-const WINDOW_CONTROLS_WIDTH = 88;
+/** Three 40px caption buttons: what a modal's drag strip leaves clear (mirrored in `ui/Modal`). */
+const WINDOW_CONTROLS_WIDTH = 120;
 
 /**
  * Minimise / maximise / close, drawn in HTML because the window is frameless.
@@ -48,7 +52,7 @@ export function WindowControls() {
         <div
             style={{ width: WINDOW_CONTROLS_WIDTH }}
             // Above a modal's backdrop, so the window can still be minimised or closed.
-            className="relative z-50 flex h-full shrink-0 items-center justify-end gap-0.5 pr-2 pl-1"
+            className="relative z-50 flex h-full shrink-0 items-stretch"
         >
             <ControlButton label="Minimize" onClick={() => runOnWindow((w) => w.minimize())}>
                 <MinusIcon className="size-4" />
@@ -65,7 +69,7 @@ export function WindowControls() {
             </ControlButton>
             <ControlButton
                 label="Close"
-                className="hover:bg-danger/15 hover:text-danger active:bg-danger/25"
+                className="hover:bg-danger hover:text-white active:bg-danger/85"
                 onClick={() => runOnWindow((w) => w.close())}
             >
                 <XIcon className="size-4" />

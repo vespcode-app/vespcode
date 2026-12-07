@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Virtualizer } from "@pierre/diffs/react";
 import { ClockCounterClockwiseIcon, GitCommitIcon, WarningIcon } from "@phosphor-icons/react";
-import { DiffSkeleton, FileSection, LineCounts, Notice } from "@/features/changes/DiffFiles";
+import { diffListClassName, DiffSkeleton, FileSection, LineCounts, Notice } from "@/features/changes/DiffFiles";
 import { lineTotals, parsePatch, useCollapsedFiles, type Changed } from "@/features/changes/patchFiles";
 import { closeTabOnShortcut } from "@/features/panel-tabs/keys";
 import { panelTabs } from "@/features/panel-tabs/store";
@@ -65,8 +65,8 @@ export function CommitTab({ id, cwd, sha }: { id: string; cwd: string; sha: stri
     } else if (holdLoading("commit") || detail === undefined) {
         body = (
             <DiffSkeleton label="Reading the commit">
-                <header className="flex flex-col gap-2.5 border-b border-border px-3 py-3">
-                    <div className="flex h-[18px] items-center">
+                <header className="flex shrink-0 flex-col gap-2.5 px-1 pt-1 pb-2">
+                    <div className="flex h-5 items-center">
                         <Skeleton className="h-3.5 w-3/5 rounded-sm" />
                     </div>
                     <div className="flex h-5 items-center gap-1.5">
@@ -81,7 +81,7 @@ export function CommitTab({ id, cwd, sha }: { id: string; cwd: string; sha: stri
         body = <Notice icon={<GitCommitIcon className="size-5" />}>Not in a git repository any more.</Notice>;
     } else {
         body = (
-            <Virtualizer className="min-h-0 flex-1 overflow-y-auto">
+            <Virtualizer className="min-h-0 flex-1 overflow-y-auto" contentClassName={diffListClassName}>
                 <CommitHeader id={id} cwd={cwd} detail={detail} />
                 {files.map((file) => (
                     <FileSection
@@ -93,10 +93,10 @@ export function CommitTab({ id, cwd, sha }: { id: string; cwd: string; sha: stri
                     />
                 ))}
                 {files.length === 0 && !detail.truncated && (
-                    <p className="px-3 py-3 text-xs text-muted">This commit changes no files.</p>
+                    <p className="px-1 text-xs text-muted">This commit changes no files.</p>
                 )}
                 {detail.truncated && (
-                    <p className="px-3 py-3 text-xs text-muted">
+                    <p className="px-1 text-xs text-muted">
                         {files.length === 0 ? "This commit is" : "The rest of this commit is"} too big to show.
                     </p>
                 )}
@@ -139,12 +139,12 @@ function Toolbar({
     const { additions, deletions } = lineTotals(files);
 
     return (
-        <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border pr-1.5 pl-3">
+        <div className="flex h-10 shrink-0 items-center gap-1 border-b border-border/80 pr-2 pl-3">
             <div className="flex min-w-0 flex-1 items-center gap-2 text-xs">
                 <HashButton sha={sha} className="-ml-1.5" />
                 {files.length > 0 && (
                     <>
-                        <span className="truncate text-muted">
+                        <span className="truncate text-muted tabular-nums">
                             {files.length} {files.length === 1 ? "file" : "files"} changed
                         </span>
                         <LineCounts additions={additions} deletions={deletions} />
@@ -152,15 +152,21 @@ function Toolbar({
                 )}
             </div>
             <div className="flex shrink-0 items-center gap-0.5">
-                <IconButton label="Show in history" shortcut="showHistory" onClick={() => openHistoryTab(cwd)}>
-                    <ClockCounterClockwiseIcon className="size-3.5" />
+                <IconButton
+                    label="Show in history"
+                    shortcut="showHistory"
+                    onClick={() => openHistoryTab(cwd)}
+                    className="size-7"
+                >
+                    <ClockCounterClockwiseIcon className="size-4" />
                 </IconButton>
                 <IconButton
                     label={allCollapsed ? "Expand all" : "Collapse all"}
                     disabled={files.length === 0}
                     onClick={onToggleAll}
+                    className="size-7"
                 >
-                    <CollapseAllIcon className="size-3.5" />
+                    <CollapseAllIcon className="size-4" />
                 </IconButton>
             </div>
         </div>
@@ -185,15 +191,15 @@ function CommitHeader({ id, cwd, detail }: { id: string; cwd: string; detail: Gi
     const merge = commit.parentShas.length > 1;
 
     return (
-        <header className="flex flex-col gap-2.5 border-b border-border px-3 py-3 select-text">
-            <h2 className={cn("text-[13px] leading-snug font-medium", commit.subject ? "text-text" : "text-muted italic")}>
+        <header className="flex flex-col gap-2.5 px-1 pt-1 pb-2 select-text">
+            <h2 className={cn("text-sm leading-5 font-medium", commit.subject ? "text-text" : "text-muted italic")}>
                 {commit.subject || "No message"}
             </h2>
             {body && (
                 <div className="flex flex-col items-start gap-1">
                     <p
                         className={cn(
-                            "text-xs leading-relaxed break-words whitespace-pre-wrap text-muted",
+                            "text-[13px] leading-5 break-words whitespace-pre-wrap text-muted",
                             long && !expanded && "line-clamp-[8]"
                         )}
                     >
@@ -280,8 +286,8 @@ function ParentButton({ sha, onOpen }: { sha: string; onOpen: (fresh: boolean) =
                         onClick={(event) => onOpen(event.metaKey || event.ctrlKey)}
                         onAuxClick={(event) => event.button === 1 && onOpen(true)}
                         className={cn(
-                            "inline-flex h-5 items-center rounded bg-raised px-1.5 font-mono text-[11px] text-muted outline-none",
-                            "transition-colors hover:bg-hover hover:text-text focus-visible:bg-hover"
+                            "inline-flex h-5 items-center rounded-md bg-raised px-1.5 font-mono text-[11px] text-muted outline-none",
+                            "transition-colors duration-150 hover:bg-hover hover:text-text focus-visible:bg-hover"
                         )}
                     >
                         {sha.slice(0, 7)}

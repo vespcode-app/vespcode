@@ -55,10 +55,10 @@ function PopoverContent({
                 <PopoverPrimitive.Popup
                     className={withBase(
                         cn(
-                            "relative flex max-h-(--available-height) w-72 max-w-(--available-width) flex-col gap-2 rounded-md border border-border bg-surface p-2 text-sm text-text shadow-lg shadow-shadow/40 outline-none",
+                            "relative flex max-h-(--available-height) w-72 max-w-(--available-width) flex-col gap-2 rounded-lg border border-border bg-surface p-2 text-[13px] text-text shadow-lg shadow-shadow/25 outline-none",
                             "origin-(--transform-origin) transition-[opacity,scale] duration-150 ease-out",
-                            "data-starting-style:scale-95 data-starting-style:opacity-0",
-                            "data-ending-style:scale-95 data-ending-style:opacity-0",
+                            "data-starting-style:scale-98 data-starting-style:opacity-0",
+                            "data-ending-style:scale-98 data-ending-style:opacity-0",
                             // Keep the header text clear of the close button.
                             showCloseButton && "[&_[data-slot=popover-header]]:pr-7",
                         ),
@@ -96,7 +96,7 @@ function PopoverHeader({ className, ...props }: ComponentProps<"div">) {
 function PopoverTitle({ className, ...props }: PopoverPrimitive.Title.Props) {
     return (
         <PopoverPrimitive.Title
-            className={withBase("text-sm leading-tight font-semibold text-text", className)}
+            className={withBase("text-[13px] leading-tight font-medium text-text", className)}
             {...props}
         />
     );
@@ -104,7 +104,7 @@ function PopoverTitle({ className, ...props }: PopoverPrimitive.Title.Props) {
 
 /** Describes the popover for screen readers. */
 function PopoverDescription({ className, ...props }: PopoverPrimitive.Description.Props) {
-    return <PopoverPrimitive.Description className={withBase("text-sm text-muted", className)} {...props} />;
+    return <PopoverPrimitive.Description className={withBase("text-xs text-muted", className)} {...props} />;
 }
 
 /** Renders a `<button>` by default; use `render={<Button />}` to swap in another element. */

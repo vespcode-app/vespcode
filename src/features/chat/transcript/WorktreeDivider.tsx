@@ -16,10 +16,10 @@ export function WorktreeDivider({ setup, worktree }: { setup?: WorktreeSetup | n
     if (setup?.error && !worktree) {
         return (
             <div className="flex flex-col gap-1">
-                <Divider icon={icon} className="text-danger/90">
+                <Divider icon={icon} className="text-danger">
                     Couldn't set up a worktree
                 </Divider>
-                <p className="text-center text-xs break-words whitespace-pre-wrap text-danger/80">{setup.error}</p>
+                <p className="text-center text-xs break-words whitespace-pre-wrap text-danger">{setup.error}</p>
             </div>
         );
     }

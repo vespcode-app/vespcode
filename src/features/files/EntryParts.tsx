@@ -12,12 +12,12 @@ import type { WorkspaceEntry } from "@/proto";
 import { cn } from "@/lib/cn";
 import { ContextMenu, Skeleton } from "@/ui";
 import { addToChat, copyPath, openInTerminal } from "./actions";
-import { MARK_DOT, MARK_TEXT, STATE_LETTER, type GitMarks } from "./rows";
+import { MARK_DOT, MARK_TEXT, STATE_LETTER, TREE_INDENT, type GitMarks } from "./rows";
 
 /** The pieces the file panel's tree and search results share. */
 
 export function Note({ children }: { children: string }) {
-    return <div className="px-4 py-6 text-center text-xs text-muted">{children}</div>;
+    return <div className="px-4 py-6 text-center text-[13px] text-muted">{children}</div>;
 }
 
 /** The placeholder rows: each one's depth and name width (px). */
@@ -28,14 +28,14 @@ const SKELETON_ROWS: [depth: number, width: number][] = [
 /** A listing or a search still being read: rows as the tree's, an icon and a name each. */
 export function RowsSkeleton({ label, flat = false }: { label: string; flat?: boolean }) {
     return (
-        <Skeleton.Group label={label} className="min-h-0 flex-1 overflow-hidden px-2 pt-1 pb-2">
+        <Skeleton.Group label={label} className="min-h-0 flex-1 overflow-hidden px-2 pb-2">
             {SKELETON_ROWS.map(([depth, width], at) => (
                 <div
                     key={at}
-                    className="flex h-6 items-center gap-1.5 pr-2"
-                    style={{ paddingLeft: 6 + (flat ? 0 : depth * 12) }}
+                    className="flex h-6.5 items-center gap-1.5 pr-1.5"
+                    style={{ paddingLeft: 6 + (flat ? 0 : depth * TREE_INDENT) }}
                 >
-                    <span className="size-2.5 shrink-0" />
+                    <span className="size-3 shrink-0" />
                     <Skeleton className="size-3.5 rounded-sm" />
                     <Skeleton className="h-3 rounded-sm" style={{ width }} />
                 </div>
@@ -48,8 +48,7 @@ export function RowsSkeleton({ label, flat = false }: { label: string; flat?: bo
 export function FolderCaret({ open }: { open: boolean }) {
     return (
         <CaretRightIcon
-            weight="bold"
-            className={cn("size-2.5 shrink-0 text-muted transition-transform duration-100", open && "rotate-90")}
+            className={cn("size-3 shrink-0 text-muted transition-transform duration-150", open && "rotate-90")}
         />
     );
 }
@@ -71,7 +70,7 @@ export function GitBadge({ entry, git }: { entry: WorkspaceEntry; git: GitMarks 
     return (
         <span
             title={label}
-            className={cn("ml-auto w-3 shrink-0 text-center text-[10px] font-medium", MARK_TEXT[mark])}
+            className={cn("ml-auto w-3 shrink-0 text-center font-mono text-[11px]", MARK_TEXT[mark])}
         >
             {letter}
         </span>

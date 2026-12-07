@@ -5,10 +5,11 @@ import type { HarnessId } from "@/proto";
 import { PLAN_LABELS, resetsIn, USAGE_FRESH_MS } from "@/features/claude/usage";
 import { UsageBar } from "@/features/claude/UsageBar";
 import { availableUpdate, type Provider } from "@/features/providers/makeProvider";
+import { cn } from "@/lib/cn";
 import { holdLoading } from "@/lib/devLoading";
 import { isTauri } from "@/lib/platform";
 import { useMinuteClock } from "@/lib/time";
-import { Button, Input, Skeleton, Tooltip } from "@/ui";
+import { Button, IconButton, Input, Skeleton } from "@/ui";
 import { SettingRow, SettingsSection, SwitchRow } from "../SettingsSection";
 import { useSetting } from "../store";
 
@@ -43,7 +44,7 @@ export function AccountSection({ provider, label }: { provider: Provider; label:
                 control={
                     account?.loggedIn ? (
                         <Button
-                            variant="ghost"
+                            variant="secondary"
                             size="sm"
                             loading={action === "signing-out"}
                             onClick={() => void actions.signOut()}
@@ -51,15 +52,16 @@ export function AccountSection({ provider, label }: { provider: Provider; label:
                             Sign out
                         </Button>
                     ) : (
-                        <Button size="xs" loading={action === "signing-in"} onClick={() => void actions.signIn()}>
+                        <Button size="sm" loading={action === "signing-in"} onClick={() => void actions.signIn()}>
                             Sign in
                         </Button>
                     )
                 }
             />
+            {/* The row above, carried on while the sign-in waits on the browser. */}
             {signIn && (
-                <div data-setting-row className="relative flex flex-col gap-2 border-t border-border px-4 py-3">
-                    <span className="text-xs text-muted">
+                <div data-setting-row className="flex flex-col gap-2 pb-3">
+                    <span className="text-xs text-pretty text-muted">
                         {actions.submitCode
                             ? "Finish signing in in your browser. If it didn't open, open the sign-in page and paste the code it shows."
                             : "Finish signing in in your browser. If it didn't open, open the sign-in page."}
@@ -120,7 +122,7 @@ export function LocationRow({ provider }: { provider: Provider }) {
             controlClassName="w-auto"
             control={
                 newer ? (
-                    <Button size="xs" loading={action === "updating"} onClick={() => void provider.actions.update()}>
+                    <Button size="sm" loading={action === "updating"} onClick={() => void provider.actions.update()}>
                         Update to v{newer}
                     </Button>
                 ) : (
@@ -160,16 +162,16 @@ export function UsageSection({
         <SettingsSection
             title="Plan usage"
             action={
-                <Tooltip>
-                    <Tooltip.Trigger
-                        render={
-                            <Button variant="ghost" size="icon-xs" aria-label="Refresh usage" loading={loading} onClick={() => void load()}>
-                                <ArrowClockwiseIcon />
-                            </Button>
-                        }
-                    />
-                    <Tooltip.Content side="top">Refresh</Tooltip.Content>
-                </Tooltip>
+                <IconButton
+                    label="Refresh usage"
+                    tooltip="Refresh"
+                    side="top"
+                    disabled={loading}
+                    aria-busy={loading || undefined}
+                    onClick={() => void load()}
+                >
+                    <ArrowClockwiseIcon className={cn("size-3.5", loading && "animate-spin")} />
+                </IconButton>
             }
         >
             {error || usage === null ? (

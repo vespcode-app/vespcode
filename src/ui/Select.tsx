@@ -126,10 +126,10 @@ function SelectContent({
                 <SelectPrimitive.Popup
                     className={withBase(
                         cn(
-                            "relative flex max-h-(--available-height) min-w-(--anchor-width) flex-col overflow-hidden rounded-md border border-border bg-raised text-text shadow-lg shadow-shadow/40 outline-none",
+                            "relative flex max-h-(--available-height) min-w-(--anchor-width) flex-col overflow-hidden rounded-lg border border-border bg-surface text-text shadow-lg shadow-shadow/25 outline-none",
                             "origin-(--transform-origin) transition-[opacity,scale] duration-150 ease-out",
-                            "data-starting-style:scale-95 data-starting-style:opacity-0",
-                            "data-ending-style:scale-95 data-ending-style:opacity-0",
+                            "data-starting-style:scale-98 data-starting-style:opacity-0",
+                            "data-ending-style:scale-98 data-ending-style:opacity-0",
                             // Aligned with the trigger, it fades in place instead of growing from an edge.
                             "data-[side=none]:data-starting-style:scale-100 data-[side=none]:data-ending-style:scale-100",
                         ),
@@ -169,7 +169,7 @@ function SelectItem({ className, children, ...props }: SelectPrimitive.Item.Prop
         <SelectPrimitive.Item
             className={withBase(
                 cn(
-                    "relative flex cursor-pointer items-center gap-2 rounded-sm pr-8 pl-2.5 text-text outline-none select-none",
+                    "relative flex cursor-pointer items-center gap-2 rounded-md pr-8 pl-2 text-text outline-none select-none",
                     "data-highlighted:bg-hover data-disabled:pointer-events-none data-disabled:opacity-50",
                     "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5 [&_svg:not([class*='text-'])]:text-muted",
                     itemSizes[size],
@@ -200,7 +200,7 @@ function SelectLabel({ className, ...props }: SelectPrimitive.GroupLabel.Props) 
 
 function SelectSeparator({ className, ...props }: SelectPrimitive.Separator.Props) {
     return (
-        <SelectPrimitive.Separator className={withBase("-mx-1 my-1 h-px bg-border", className)} {...props} />
+        <SelectPrimitive.Separator className={withBase("-mx-1 my-1 h-px bg-border/60", className)} {...props} />
     );
 }
 

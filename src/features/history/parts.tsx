@@ -43,7 +43,7 @@ export function AuthorAvatar({
     );
 }
 
-/** A branch, remote branch or tag. `current`: the checked-out branch, drawn solid. */
+/** A branch, remote branch or tag. `current`: the checked-out branch, filled. */
 export function RefBadge({ gitRef, current, className }: { gitRef: GitHistoryRef; current?: boolean; className?: string }) {
     const { className: kind, Icon } = REF_KIND[gitRef.kind];
     return (
@@ -53,12 +53,14 @@ export function RefBadge({ gitRef, current, className }: { gitRef: GitHistoryRef
                 render={
                     <span
                         className={cn(
-                            "inline-flex h-[18px] min-w-0 max-w-28 shrink items-center gap-1 rounded px-1.5 text-[11px] leading-none",
-                            current ? "bg-info text-bg" : kind,
+                            // An inset line, not a border: the badges' widths are reckoned without one (`graph.ts`).
+                            "inline-flex h-[18px] min-w-0 max-w-28 shrink items-center gap-1 rounded-md px-1.5 text-[11px] leading-none",
+                            "shadow-[inset_0_0_0_1px_var(--color-border)]",
+                            current ? "bg-hover text-text" : kind,
                             className
                         )}
                     >
-                        <Icon className="size-2.5 shrink-0" weight={current ? "bold" : "regular"} />
+                        <Icon className={cn("size-2.5 shrink-0", !current && "opacity-80")} />
                         <span className="min-w-0 truncate">{gitRef.label}</span>
                     </span>
                 }
@@ -86,8 +88,8 @@ export function HashButton({ sha, className }: { sha: string; className?: string
                             copy(sha);
                         }}
                         className={cn(
-                            "inline-flex h-5 shrink-0 items-center gap-1 rounded px-1.5 font-mono text-[11px] outline-none",
-                            "bg-raised text-muted transition-colors hover:bg-hover hover:text-text focus-visible:bg-hover",
+                            "inline-flex h-6 shrink-0 items-center gap-1 rounded-md px-1.5 font-mono text-xs outline-none",
+                            "text-muted transition-colors duration-150 hover:bg-hover hover:text-text focus-visible:bg-hover",
                             copied && "text-success hover:text-success",
                             className
                         )}

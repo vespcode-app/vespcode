@@ -8,7 +8,7 @@ export const LIVE: LiveStatus[] = ["asking", "working", "unread"];
 export const STATUS: Record<ChatStatus, { label: string; className: string }> = {
     // Waiting on the user: an approval, a question, a plan or a secret.
     asking: { label: "Needs you", className: "bg-warning" },
-    // Its title shimmers too, as the transcript's working line does.
+    // Its row shows a spinner instead.
     working: { label: "Working", className: "bg-muted" },
     // Replied since the user last looked.
     unread: { label: "Unread", className: "bg-info" },

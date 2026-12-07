@@ -41,7 +41,7 @@ export function SearchResults({
             ref={listRef}
             role="listbox"
             aria-label="Matching files"
-            className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pt-1 pb-2"
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2"
         >
             {results.map((entry, index) => {
                 const name = nameOf(entry.path);
@@ -75,7 +75,7 @@ export function SearchResults({
                                 <Highlighted text={name} query={query} />
                                 {entry.dir && "/"}
                             </span>
-                            {folder && <span className="min-w-0 truncate text-muted">{folder}</span>}
+                            {folder && <span className="min-w-0 truncate text-xs text-muted">{folder}</span>}
                             <GitBadge entry={entry} git={git} />
                         </ContextMenu.Trigger>
                         <EntryMenu root={root} entry={entry} onRename={onRename} onDelete={onDelete} />
@@ -146,7 +146,7 @@ export function TextResults({
                 pending && "opacity-60"
             )}
         >
-            <div className="px-2 pt-0.5 pb-1 text-[11px] text-muted">
+            <div className="px-1.5 pb-1 text-[11px] text-muted tabular-nums">
                 {result.truncated
                     ? `The first ${plural(count, "result")}; there are more`
                     : `${plural(count, "result")} in ${plural(result.files.length, "file")}`}
@@ -171,8 +171,8 @@ export function TextResults({
                                 <span className={cn("max-w-[70%] shrink-0 truncate", mark && MARK_TEXT[mark])}>
                                     {name}
                                 </span>
-                                {folder && <span className="min-w-0 truncate text-muted">{folder}</span>}
-                                <span className="ml-auto shrink-0 pl-1 text-[10px] text-muted tabular-nums">
+                                {folder && <span className="min-w-0 truncate text-xs text-muted">{folder}</span>}
+                                <span className="ml-auto shrink-0 pl-1 text-[11px] text-muted tabular-nums">
                                     {file.matches.length}
                                 </span>
                             </ContextMenu.Trigger>
@@ -196,7 +196,7 @@ export function TextResults({
                                         title={`Line ${match.line}`}
                                         onMouseMove={() => onHighlight(index)}
                                         onClick={() => files.open(root, file.path, match)}
-                                        className={cn(rowClass(index === highlighted), "pl-7")}
+                                        className={cn(rowClass(index === highlighted), "pl-6 font-mono text-xs text-muted aria-selected:text-text")}
                                     >
                                         <MatchLine match={match} />
                                     </div>
@@ -216,7 +216,7 @@ function MatchLine({ match }: { match: TextMatch }) {
     return (
         <span className="min-w-0 truncate whitespace-pre">
             {preview.slice(0, from)}
-            <span className="rounded-xs bg-warning/30 text-text">{preview.slice(from, to)}</span>
+            <span className="rounded-xs bg-warning/25 text-text">{preview.slice(from, to)}</span>
             {preview.slice(to)}
         </span>
     );
@@ -229,7 +229,7 @@ function Highlighted({ text, query }: { text: string; query: string }) {
     const hits = new Set(positions);
     return text.split("").map((char, i) =>
         hits.has(i) ? (
-            <span key={i} className="font-semibold text-accent">
+            <span key={i} className="font-medium text-accent">
                 {char}
             </span>
         ) : (

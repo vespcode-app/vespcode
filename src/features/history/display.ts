@@ -22,9 +22,9 @@ export const laneColor = (id: number) => LANES[id % LANES.length]!;
 export const dimmedLane = (id: number) => `color-mix(in srgb, ${laneColor(id)} 26%, var(--row-bg, var(--bg)))`;
 
 export const REF_KIND: Record<GitHistoryRef["kind"], { label: string; className: string; Icon: typeof GitBranchIcon }> = {
-    branch: { label: "Branch", className: "bg-info/15 text-info", Icon: GitBranchIcon },
-    remote: { label: "Remote branch", className: "bg-info/[0.07] text-info/80", Icon: CloudIcon },
-    tag: { label: "Tag", className: "bg-warning/12 text-warning", Icon: TagIcon }
+    branch: { label: "Branch", className: "text-text", Icon: GitBranchIcon },
+    remote: { label: "Remote branch", className: "text-muted", Icon: CloudIcon },
+    tag: { label: "Tag", className: "text-muted", Icon: TagIcon }
 };
 
 export const describeRef = (ref: GitHistoryRef) => `${REF_KIND[ref.kind].label} ${ref.label}`;

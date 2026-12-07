@@ -3,7 +3,6 @@ import { CheckIcon, CopyIcon } from "@phosphor-icons/react";
 import type { ElementContent } from "hast";
 import type { ExtraProps } from "streamdown";
 import { useCopy } from "@/lib/clipboard";
-import { cn } from "@/lib/cn";
 import { IconButton } from "@/ui";
 import { highlight, parserFor } from "./highlight";
 
@@ -55,7 +54,11 @@ function Code({ code, language }: { code: string; language: string }) {
     );
 }
 
-/** A fenced block (markdown's `pre`): the code in one frame, a copy button over its corner on hover. */
+/**
+ * A fenced block (markdown's `pre`): one frame, a header with the fence's
+ * language and a copy button over the code. The frame's look is the
+ * `.markdown .code-block` rules in `src/index.css`.
+ */
 export function CodeBlock({ node }: ExtraProps) {
     const [copied, copy] = useCopy();
     const nodes = node?.children ?? [];
@@ -63,26 +66,21 @@ export function CodeBlock({ node }: ExtraProps) {
     const language = languageIn(nodes);
     return (
         // `data-sd-caret-hidden`: Streamdown's caret would take a line of its own under the frame.
-        <div data-sd-caret-hidden className="code-block group/code relative">
-            <pre>
-                <code>{language ? <Code code={code} language={language} /> : code}</code>
-            </pre>
-            {/* As tall as the block, so the button stays in view down a long one. */}
-            <div className="pointer-events-none absolute inset-y-1.5 right-1.5">
+        <div data-sd-caret-hidden className="code-block">
+            <div className="flex h-7.5 items-center gap-2 border-b border-border/80 pr-1 pl-3 text-xs text-muted select-none">
+                <span className="min-w-0 flex-1 truncate font-mono">{language ?? "text"}</span>
                 <IconButton
                     label="Copy code"
                     tooltip={copied ? "Copied" : "Copy"}
                     side="top"
                     onClick={() => copy(code)}
-                    className={cn(
-                        "pointer-events-auto sticky top-1.5 bg-surface opacity-0 transition-[opacity,background-color,color]",
-                        "group-hover/code:opacity-100 focus-visible:opacity-100",
-                        copied && "opacity-100"
-                    )}
                 >
-                    {copied ? <CheckIcon className="size-3.5" weight="bold" /> : <CopyIcon className="size-3.5" />}
+                    {copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
                 </IconButton>
             </div>
+            <pre>
+                <code>{language ? <Code code={code} language={language} /> : code}</code>
+            </pre>
         </div>
     );
 }

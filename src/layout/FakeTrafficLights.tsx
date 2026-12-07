@@ -6,9 +6,9 @@ import { fakeMac } from "@/lib/platform";
  * insets the close button by `x` and grows the titlebar container to the
  * button's height plus `y`; the buttons keep their offset inside it, which on
  * macOS 26+ (14pt buttons, ~23pt apart) puts their centres `y - 2` down: the
- * 36px top bar's middle at y=20.
+ * 40px top bar's middle at y=20.
  */
-const POSITION = { x: 14, y: 20 };
+const POSITION = { x: 14, y: 22 };
 const SIZE = 14;
 const SPACING = 23;
 const COLORS = ["#ff5f57", "#febc2e", "#28c840"];

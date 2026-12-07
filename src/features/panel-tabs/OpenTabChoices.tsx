@@ -4,7 +4,8 @@ import { openChangesTab, useCurrentFolder } from "@/features/changes";
 import { openHistoryTab } from "@/features/history";
 import { openTerminal } from "@/features/terminal";
 import { ShortcutKeys, useBinding, type ActionId } from "@/keybindings";
-import { Button, Menu } from "@/ui";
+import { cn } from "@/lib/cn";
+import { Menu } from "@/ui";
 
 /** What the tabs panel can open; the folder's changes and history need a folder. */
 const CHOICES: {
@@ -32,10 +33,10 @@ function Keys({ action }: { action: ActionId }) {
 
 /**
  * The tabs that can be opened, with their shortcuts: as the + menu's items
- * (those needing a folder off without one), or as the empty panel's buttons
+ * (those needing a folder off without one), or as the empty panel's rows
  * (those left out).
  */
-export function OpenTabChoices({ as }: { as: "menu" | "buttons" }) {
+export function OpenTabChoices({ as }: { as: "menu" | "rows" }) {
     const folder = useCurrentFolder();
     return CHOICES.map(({ label, icon: Glyph, shortcut, needsFolder, open }) => {
         const unavailable = needsFolder && !folder;
@@ -50,11 +51,19 @@ export function OpenTabChoices({ as }: { as: "menu" | "buttons" }) {
         }
         if (unavailable) return null;
         return (
-            <Button key={shortcut} variant="outline" size="sm" onClick={() => open(folder)} className="justify-start gap-2">
-                <Glyph className="size-3.5" />
+            <button
+                key={shortcut}
+                type="button"
+                onClick={() => open(folder)}
+                className={cn(
+                    "group/choice flex h-7.5 items-center gap-2 rounded-md px-2 text-[13px] text-muted outline-none",
+                    "transition-colors duration-150 hover:bg-hover/60 hover:text-text focus-visible:bg-hover/60 focus-visible:text-text"
+                )}
+            >
+                <Glyph className="size-3.5 shrink-0 transition-colors duration-150 group-hover/choice:text-text" />
                 {label}
                 <Keys action={shortcut} />
-            </Button>
+            </button>
         );
     });
 }

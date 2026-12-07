@@ -19,8 +19,9 @@ export function ChatsPage() {
     );
 }
 
-/** The composer's model chip as a form control; text sized like `Select`'s trigger. */
-const PICKER_TRIGGER = "h-7 rounded-md border border-border bg-raised text-[13px] text-text";
+/** The composer's model chip as a form control, drawn like `Select`'s trigger beside it. */
+const PICKER_TRIGGER =
+    "h-8 rounded-md border border-border bg-transparent pr-2 pl-2.5 text-[13px] text-text transition-[border-color] hover:bg-transparent focus-visible:border-muted data-[popup-open]:border-muted data-[popup-open]:bg-transparent";
 
 /**
  * The model, effort and fast mode a new chat starts on, in the composer's own

@@ -41,15 +41,15 @@ export function HistoryToolbar({
 }) {
     const comparison = entry.data?.comparison;
     const diverged = comparison && (comparison.ahead > 0 || comparison.behind > 0);
-    const pressed = "aria-pressed:bg-hover aria-pressed:text-text";
+    const pressed = "size-7 aria-pressed:bg-hover aria-pressed:text-text";
 
     return (
-        <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border pr-1.5 pl-3">
+        <div className="flex h-10 shrink-0 items-center gap-1 border-b border-border/80 pr-2 pl-3">
             <div className="flex min-w-0 flex-1 items-center gap-2 text-xs">
                 {branch && (
                     <span className="flex min-w-0 items-center gap-1.5">
                         <GitBranchIcon className="size-3.5 shrink-0 text-muted" />
-                        <span className="truncate font-medium text-text">{branch}</span>
+                        <span className="truncate text-[13px] font-medium text-text">{branch}</span>
                     </span>
                 )}
                 {count !== undefined && (
@@ -65,13 +65,13 @@ export function HistoryToolbar({
                                 <span className="hidden shrink-0 items-center gap-1.5 text-[11px] tabular-nums @[24rem]:flex">
                                     {comparison.ahead > 0 && (
                                         <span className="flex items-center gap-0.5 text-success">
-                                            <ArrowUpIcon className="size-3" weight="bold" />
+                                            <ArrowUpIcon className="size-3" />
                                             {comparison.ahead}
                                         </span>
                                     )}
                                     {comparison.behind > 0 && (
                                         <span className="flex items-center gap-0.5 text-warning">
-                                            <ArrowDownIcon className="size-3" weight="bold" />
+                                            <ArrowDownIcon className="size-3" />
                                             {comparison.behind}
                                         </span>
                                     )}
@@ -93,7 +93,7 @@ export function HistoryToolbar({
                     onClick={onSearch}
                     className={pressed}
                 >
-                    <MagnifyingGlassIcon className="size-3.5" />
+                    <MagnifyingGlassIcon className="size-4" />
                 </IconButton>
                 <IconButton
                     label={tipsOnly ? "Show every commit" : "Show only branch tips"}
@@ -102,21 +102,22 @@ export function HistoryToolbar({
                     onClick={onTipsOnly}
                     className={pressed}
                 >
-                    <GitForkIcon className="size-3.5" />
+                    <GitForkIcon className="size-4" />
                 </IconButton>
                 <IconButton
                     label={entry.fetching ? "Fetching…" : "Fetch from every remote"}
                     disabled={!ready || entry.fetching}
                     onClick={onFetch}
+                    className="size-7"
                 >
                     {entry.fetching ? (
                         <DotMatrixSpinner className="size-3.5" label="Fetching" />
                     ) : (
-                        <CloudArrowDownIcon className="size-3.5" />
+                        <CloudArrowDownIcon className="size-4" />
                     )}
                 </IconButton>
-                <IconButton label="Refresh" onClick={onRefresh}>
-                    <ArrowClockwiseIcon className={cn("size-3.5", entry.loading && "animate-spin")} />
+                <IconButton label="Refresh" onClick={onRefresh} className="size-7">
+                    <ArrowClockwiseIcon className={cn("size-4", entry.loading && "animate-spin")} />
                 </IconButton>
             </div>
         </div>
@@ -142,7 +143,7 @@ export function HistorySearchRow({
     useEffect(() => input.current?.focus(), []);
 
     return (
-        <div className="shrink-0 border-b border-border px-2 py-1.5">
+        <div className="shrink-0 border-b border-border/80 p-2">
             <SearchField
                 ref={input}
                 data-history-search

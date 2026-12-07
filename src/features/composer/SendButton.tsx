@@ -10,6 +10,12 @@ const MODES: Record<SendMode, { label: string; icon: typeof ArrowUpIcon }> = {
     stop: { label: "Stop", icon: StopIcon }
 };
 
+/** The square the composer's end buttons share. */
+const squareClassName = cn(
+    "ml-1 inline-flex size-7 shrink-0 items-center justify-center rounded-[7px] outline-none select-none",
+    "transition-[color,background-color,opacity] duration-150"
+);
+
 /**
  * The composer's submit button: Send, or Stop while a turn runs and nothing
  * is typed. `busyCopy` names sending while a turn runs (Queue, Steer, …).
@@ -35,11 +41,10 @@ export function SendButton({
                         aria-label={busy?.action ?? label}
                         disabled={disabled}
                         className={cn(
-                            "ml-1 inline-flex size-8 shrink-0 items-center justify-center rounded-full outline-none select-none",
-                            "transition-[color,background-color,scale,opacity,filter] duration-200 ease-out active:scale-[0.96]",
-                            "starting:scale-90 starting:opacity-0 starting:blur-[2px]",
+                            squareClassName,
+                            "starting:opacity-0",
                             "bg-accent text-accent-fg hover:opacity-90",
-                            "disabled:bg-hover disabled:text-muted/75 disabled:hover:opacity-100 disabled:active:scale-100"
+                            "disabled:bg-hover disabled:text-muted disabled:hover:opacity-100"
                         )}
                     >
                         <Icon className={mode === "stop" ? "size-3.5" : "size-4"} weight={mode === "stop" ? "fill" : "bold"} />
@@ -63,7 +68,7 @@ export function StopButton({ onStop }: { onStop: () => void }) {
                         type="button"
                         aria-label="Stop"
                         onClick={onStop}
-                        className="ml-1 inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-hover text-text outline-none transition-colors hover:bg-border"
+                        className={cn(squareClassName, "bg-raised text-text hover:bg-hover")}
                     >
                         <StopIcon className="size-3.5" weight="fill" />
                     </button>

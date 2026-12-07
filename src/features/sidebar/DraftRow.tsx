@@ -24,21 +24,19 @@ export function DraftRow({ draft }: { draft: NewChatDraft }) {
                 aria-current={active ? "page" : undefined}
                 className={rowClassName(active)}
             >
-                <span className="flex w-4 shrink-0 justify-center">
-                    <NotePencilIcon className="size-3 shrink-0 text-muted" />
+                <span className="flex w-3.5 shrink-0 justify-center">
+                    <NotePencilIcon className="size-3.5 shrink-0 text-muted" />
                 </span>
-                <span className={cn("min-w-0 flex-1 truncate", blank && "text-muted", !blank && "group-hover/chat:pr-5")}>
-                    {label}
-                </span>
+                <span className={cn("min-w-0 flex-1 truncate", blank && "text-muted", !blank && "group-hover/chat:pr-6")}>{label}</span>
             </button>
             {!blank && (
                 <button
                     type="button"
                     onClick={() => composer.discardDraft(draft.key)}
                     aria-label={`Discard draft “${label}”`}
-                    className={cn(ROW_ACTION, "right-1.5 group-hover/chat:opacity-100")}
+                    className={cn(ROW_ACTION, "right-1 group-hover/chat:opacity-100")}
                 >
-                    <XIcon className="size-3" weight="bold" />
+                    <XIcon className="size-3.5" />
                 </button>
             )}
         </div>

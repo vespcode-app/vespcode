@@ -9,15 +9,15 @@ const variants = {
     "destructive-outline":
         "border border-transparent bg-transparent text-danger hover:border-danger/50 focus-visible:outline-danger",
     secondary: "bg-raised text-text hover:bg-hover",
-    outline: "border border-border bg-transparent text-text hover:bg-raised",
-    ghost: "bg-transparent text-text hover:bg-raised",
+    outline: "border border-border bg-transparent text-text hover:bg-hover/60",
+    ghost: "bg-transparent text-text hover:bg-hover",
     link: "bg-transparent text-text underline-offset-4 hover:underline",
 } as const;
 
 // Heights step by 4px (28-44). Icons and the loading spinner share one size per step.
 const sizes = {
     xs: "h-7 gap-1 px-2.5 text-xs [&_svg:not([class*='size-'])]:size-3.5",
-    sm: "h-8 gap-1.5 px-3 text-xs [&_svg:not([class*='size-'])]:size-4",
+    sm: "h-8 gap-1.5 px-3 text-[13px] [&_svg:not([class*='size-'])]:size-4",
     md: "h-9 gap-2 px-4 text-[13px] [&_svg:not([class*='size-'])]:size-4",
     lg: "h-10 gap-2 px-5 text-sm [&_svg:not([class*='size-'])]:size-4.5",
     xl: "h-11 gap-2 px-6 text-base [&_svg:not([class*='size-'])]:size-5",
@@ -73,8 +73,7 @@ export function Button({
             aria-busy={loading || undefined}
             className={withBase(
                 cn(
-                    "inline-flex shrink-0 cursor-pointer select-none items-center justify-center whitespace-nowrap rounded-md font-medium transition-[color,background-color,border-color,scale] duration-150 ease-out",
-                    variant !== "link" && "motion-safe:active:scale-97",
+                    "inline-flex shrink-0 cursor-pointer select-none items-center justify-center whitespace-nowrap rounded-md font-medium transition-[color,background-color,border-color] duration-150 ease-out",
                     "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
                     "data-disabled:pointer-events-none data-disabled:not-aria-busy:opacity-50",
                     "[&_svg]:pointer-events-none [&_svg]:shrink-0",

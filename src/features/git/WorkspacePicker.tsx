@@ -80,17 +80,19 @@ export function WorkspacePicker({
     );
     const branchLabel = (
         <>
-            {forked ? <GitForkIcon className="size-3 shrink-0" /> : <GitBranchIcon className="size-3 shrink-0" />}
+            {forked ? <GitForkIcon className="size-3.5 shrink-0" /> : <GitBranchIcon className="size-3.5 shrink-0" />}
             <span className="truncate">{mode === "worktree" ? `from ${from}` : head}</span>
         </>
     );
     // Yields first under pressure, so the project's name truncates last.
     const branchChipClassName = "shrink-[1000]";
+    // Tighter than the shared chip, so the icons line up under the composer's edge.
+    const chip = cn(chipClassName, "px-1.5");
 
     /** The project where it can't be changed, its full path on hover. */
     const fixedProject = folder && (
         <Tooltip>
-            <Tooltip.Trigger render={<span className={cn(chipClassName, "cursor-default")} />}>
+            <Tooltip.Trigger render={<span className={cn(chip, "cursor-default")} />}>
                 {projectLabel}
             </Tooltip.Trigger>
             <Tooltip.Content side="top">{folder}</Tooltip.Content>
@@ -103,7 +105,7 @@ export function WorkspacePicker({
             <>
                 {fixedProject}
                 {folder && repo && (
-                    <span className={cn(chipClassName, branchChipClassName, "cursor-default")}>{branchLabel}</span>
+                    <span className={cn(chip, branchChipClassName, "cursor-default")}>{branchLabel}</span>
                 )}
             </>
         );
@@ -227,7 +229,7 @@ function ChipCard({
             }}
         >
             <Tooltip disabled={!tooltip || open}>
-                <Tooltip.Trigger render={<Popover.Trigger className={cn(chipTriggerClassName, chipClassName)} />}>
+                <Tooltip.Trigger render={<Popover.Trigger className={cn(chipTriggerClassName, "px-1.5", chipClassName)} />}>
                     {chip}
                 </Tooltip.Trigger>
                 <Tooltip.Content side="top">{tooltip}</Tooltip.Content>
@@ -236,12 +238,12 @@ function ChipCard({
                 <Popover.Positioner
                     side="top"
                     align="start"
-                    sideOffset={8}
+                    sideOffset={6}
                     // The extra room on top keeps it off the top bar, the window's drag handle.
                     collisionPadding={{ top: 48, right: 12, bottom: 12, left: 12 }}
                     className="outline-none"
                 >
-                    <Popover.Popup aria-label={label} className={cn(popupClassName, "w-72 min-w-0 p-1")}>
+                    <Popover.Popup aria-label={label} className={cn(popupClassName, "w-72 min-w-0 rounded-lg p-1")}>
                         {children}
                     </Popover.Popup>
                 </Popover.Positioner>

@@ -30,7 +30,7 @@ function TabKeyIcon() {
  */
 export function SuggestionHint({ suggestion, onUse }: { suggestion: string; onUse: () => void }) {
     return (
-        <div className="pointer-events-none col-start-2 row-start-1 min-w-0 px-2 py-1 text-sm leading-6 break-words whitespace-pre-wrap text-muted/75 group-data-tall/deck:col-span-3 group-data-tall/deck:col-start-1 group-data-tall/deck:px-2.5">
+        <div className="pointer-events-none col-start-1 row-start-1 min-w-0 py-1 text-sm leading-6 break-words whitespace-pre-wrap text-muted">
             <span aria-hidden="true">{suggestion}</span>
             <button
                 type="button"
@@ -41,7 +41,7 @@ export function SuggestionHint({ suggestion, onUse }: { suggestion: string; onUs
                 // As tall as the line and top-aligned in it, so the key centers on the text.
                 className="pointer-events-auto ml-1.5 inline-flex h-6 cursor-pointer items-center align-top [&:hover_kbd]:text-text"
             >
-                <Kbd className="h-[22px] px-1.5 text-xs">
+                <Kbd className="h-5 rounded-[4px] bg-raised px-1.5 text-[11px]">
                     <TabKeyIcon />
                     Tab
                 </Kbd>

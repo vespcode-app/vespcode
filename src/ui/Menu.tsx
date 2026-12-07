@@ -6,7 +6,7 @@ import { withBase } from "./classNames";
 import { MenuKindContext } from "./menu-kind";
 
 const itemBase = cn(
-    "relative flex cursor-pointer items-center gap-2 rounded-sm px-2.5 py-1.5 text-xs text-text outline-none select-none",
+    "relative flex min-h-7 py-1 cursor-pointer items-center gap-2 rounded-md px-2 text-[13px] text-text outline-none select-none",
     "data-highlighted:bg-hover data-disabled:pointer-events-none data-disabled:opacity-50",
     "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5 [&_svg:not([class*='text-'])]:text-muted",
 );
@@ -79,10 +79,10 @@ function MenuContent({
                 <MenuPrimitive.Popup
                     className={withBase(
                         cn(
-                            "max-h-(--available-height) min-w-40 overflow-y-auto rounded-md border border-border bg-raised p-1 text-text shadow-lg shadow-shadow/40 outline-none",
+                            "max-h-(--available-height) min-w-40 overflow-y-auto rounded-lg border border-border bg-surface p-1 text-text shadow-lg shadow-shadow/25 outline-none",
                             "origin-(--transform-origin) transition-[opacity,scale] duration-150 ease-out",
-                            "data-starting-style:scale-95 data-starting-style:opacity-0",
-                            "data-ending-style:scale-95 data-ending-style:opacity-0",
+                            "data-starting-style:scale-98 data-starting-style:opacity-0",
+                            "data-ending-style:scale-98 data-ending-style:opacity-0",
                         ),
                         className,
                     )}
@@ -165,7 +165,7 @@ export interface MenuLabelProps extends MenuPrimitive.GroupLabel.Props {
 function MenuLabel({ inset, className, ...props }: MenuLabelProps) {
     return (
         <MenuPrimitive.GroupLabel
-            className={withBase(cn("px-2.5 py-1 text-[11px] font-medium text-muted select-none", inset && "pl-7"), className)}
+            className={withBase(cn("px-2 pt-1.5 pb-1 text-[11px] text-muted select-none", inset && "pl-7"), className)}
             {...props}
         />
     );
@@ -173,13 +173,13 @@ function MenuLabel({ inset, className, ...props }: MenuLabelProps) {
 
 function MenuSeparator({ className, ...props }: MenuPrimitive.Separator.Props) {
     return (
-        <MenuPrimitive.Separator className={withBase("-mx-1 my-1 h-px bg-border", className)} {...props} />
+        <MenuPrimitive.Separator className={withBase("-mx-1 my-1 h-px bg-border/60", className)} {...props} />
     );
 }
 
 /** Right-aligned hint inside an item, e.g. `<Menu.Shortcut>Ctrl C</Menu.Shortcut>`. */
 function MenuShortcut({ className, ...props }: ComponentProps<"span">) {
-    return <span className={cn("ml-auto pl-4 text-[11px] tracking-wide text-muted", className)} {...props} />;
+    return <span className={cn("ml-auto pl-4 text-[11px] text-muted tabular-nums", className)} {...props} />;
 }
 
 /** Nested menu: `Menu.SubTrigger` + `Menu.Content`. Opens on hover by default. */

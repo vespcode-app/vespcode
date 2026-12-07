@@ -145,5 +145,5 @@ export const PLAN_LABELS: Record<string, string> = {
     enterprise: "Enterprise"
 };
 
-export const TONE_BG = { danger: "bg-danger", warning: "bg-warning", accent: "bg-accent" } as const;
-export const TONE_TEXT = { danger: "text-danger", warning: "text-warning", accent: "text-accent" } as const;
+export const TONE_BG = { danger: "bg-danger", warning: "bg-warning", accent: "bg-muted" } as const;
+export const TONE_TEXT = { danger: "text-danger", warning: "text-warning", accent: "text-muted" } as const;

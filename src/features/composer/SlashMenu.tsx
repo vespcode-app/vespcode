@@ -30,18 +30,16 @@ export function SlashMenu({
                         onPick={() => onPick(command)}
                     >
                         <Icon className="size-3.5 shrink-0 text-muted" />
-                        <span className="shrink-0 font-medium text-text">
+                        <span className="shrink-0 text-text">
                             {command.kind === "skill" ? "$" : "/"}
                             {command.name}
                         </span>
                         {command.inputHint && (
-                            <span className="shrink-0 text-[11px] text-muted/60">{command.inputHint}</span>
+                            <span className="shrink-0 font-mono text-[11px] text-muted">{command.inputHint}</span>
                         )}
-                        <span className="min-w-0 truncate text-[11px] text-muted/75">{command.description}</span>
+                        <span className="min-w-0 truncate text-xs text-muted">{command.description}</span>
                         {command.kind === "skill" && (
-                            <span className="ml-auto shrink-0 rounded-sm bg-raised px-1.5 py-px text-[10px] text-muted">
-                                Skill
-                            </span>
+                            <span className="ml-auto shrink-0 pl-2 text-[11px] text-muted">Skill</span>
                         )}
                     </SuggestionRow>
                 );

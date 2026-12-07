@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowClockwiseIcon, CircleNotchIcon, WarningCircleIcon } from "@phosphor-icons/react";
+import { ArrowClockwiseIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import type { HarnessId } from "@/proto";
 import { antigravity } from "@/features/antigravity/store";
 import { claude } from "@/features/claude/store";
@@ -9,7 +9,8 @@ import { grok } from "@/features/grok/store";
 import { HarnessMark } from "@/features/models";
 import { availableUpdate, type Provider } from "@/features/providers/makeProvider";
 import { cn } from "@/lib/cn";
-import { Button, IconButton, Skeleton, Tooltip } from "@/ui";
+import { Button, IconButton, Skeleton, Spinner, Tooltip } from "@/ui";
+import { SettingsHeading } from "../SettingsSection";
 import { AntigravitySettings } from "./AntigravitySettings";
 import { ClaudeSettings } from "./ClaudeSettings";
 import { CodexSettings } from "./CodexSettings";
@@ -17,11 +18,12 @@ import { GrokSettings } from "./GrokSettings";
 
 type Tone = "success" | "warning" | "info" | "muted";
 
-const TONES: Record<Tone, { dot: string; pill: string }> = {
-    success: { dot: "bg-success", pill: "bg-success/10 text-success" },
-    warning: { dot: "bg-warning", pill: "bg-warning/10 text-warning" },
-    info: { dot: "bg-info", pill: "bg-info/10 text-info" },
-    muted: { dot: "bg-muted", pill: "bg-hover text-muted" }
+/** A state's 6px dot, and its words where they're the status (the header's line). */
+const TONES: Record<Tone, { dot: string; text: string }> = {
+    success: { dot: "bg-success", text: "text-success" },
+    warning: { dot: "bg-warning", text: "text-warning" },
+    info: { dot: "bg-info", text: "text-info" },
+    muted: { dot: "bg-muted", text: "text-muted" }
 };
 
 type State = { label: string; tone: Tone; busy?: boolean };
@@ -90,7 +92,7 @@ function useAgentState(provider: Provider): State | undefined {
 }
 
 /**
- * Settings › Providers: the coding agents as a strip of tabs on top, each
+ * Settings › Providers: the coding agents as a row of tabs on top, each
  * with its state at a glance; under it the picked one's header, with the one
  * thing to do next, and its settings.
  */
@@ -103,12 +105,13 @@ export function ProvidersPage() {
 
     return (
         <>
-            <div className="flex flex-col gap-2.5">
-                <div className="flex min-h-6 items-center gap-2 px-1">
-                    <h3 className="min-w-0 flex-1 text-[13px] font-medium text-text">Coding agents</h3>
-                    <RefreshButton />
-                </div>
-                <div role="tablist" aria-label="Coding agents" className="flex flex-wrap gap-1 rounded-lg bg-surface p-1">
+            <div className="flex flex-col gap-1">
+                <SettingsHeading action={<RefreshButton />}>Coding agents</SettingsHeading>
+                <div
+                    role="tablist"
+                    aria-label="Coding agents"
+                    className="-mx-2.5 flex flex-wrap gap-0.5"
+                >
                     {AGENTS.map((a) => (
                         <ProviderTab key={a.id} agent={a} selected={a.id === picked} onSelect={() => setPicked(a.id)} />
                     ))}
@@ -135,28 +138,26 @@ function ProviderTab({ agent, selected, onSelect }: { agent: Agent; selected: bo
                         aria-selected={selected}
                         onClick={onSelect}
                         className={cn(
-                            "flex h-8 min-w-0 items-center gap-2 rounded-md pr-3 pl-2 text-xs outline-none",
+                            "flex h-7 min-w-0 items-center gap-2 rounded-md px-2.5 text-[13px] outline-none",
                             "transition-colors duration-150",
                             selected
-                                ? "bg-hover text-text shadow-sm shadow-shadow/30"
-                                : "text-muted hover:bg-raised hover:text-text"
+                                ? "bg-hover text-text"
+                                : "text-muted hover:text-text focus-visible:bg-hover/60 focus-visible:text-text"
                         )}
                     >
-                        <span className="relative flex size-5 shrink-0 items-center justify-center">
-                            <HarnessMark harness={agent.id} className="size-4" />
-                            {state && state.tone !== "muted" && (
+                        <HarnessMark harness={agent.id} className="size-3.5 shrink-0" />
+                        <span className="truncate">{agent.provider.name}</span>
+                        {state?.busy ? (
+                            <Spinner size="xs" aria-hidden className="size-2.5" />
+                        ) : (
+                            state &&
+                            state.tone !== "muted" && (
                                 <span
                                     aria-hidden
-                                    className={cn(
-                                        "absolute -right-0.5 -bottom-0.5 size-2 rounded-full ring-2",
-                                        selected ? "ring-hover" : "ring-surface",
-                                        TONES[state.tone].dot,
-                                        state.busy && "animate-pulse"
-                                    )}
+                                    className={cn("size-1.5 shrink-0 rounded-full", TONES[state.tone].dot)}
                                 />
-                            )}
-                        </span>
-                        <span className="truncate font-medium">{agent.provider.name}</span>
+                            )
+                        )}
                     </button>
                 }
             />
@@ -210,21 +211,21 @@ function ProviderHeader({ agent }: { agent: Agent }) {
         if (!status) return null;
         if (!status.installed) {
             return (
-                <Button size="md" loading={action === "installing"} onClick={() => void provider.actions.install()}>
+                <Button size="sm" loading={action === "installing"} onClick={() => void provider.actions.install()}>
                     Install {provider.name}
                 </Button>
             );
         }
         if (status.account && !status.account.loggedIn) {
             return (
-                <Button size="md" loading={action === "signing-in"} onClick={() => void provider.actions.signIn()}>
+                <Button size="sm" loading={action === "signing-in"} onClick={() => void provider.actions.signIn()}>
                     Sign in
                 </Button>
             );
         }
         if (newer) {
             return (
-                <Button size="md" loading={action === "updating"} onClick={() => void provider.actions.update()}>
+                <Button size="sm" loading={action === "updating"} onClick={() => void provider.actions.update()}>
                     Update to v{newer}
                 </Button>
             );
@@ -233,22 +234,24 @@ function ProviderHeader({ agent }: { agent: Agent }) {
     })();
 
     return (
-        <div className="flex flex-col gap-3">
-            <div className="flex items-center gap-4 rounded-md bg-surface px-4 py-4">
-                <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-raised">
-                    <HarnessMark harness={agent.id} className="size-5" />
-                </span>
-                <div className="flex min-w-0 flex-1 flex-col gap-1">
-                    <div className="flex min-w-0 items-center gap-2">
-                        <h3 className="truncate text-[15px] leading-5 font-semibold text-text">{provider.name}</h3>
+        <div className="flex flex-col gap-2 border-b border-border/80 pt-2 pb-4">
+            <div className="flex min-h-8 items-center gap-3">
+                <HarnessMark harness={agent.id} className="size-5 shrink-0" />
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                        <h3 className="truncate text-sm leading-5 font-medium text-text">{provider.name}</h3>
                         {state && (
                             <span
                                 className={cn(
-                                    "flex shrink-0 items-center gap-1 rounded-full px-2 py-px text-[11px] leading-4",
-                                    TONES[state.tone].pill
+                                    "flex shrink-0 items-center gap-1.5 text-xs leading-4",
+                                    TONES[state.tone].text
                                 )}
                             >
-                                {state.busy && <CircleNotchIcon weight="bold" className="size-2.5 animate-spin" />}
+                                {state.busy ? (
+                                    <Spinner size="xs" aria-hidden className="text-current" />
+                                ) : (
+                                    <span aria-hidden className={cn("size-1.5 rounded-full", TONES[state.tone].dot)} />
+                                )}
                                 {state.label}
                             </span>
                         )}
@@ -256,14 +259,14 @@ function ProviderHeader({ agent }: { agent: Agent }) {
                     {summary ? (
                         <p className="truncate text-xs leading-4 text-muted">{summary}</p>
                     ) : (
-                        !status && <Skeleton className="h-3 w-40" />
+                        !status && <Skeleton className="my-0.5 h-3 w-40" />
                     )}
                 </div>
                 {next}
             </div>
             {status?.error && status.installed && (
-                <p className="flex items-start gap-1.5 px-1 text-[11px] leading-4 text-warning">
-                    <WarningCircleIcon className="mt-px size-3 shrink-0" />
+                <p className="flex items-start gap-1.5 pl-8 text-xs leading-4 text-warning">
+                    <WarningCircleIcon className="mt-0.5 size-3 shrink-0" />
                     <span className="min-w-0 break-words">{status.error}</span>
                 </p>
             )}

@@ -42,7 +42,7 @@ export function TodoShelf({ todos, working }: { todos: Todos; working: boolean }
                     </span>
                     <span className="flex shrink-0 items-center gap-1 px-2 text-xs text-muted tabular-nums transition-colors group-hover/todos:text-text">
                         {done}/{items.length}
-                        <CaretDownIcon className={cn("size-2.5 transition-transform duration-200", open && "rotate-180")} />
+                        <CaretDownIcon className={cn("size-3 transition-transform duration-150", open && "rotate-180")} />
                     </span>
                 </Collapsible.Trigger>
                 {!working && (

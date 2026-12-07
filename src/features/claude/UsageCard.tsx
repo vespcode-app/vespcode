@@ -71,7 +71,7 @@ export function UsageCard({
                     )}
                 </span>
                 {windows && readAt !== undefined && (
-                    <span className="shrink-0 text-[11px] text-muted/75">{agoLabel(readAt, now)}</span>
+                    <span className="shrink-0 text-[11px] text-muted tabular-nums">{agoLabel(readAt, now)}</span>
                 )}
                 {!signedOut && (
                     <IconButton
@@ -129,7 +129,7 @@ function Windows({ windows, stale, now }: { windows: UsageWindow[]; stale: boole
 
     const scopes = [...new Set(windows.map((w) => windowParts(w).scope))];
     return scopes.map((scope) => (
-        <section key={scope} className="flex flex-col gap-2">
+        <section key={scope} className="flex flex-col gap-2 not-first:border-t not-first:border-border/80 not-first:pt-3">
             <h3 className="text-xs font-medium text-text">{scope}</h3>
             <div className="flex flex-col gap-3">
                 {windows
@@ -158,7 +158,7 @@ function WindowRow({
         <div className="flex flex-col gap-1.5 tabular-nums">
             <div className="flex items-center gap-2 text-xs">
                 {ring}
-                <span className="min-w-0 flex-1 truncate text-text/85">{name}</span>
+                <span className="min-w-0 flex-1 truncate text-text">{name}</span>
                 {window.used > 0 ? (
                     <span className="font-medium text-text">{percent(window.used)}</span>
                 ) : (
@@ -206,7 +206,7 @@ function Outlook({ window, now, stale }: { window: UsageWindow; now: number; sta
     );
 }
 
-function Line({ className = "text-muted/75", children }: { className?: string; children: React.ReactNode }) {
+function Line({ className = "text-muted", children }: { className?: string; children: React.ReactNode }) {
     return (
         <div className={cn("flex justify-between gap-2 text-[11px] leading-4 whitespace-nowrap", className)}>
             {children}
@@ -224,7 +224,7 @@ function Loading() {
                         <Skeleton className="h-3 rounded-sm" style={{ width }} />
                         <Skeleton className="h-3 w-6 rounded-sm" />
                     </div>
-                    <Skeleton className="h-1.5 rounded-full" />
+                    <Skeleton className="h-1.5 rounded-xs" />
                     <div className="flex h-4 items-center">
                         <Skeleton className="h-2.5 w-24 rounded-sm" />
                     </div>
@@ -267,11 +267,11 @@ function RoomElsewhere({ harness }: { harness: HarnessId }) {
     );
     if (!others.length) return null;
     return (
-        <div className="-mx-3 -mb-3 flex items-center gap-3 border-t border-border px-3 py-2 text-xs text-muted tabular-nums">
+        <div className="-mx-3 -mb-3 flex h-9 items-center gap-3 border-t border-border/80 px-3 text-xs text-muted tabular-nums">
             <span className="min-w-0 flex-1 truncate">Room left elsewhere</span>
             {others.map(({ id, name, top }) => (
                 <Tooltip key={id} content={`${name}, ${top.label}`} side="top">
-                    <span className="flex shrink-0 items-center gap-1.5 font-medium text-text">
+                    <span className="flex shrink-0 items-center gap-1.5 text-text">
                         <HarnessMark harness={id} className="size-3.5" />
                         {percent(1 - top.used)}
                     </span>

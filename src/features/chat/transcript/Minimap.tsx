@@ -102,7 +102,7 @@ export function Minimap({
             <button
                 type="button"
                 aria-label={activeItem ? `Jump to: ${promptPreview(activeItem.prompt)}` : "Jump to a prompt"}
-                className="pointer-events-auto relative w-10 cursor-pointer rounded-sm outline-none focus-visible:ring-1 focus-visible:ring-accent/70"
+                className="pointer-events-auto relative w-10 cursor-pointer rounded-md outline-none focus-visible:ring-1 focus-visible:ring-accent"
                 style={{ height: `calc(${railHeight} + ${2 * PAD}px)` }}
                 onMouseMove={(event) => setActive(indexAt(event))}
                 onMouseLeave={() => setActive(null)}
@@ -145,7 +145,7 @@ export function Minimap({
             </button>
             {activeItem && (
                 <div
-                    className="absolute left-10 w-80 max-w-[calc(100cqw-3.5rem)] rounded-md border border-border bg-raised px-3 py-2.5 shadow-lg shadow-shadow/40"
+                    className="absolute left-10 w-80 max-w-[calc(100cqw-3.5rem)] rounded-lg border border-border bg-surface px-3 py-2.5 shadow-lg shadow-shadow/25"
                     style={{
                         // The rail is centred, so its percentages map onto the
                         // middle of this box the same way.
@@ -153,7 +153,7 @@ export function Minimap({
                         transform: `translateY(${shown === 0 ? "-12px" : shown === count - 1 ? "calc(-100% + 12px)" : "-50%"})`
                     }}
                 >
-                    <p className="truncate text-xs font-medium text-text">{promptPreview(activeItem.prompt)}</p>
+                    <p className="truncate text-[13px] font-medium text-text">{promptPreview(activeItem.prompt)}</p>
                     {reply && <p className="mt-1 line-clamp-3 text-xs leading-[1.125rem] text-muted">{reply}</p>}
                 </div>
             )}

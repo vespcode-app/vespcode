@@ -20,7 +20,7 @@ const LEVELS = [
     { from: 0.9, text: "text-danger", bar: "bg-danger", held: "hover:text-danger data-[popup-open]:text-danger" },
     { from: 0.7, text: "text-warning", bar: "bg-warning", held: "hover:text-warning data-[popup-open]:text-warning" },
     // The neutral one lifts to the text colour, as every chip does.
-    { from: 0, text: "text-muted", bar: "bg-accent", held: "" }
+    { from: 0, text: "text-muted", bar: "bg-text/80", held: "" }
 ];
 
 /**
@@ -100,15 +100,15 @@ export function ContextMeter({
                 {chip}
             </Popover.Trigger>
             <Popover.Portal>
-                <Popover.Positioner side="top" align="end" sideOffset={8} collisionPadding={12}>
-                    <Popover.Popup aria-label="Context window" className={cn(popupClassName, "w-72 p-1")}>
-                        <div className="flex flex-col gap-2 px-2 pt-1.5 pb-1">
-                            <div className="flex items-baseline justify-between gap-2 text-xs">
+                <Popover.Positioner side="top" align="end" sideOffset={6} collisionPadding={12}>
+                    <Popover.Popup aria-label="Context window" className={cn(popupClassName, "w-72 rounded-lg p-1")}>
+                        <div className="flex flex-col gap-2.5 px-2 pt-2 pb-1.5">
+                            <div className="flex items-baseline justify-between gap-2 text-[13px]">
                                 <span className="font-medium">Context window</span>
                                 <span className={cn("tabular-nums", level.text)}>{percent}%</span>
                             </div>
                             <div className="text-xs text-muted tabular-nums">
-                                <span className="text-base font-medium tracking-tight text-text">{formatTokens(tokens)}</span> of{" "}
+                                <span className="font-medium text-text">{formatTokens(tokens)}</span> of{" "}
                                 {formatTokens(capacity)} tokens
                             </div>
                             <Breakdown
@@ -127,7 +127,7 @@ export function ContextMeter({
                                     setOpen(false);
                                     compact.run();
                                 }}
-                                className={cardFooterButtonClassName}
+                                className={cn(cardFooterButtonClassName, "h-7 text-[13px] hover:bg-hover")}
                             >
                                 <ArrowsInLineVerticalIcon className="size-3.5 shrink-0" />
                                 <span className="min-w-0 flex-1 truncate">Compact the conversation</span>
@@ -202,7 +202,7 @@ function Breakdown({
 
     return (
         <>
-            <div aria-hidden className="flex h-2 gap-0.5 overflow-hidden rounded-sm">
+            <div aria-hidden className="flex h-1.5 gap-0.5 overflow-hidden rounded-[2px]">
                 {segments.map(
                     (segment) =>
                         segment.tokens > 0 && (
@@ -219,7 +219,7 @@ function Breakdown({
                         )
                 )}
             </div>
-            <div className="-mx-1 flex flex-col text-xs" onMouseLeave={() => setHot(null)}>
+            <div className="-mx-1.5 flex flex-col text-xs" onMouseLeave={() => setHot(null)}>
                 {[...used, ...rest].map((slice) => {
                     const hover = { onMouseEnter: () => setHot(slice.id) };
                     const content = (
@@ -227,9 +227,9 @@ function Breakdown({
                             <span aria-hidden className={cn("size-2 shrink-0 rounded-[2px]", slice.fill)} />
                             <span className="truncate">{slice.name}</span>
                             {slice.parts && (
-                                <CaretRightIcon className="size-2.5 shrink-0 text-muted transition-transform duration-150 group-data-panel-open/slice:rotate-90" />
+                                <CaretRightIcon className="size-3 shrink-0 text-muted transition-transform duration-150 group-data-panel-open/slice:rotate-90" />
                             )}
-                            <span className="ml-auto pl-2 text-muted tabular-nums">{formatTokens(slice.tokens)}</span>
+                            <span className="ml-auto pl-2 text-[11px] text-muted tabular-nums">{formatTokens(slice.tokens)}</span>
                         </>
                     );
                     if (!slice.parts) {
@@ -248,7 +248,7 @@ function Breakdown({
                                 {slice.parts.map((part) => (
                                     <div
                                         key={part.name}
-                                        className="flex h-5.5 items-center justify-between gap-2 pr-1 pl-5 text-[11px] text-muted tabular-nums"
+                                        className="flex h-6 items-center justify-between gap-2 pr-1.5 pl-6 text-[11px] text-muted tabular-nums"
                                     >
                                         <span className="truncate">{part.name}</span>
                                         <span>{formatTokens(part.tokens)}</span>
@@ -264,4 +264,4 @@ function Breakdown({
 }
 
 const rowClassName =
-    "flex h-6 min-w-0 items-center gap-2 rounded-sm px-1 text-left text-xs font-normal text-text select-none hover:bg-raised";
+    "flex h-6.5 min-w-0 items-center gap-2 rounded-md px-1.5 text-left text-xs font-normal text-text select-none transition-colors duration-150 hover:bg-hover/60";

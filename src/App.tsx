@@ -70,7 +70,7 @@ export function App() {
                         [dockLeft ? "marginRight" : "marginLeft"]: BOX_INSET,
                         marginBottom: BOX_INSET
                     }}
-                    className="flex min-w-0 flex-1 overflow-hidden rounded-lg border border-border bg-bg"
+                    className="flex min-w-0 flex-1 overflow-hidden rounded-[10px] border border-border bg-bg"
                 >
                     {/* One keyed list, so a panel moved across the main column keeps its state. */}
                     {placement.columns.map((column) => {

@@ -30,7 +30,7 @@ export function CommandPalette() {
                 size="md"
                 showCloseButton={false}
                 // From a fixed top edge, so it doesn't jump as the list's length changes.
-                className="mt-[8vh] max-h-[min(28rem,84%)] gap-0 self-start overflow-hidden p-0"
+                className="mt-[8vh] max-h-[min(28rem,84%)] gap-0 self-start overflow-hidden rounded-lg p-0"
             >
                 <Modal.Title className="sr-only">Command palette</Modal.Title>
                 <Palette onClose={() => setOpen(false)} />
@@ -85,7 +85,7 @@ function Palette({ onClose }: { onClose: () => void }) {
 
     return (
         <>
-            <label className="flex h-11 shrink-0 cursor-text items-center gap-2.5 border-b border-border px-4">
+            <label className="flex h-11 shrink-0 cursor-text items-center gap-2.5 border-b border-border/80 px-3.5">
                 <MagnifyingGlassIcon className="size-4 shrink-0 text-muted" />
                 <input
                     type="text"
@@ -113,11 +113,11 @@ function Palette({ onClose }: { onClose: () => void }) {
                 id={`${id}-list`}
                 role="listbox"
                 aria-label="Results"
-                className="flex min-h-0 flex-1 scroll-py-1 flex-col gap-1 overflow-y-auto overscroll-contain p-1.5"
+                className="flex min-h-0 flex-1 scroll-py-1 flex-col gap-1 overflow-y-auto overscroll-contain p-1"
             >
                 {groups.map((group, g) => (
                     <div key={group.id} role="group" aria-label={group.title}>
-                        <div aria-hidden className="px-2.5 py-1 text-[11px] font-medium text-muted select-none">
+                        <div aria-hidden className="px-2 pt-1.5 pb-1 text-[11px] text-muted select-none">
                             {group.title}
                         </div>
                         {group.items.map((item, i) => {
@@ -136,12 +136,12 @@ function Palette({ onClose }: { onClose: () => void }) {
                         })}
                     </div>
                 ))}
-                {items.length === 0 && <p className="py-8 text-center text-xs text-muted">Nothing matches</p>}
+                {items.length === 0 && <p className="py-8 text-center text-[13px] text-muted">Nothing matches</p>}
             </div>
 
             <div
                 aria-hidden
-                className="flex h-8 shrink-0 items-center gap-4 border-t border-border px-4 text-[11px] text-muted select-none"
+                className="flex h-8 shrink-0 items-center gap-4 border-t border-border/80 px-3.5 text-[11px] text-muted select-none"
             >
                 <Hint keys="Enter" label="Run" />
                 {current?.runInTab && <Hint keys="Mod+Enter" label="Open in its own tab" />}
@@ -154,7 +154,7 @@ function Palette({ onClose }: { onClose: () => void }) {
 function Hint({ keys, label, className }: { keys: string; label: string; className?: string }) {
     return (
         <span className={cn("flex items-center gap-1.5", className)}>
-            <ShortcutKeys shortcut={keys} variant="plain" className="text-text/85" />
+            <ShortcutKeys shortcut={keys} variant="plain" className="text-text" />
             {label}
         </span>
     );
@@ -187,14 +187,14 @@ function Row({
             onMouseDown={(event) => event.preventDefault()}
             onClick={onPick}
             className={cn(
-                "flex h-8 cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-xs text-text select-none",
+                "flex h-8 cursor-pointer items-center gap-2.5 rounded-md px-2 text-[13px] text-text select-none",
                 highlighted && "bg-hover"
             )}
         >
             <span className="flex w-4 shrink-0 justify-center">{item.icon}</span>
             <span className="max-w-full min-w-0 shrink truncate">{item.label}</span>
             {item.detail && <span className="min-w-0 flex-1 shrink-[3] truncate text-muted">{item.detail}</span>}
-            <span className="ml-auto flex shrink-0 items-center gap-1 pl-2 text-[11px] text-muted">
+            <span className="ml-auto flex shrink-0 items-center gap-1.5 pl-3 text-[11px] text-muted tabular-nums">
                 {item.trailing}
                 {item.action && <Keys action={item.action} />}
             </span>

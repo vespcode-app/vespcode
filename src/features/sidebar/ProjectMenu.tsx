@@ -55,7 +55,7 @@ export function ProjectRenameField({ path, onDone }: { path: string; onDone: () 
             placeholder={baseName(path)}
             aria-label="Project name"
             spellCheck={false}
-            className="min-w-0 flex-1 bg-transparent text-xs font-medium text-text outline-none placeholder:text-muted/75"
+            className="min-w-0 flex-1 bg-transparent text-xs font-medium text-text outline-none placeholder:text-muted"
         />
     );
 }

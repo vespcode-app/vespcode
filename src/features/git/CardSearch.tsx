@@ -1,5 +1,6 @@
 import type { KeyboardEvent, ReactNode } from "react";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react";
+import { cn } from "@/lib/cn";
 import { cardSearchClassName, searchInputClassName } from "@/ui/chip";
 
 /** The search on top of a card, edge to edge, with what sits at its end. */
@@ -24,8 +25,8 @@ export function CardSearch({
     children?: ReactNode;
 }) {
     return (
-        <div className={cardSearchClassName}>
-            <MagnifyingGlassIcon className="size-3.5 shrink-0 text-muted/75" />
+        <div className={cn(cardSearchClassName, "border-border/80 px-3")}>
+            <MagnifyingGlassIcon className="size-3.5 shrink-0 text-muted" />
             <input
                 id={id}
                 autoFocus
@@ -40,7 +41,7 @@ export function CardSearch({
                 placeholder={placeholder}
                 spellCheck={false}
                 autoComplete="off"
-                className={searchInputClassName}
+                className={cn(searchInputClassName, "text-[13px] placeholder:text-muted")}
             />
             {children}
         </div>

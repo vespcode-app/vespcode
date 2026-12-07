@@ -12,14 +12,7 @@ import {
     XIcon
 } from "@phosphor-icons/react";
 import { BrowserTabIcon } from "@/features/browser";
-import {
-    tabClassName,
-    tabCloseClassName,
-    tabPressProps,
-    useRevealActive,
-    useSidewaysWheel,
-    useTabDrag
-} from "@/features/tabs";
+import { tabCloseClassName, tabPressProps, useRevealActive, useSidewaysWheel, useTabDrag } from "@/features/tabs";
 import { useLayoutStore, usePanelLayout } from "@/layout/store";
 import { cn } from "@/lib/cn";
 import { ContextMenu, FileIcon, IconButton, iconButtonClassName, Menu, Tooltip } from "@/ui";
@@ -42,7 +35,7 @@ export function PanelTabStrip() {
     const drag = useTabDrag(scroller, panelTabs.move);
 
     return (
-        <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border px-1.5">
+        <div className="flex h-10 shrink-0 items-center gap-1 border-b border-border/80 px-2">
             <div
                 ref={scroller}
                 role="tablist"
@@ -70,9 +63,9 @@ function NewTabMenu() {
         <Menu>
             <Tooltip>
                 <Tooltip.Trigger
-                    render={<Menu.Trigger aria-label="Open a tab" className={cn(iconButtonClassName, "shrink-0")} />}
+                    render={<Menu.Trigger aria-label="Open a tab" className={cn(iconButtonClassName, "size-7 shrink-0")} />}
                 >
-                    <PlusIcon className="size-3.5" />
+                    <PlusIcon className="size-4" />
                 </Tooltip.Trigger>
                 <Tooltip.Content side="bottom">Open a tab</Tooltip.Content>
             </Tooltip>
@@ -94,12 +87,22 @@ function MaximizeButton() {
             shortcut="maximizeTabsPanel"
             onClick={toggleMaximized}
             aria-pressed={maximized}
-            className="shrink-0"
+            className="size-7 shrink-0"
         >
-            <Glyph className="size-3.5" />
+            <Glyph className="size-4" />
         </IconButton>
     );
 }
+
+/** A panel tab: muted, the shown one on `bg-hover`. Its own recipe: the top bar's tabs sit on the chrome. */
+const panelTabClassName = (active: boolean) =>
+    cn(
+        "group/tab relative flex h-7 w-40 min-w-20 shrink cursor-default items-center gap-1.5 rounded-md pr-1 pl-2.5",
+        "text-[13px] outline-none transition-colors duration-150 focus-visible:ring-1 focus-visible:ring-muted/50",
+        active
+            ? "bg-hover text-text"
+            : "text-muted hover:bg-hover/60 hover:text-text data-[popup-open]:bg-hover/60 data-[popup-open]:text-text"
+    );
 
 const GLYPHS = {
     browser: GlobeIcon,
@@ -115,7 +118,14 @@ function PanelTabIcon({ tab, className }: { tab: Pick<PanelTab, "id" | "kind" | 
     if (tab.kind === "file") return <FileIcon name={tab.title} className={cn("size-3.5", className)} />;
     if (tab.kind === "browser") return <BrowserTabIcon id={tab.id} className={className} />;
     const Glyph = GLYPHS[tab.kind];
-    return <Glyph className={cn("size-3.5 shrink-0 text-muted", className)} />;
+    return (
+        <Glyph
+            className={cn(
+                "size-3.5 shrink-0 text-muted transition-colors duration-150 group-hover/tab:text-text group-data-[tab-active]/tab:text-text",
+                className
+            )}
+        />
+    );
 }
 
 function PanelTabItem({
@@ -143,7 +153,7 @@ function PanelTabItem({
                         close: () => panelTabs.close(tab.id),
                         onPointerDown
                     })}
-                    className={cn(tabClassName(active), "w-40 min-w-20 gap-1.5")}
+                    className={panelTabClassName(active)}
                 >
                     <PanelTabIcon tab={tab} />
                     <span className="min-w-0 flex-1 truncate">{tab.title}</span>
@@ -177,7 +187,7 @@ function CloseButton({ tab, active }: { tab: PanelTab; active: boolean }) {
             {tab.dirty && (
                 <span
                     aria-hidden
-                    className="absolute size-2 rounded-full bg-text/70 group-hover/tab:opacity-0"
+                    className="absolute size-1.5 rounded-full bg-text/80 group-hover/tab:opacity-0"
                 />
             )}
         </button>

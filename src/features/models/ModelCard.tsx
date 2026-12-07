@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { CaretRightIcon, MagnifyingGlassIcon, StarIcon } from "@phosphor-icons/react";
+import { CaretRightIcon, CheckIcon, MagnifyingGlassIcon, StarIcon } from "@phosphor-icons/react";
 import type { Catalog, HarnessId, Model, ReasoningLevel } from "@/proto";
 import { cn } from "@/lib/cn";
 import { Tooltip } from "@/ui";
@@ -8,8 +8,8 @@ import { HARNESS_LABELS, REASONING_LABELS } from "./catalog";
 import { HarnessMark } from "./HarnessMark";
 import { useFavoriteModels } from "./favorites";
 
-/** A row is 32px plus the list's 2px gap; tabs and scrolling count in rows. */
-export const ROW_PITCH = 34;
+/** A row is 28px plus the list's 2px gap; tabs and scrolling count in rows. */
+export const ROW_PITCH = 30;
 /** Rows shown before the list scrolls. */
 const VISIBLE_ROWS = 7;
 
@@ -139,7 +139,7 @@ export function ModelCard({
             {/* Searching flattens the list, so the tabs step aside; one group
                 has nothing to jump between. */}
             {!q && groups.length > 1 && (
-                <div className="hide-scrollbar flex h-8 shrink-0 items-center gap-0.5 overflow-x-auto">
+                <div className="hide-scrollbar flex h-8 shrink-0 items-center gap-0.5 overflow-x-auto pb-1">
                     {groups.map((group) => (
                         <Tooltip key={group.id}>
                             <Tooltip.Trigger
@@ -153,15 +153,15 @@ export function ModelCard({
                                             setActive(group.start);
                                         }}
                                         className={cn(
-                                            "inline-flex size-8 shrink-0 items-center justify-center rounded-md outline-none",
+                                            "inline-flex size-7 shrink-0 items-center justify-center rounded-md outline-none",
                                             "transition-[background-color,opacity] duration-150",
                                             viewed === group.id
-                                                ? "bg-hover"
-                                                : "opacity-60 hover:bg-raised hover:opacity-100"
+                                                ? "bg-hover text-text"
+                                                : "text-muted opacity-60 hover:bg-hover/60 hover:opacity-100"
                                         )}
                                     >
                                         {group.id === "starred" ? (
-                                            <StarIcon weight="fill" className="size-3.5 text-warning" />
+                                            <StarIcon weight="fill" className="size-3.5" />
                                         ) : (
                                             <HarnessMark harness={group.id} className="size-3.5" />
                                         )}
@@ -175,8 +175,8 @@ export function ModelCard({
             )}
 
             {/* As in the folder picker; the divider runs across the card's inset. */}
-            <label className="-mx-1 mb-1 flex shrink-0 items-center gap-2 border-b border-border px-3.5">
-                <MagnifyingGlassIcon className="size-3.5 shrink-0 text-muted/75" />
+            <label className="-mx-1 mb-1 flex shrink-0 items-center gap-2 border-b border-border/80 px-3">
+                <MagnifyingGlassIcon className="size-3.5 shrink-0 text-muted" />
                 <input
                     id={SEARCH_ID}
                     value={query}
@@ -190,7 +190,7 @@ export function ModelCard({
                     placeholder="Search models…"
                     aria-label="Search models"
                     aria-activedescendant={shown[active] ? `model-row-${active}` : undefined}
-                    className={searchInputClassName}
+                    className={cn(searchInputClassName, "text-[13px] placeholder:text-muted")}
                 />
             </label>
 
@@ -202,7 +202,7 @@ export function ModelCard({
                 className="hide-scrollbar flex flex-col gap-0.5 overflow-y-auto overscroll-contain"
             >
                 {shown.length === 0 && (
-                    <p className="px-2.5 py-3 text-center text-xs text-muted/75">No models match.</p>
+                    <p className="px-2 py-3 text-center text-[13px] text-muted">No models match.</p>
                 )}
                 {shown.map((row, index) => (
                     <ModelRow
@@ -224,7 +224,7 @@ export function ModelCard({
             {/* Fast mode and effort belong to the picked model, not the
                 highlighted one: each model has its own. */}
             {(showFast || showEffort) && (
-                <div className="mt-1 flex flex-col gap-0.5 border-t border-border pt-1">
+                <div className="-mx-1 mt-1 flex flex-col gap-0.5 border-t border-border/80 px-1 pt-1">
                     {showFast && (
                         <FooterRow
                             label="Fast mode"
@@ -266,12 +266,12 @@ function FooterRow({
             onClick={onClick}
             className={cn(
                 footerButtonClassName,
-                "h-8 rounded-md px-2 text-xs text-text hover:bg-raised aria-expanded:bg-hover"
+                "h-7 rounded-md px-2 py-0 text-[13px] text-text hover:bg-hover aria-expanded:bg-hover"
             )}
         >
             <span>{label}</span>
-            <span className="ml-auto text-muted/75">{value}</span>
-            <CaretRightIcon className="size-3 text-muted/75" weight="bold" />
+            <span className="ml-auto text-muted">{value}</span>
+            <CaretRightIcon className="size-3 text-muted" />
         </button>
     );
 }
@@ -303,19 +303,20 @@ function ModelRow({
             onMouseMove={active ? undefined : onHover}
             onClick={onPick}
             className={cn(
-                "group/row flex h-8 shrink-0 cursor-pointer items-center gap-2 rounded-md pr-1 pl-2 select-none",
-                "text-text transition-colors duration-100",
-                selected ? "bg-hover" : active && "bg-raised"
+                "group/row flex h-7 shrink-0 cursor-pointer items-center gap-2 rounded-md pr-0.5 pl-2 select-none",
+                "text-[13px] text-text transition-colors duration-100",
+                active && "bg-hover"
             )}
         >
             <HarnessMark harness={row.harness} className="size-3.5 shrink-0" />
             <span className="flex min-w-0 flex-1 items-baseline gap-1.5">
-                <span className="max-w-full shrink-0 truncate text-xs font-medium">{row.model.label}</span>
+                <span className="max-w-full shrink-0 truncate">{row.model.label}</span>
                 {/* The row under the pointer or the arrow keys says what it is. */}
                 {active && description && (
-                    <span className="min-w-0 truncate text-[11px] text-muted/75">{description}</span>
+                    <span className="min-w-0 truncate text-[11px] text-muted">{description}</span>
                 )}
             </span>
+            {selected && <CheckIcon aria-hidden className="size-3.5 shrink-0 text-text" />}
             <button
                 type="button"
                 aria-label={`${row.favorite ? "Unstar" : "Star"} ${row.model.label}`}
@@ -326,15 +327,13 @@ function ModelRow({
                 }}
                 className={cn(
                     "inline-flex size-6 shrink-0 items-center justify-center rounded-md outline-none",
-                    "transition-[background-color,opacity] duration-150 hover:bg-border",
+                    "transition-[color,opacity] duration-150",
+                    row.favorite ? "text-text" : "text-muted hover:text-text",
                     // Quiet until the row is hovered or the model is starred.
                     !row.favorite && !active && "opacity-0"
                 )}
             >
-                <StarIcon
-                    weight={row.favorite ? "fill" : "regular"}
-                    className={cn("size-3.5", row.favorite ? "text-warning" : "text-muted/75")}
-                />
+                <StarIcon weight={row.favorite ? "fill" : "regular"} className="size-3.5" />
             </button>
         </div>
     );

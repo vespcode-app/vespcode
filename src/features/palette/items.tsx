@@ -104,7 +104,7 @@ const ACTION_ICONS: Partial<Record<ActionId, Icon>> = {
     previousTab: ArrowLeftIcon
 };
 
-const glyph = (Glyph: Icon) => <Glyph className="size-4 text-muted" />;
+const glyph = (Glyph: Icon) => <Glyph className="size-3.5 text-muted" />;
 
 /** The palette's rows for `query` (trimmed), in groups; before anything is typed, recent chats and every command. */
 export function usePaletteGroups(query: string): PaletteGroup[] {
@@ -259,7 +259,7 @@ function useProjectItems(): PaletteItem[] {
     return paths.map((path) => ({
         id: `project:${path}`,
         label: nameOf(path),
-        icon: <ProjectIcon path={path} />,
+        icon: <ProjectIcon path={path} className="size-3.5" />,
         detail: tildifyHome(path),
         words: `new chat in project folder ${path}`,
         run: () => chats.startNew(path)

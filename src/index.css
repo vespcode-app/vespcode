@@ -61,7 +61,7 @@
     }
 }
 
-/* `animate-agent-glow`: a browser tab's frame while an agent acts on its
+/* `animate-agent-glow`: a pulsing ring round a browser tab's frame while an agent acts on its
    page (src/features/browser/BrowserView.tsx). Drawn around the frame, in
    its gutter: nothing can be drawn over the page itself. */
 @theme {
@@ -70,14 +70,10 @@
     @keyframes agent-glow {
         0%,
         100% {
-            box-shadow:
-                0 0 0 2px var(--info),
-                0 0 12px 1px color-mix(in srgb, var(--info) 55%, transparent);
+            box-shadow: 0 0 0 2px var(--info);
         }
         50% {
-            box-shadow:
-                0 0 0 2px color-mix(in srgb, var(--info) 55%, transparent),
-                0 0 4px 0 color-mix(in srgb, var(--info) 20%, transparent);
+            box-shadow: 0 0 0 2px color-mix(in srgb, var(--info) 45%, transparent);
         }
     }
 }
@@ -189,6 +185,9 @@
     body {
         background-color: var(--color-bg);
         color: var(--color-text);
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        text-rendering: optimizeLegibility;
     }
 
     ::selection {
@@ -323,11 +322,13 @@
     }
 }
 
+/* Thin, trackless scrollbars that sit on any plane: the thumb is a tint of
+   the text colour, inset by a transparent border. */
 :root {
-    --scrollbar-size: 8px;
-    --scrollbar-track: var(--bg);
-    --scrollbar-thumb: var(--raised);
-    --scrollbar-thumb-hover: var(--hover);
+    --scrollbar-size: 10px;
+    --scrollbar-track: transparent;
+    --scrollbar-thumb: color-mix(in srgb, var(--muted) 22%, transparent);
+    --scrollbar-thumb-hover: color-mix(in srgb, var(--muted) 40%, transparent);
 }
 
 ::-webkit-scrollbar {
@@ -341,8 +342,9 @@
 
 ::-webkit-scrollbar-thumb {
     background: var(--scrollbar-thumb);
-    border-radius: 0.1875rem;
-    border: 0.125rem solid var(--scrollbar-track);
+    background-clip: padding-box;
+    border-radius: 999px;
+    border: 3px solid transparent;
 }
 
 ::-webkit-scrollbar-thumb:hover {
@@ -408,6 +410,8 @@
     margin-top: 1.25rem;
     margin-bottom: 0.25rem;
     line-height: 1.4;
+    font-weight: 600;
+    letter-spacing: -0.005em;
 }
 
 .markdown [data-streamdown="heading-1"] {
@@ -441,7 +445,12 @@
 .markdown [data-streamdown="blockquote"] {
     border-left-width: 2px;
     border-color: var(--border);
+    color: var(--muted);
     font-style: normal;
+}
+
+.markdown hr {
+    border-color: color-mix(in srgb, var(--border) 80%, transparent);
 }
 
 /* A thought inside a tool group, at the group's 12px. */
@@ -455,7 +464,6 @@
     padding: 0.0625rem 0.3125rem;
     border-radius: 0.25rem;
     background-color: var(--raised);
-    border: 1px solid var(--border);
 }
 
 /* `:where`: the first and last block's margins, above, stay zero. */
@@ -468,7 +476,7 @@
     /* The copy button's `text-muted` is the theme's, not Streamdown's fill. */
     --color-muted: var(--muted);
     border-radius: 0.5rem;
-    border: 1px solid var(--border);
+    border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
     background-color: var(--surface);
 }
 
@@ -499,7 +507,7 @@
     padding: 0.375rem 1.25rem 0.375rem 0;
     text-align: start;
     vertical-align: top;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
 }
 
 .markdown :is(th, td):last-child {
@@ -517,8 +525,10 @@
 
 .markdown th {
     font-weight: 500;
+    font-size: 0.75rem;
     color: var(--muted);
     white-space: nowrap;
+    border-bottom-color: var(--border);
 }
 
 .markdown tbody tr:last-child td {

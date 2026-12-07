@@ -25,7 +25,7 @@ export function Shown({ part }: { part: ToolPart }) {
     if (!shown?.attachment) {
         const Icon = html ? BrowserIcon : ImageIcon;
         return (
-            <div className="flex h-[26px] items-center gap-2 text-[13px] text-muted/85">
+            <div className="flex h-6.5 items-center gap-2.5 text-[13px] text-muted compact:h-5.5">
                 <Icon className="size-3.5 shrink-0" />
                 {part.isError ? (
                     <span className="text-danger">Couldn&apos;t show it{part.output ? `: ${part.output}` : ""}</span>
@@ -60,7 +60,7 @@ function Page({ attachment, title, height }: { attachment: Attachment; title?: s
     const url = useAttachmentUrl({ ...attachment, mimeType: "text/html" });
     return (
         <figure className="flex flex-col gap-1.5">
-            {title && <figcaption className="text-xs font-medium text-muted">{title}</figcaption>}
+            {title && <figcaption className="text-xs text-muted">{title}</figcaption>}
             {url ? (
                 <iframe
                     title={title ?? "Page"}
@@ -68,7 +68,7 @@ function Page({ attachment, title, height }: { attachment: Attachment; title?: s
                     // Scripts run; same-origin, forms, popups and top navigation don't.
                     sandbox="allow-scripts"
                     style={{ height }}
-                    className="w-full rounded-lg border border-border bg-transparent"
+                    className="w-full rounded-lg border border-border/80 bg-transparent"
                 />
             ) : (
                 <div style={{ height }} className="w-full animate-pulse rounded-lg bg-raised" />

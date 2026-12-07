@@ -14,7 +14,7 @@ export function MentionMenu({ menu }: { menu: MentionMenuState }) {
                 // The rows to come: an icon, a name and its folder each.
                 <Skeleton.Group label="Listing files">
                     {[72, 104, 58, 88].map((width) => (
-                        <div key={width} className="flex h-8 items-center gap-2 px-2.5">
+                        <div key={width} className="flex h-7 items-center gap-2 px-2">
                             <Skeleton className="size-3.5 rounded-sm" />
                             <Skeleton className="h-3 rounded-sm" style={{ width }} />
                             <Skeleton className="h-2.5 rounded-sm" style={{ width: 160 - width }} />
@@ -22,7 +22,9 @@ export function MentionMenu({ menu }: { menu: MentionMenuState }) {
                     ))}
                 </Skeleton.Group>
             ) : (
-                matches.length === 0 && <div className="px-2.5 py-1.5 text-xs text-muted">No matching files</div>
+                matches.length === 0 && (
+                    <div className="flex h-7 items-center px-2 text-[13px] text-muted">No matching files</div>
+                )
             )}
             {matches.map((entry, index) => {
                 const slash = entry.path.lastIndexOf("/");
@@ -38,11 +40,11 @@ export function MentionMenu({ menu }: { menu: MentionMenuState }) {
                         className="min-w-0"
                     >
                         <FileIcon name={name} folder={entry.dir} className="size-3.5" />
-                        <span className="max-w-[70%] shrink-0 truncate font-medium text-text">
+                        <span className="max-w-[70%] shrink-0 truncate text-text">
                             {name}
                             {entry.dir && "/"}
                         </span>
-                        {parent && <span className="min-w-0 truncate text-[11px] text-muted/75">{parent}</span>}
+                        {parent && <span className="min-w-0 truncate font-mono text-[11px] text-muted">{parent}</span>}
                     </SuggestionRow>
                 );
             })}

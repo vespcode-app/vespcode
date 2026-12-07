@@ -21,17 +21,17 @@ export function TodoList({
                     ) : item.status === "inProgress" ? (
                         <CircleNotchIcon
                             aria-label="In progress"
-                            className={cn("mt-0.5 size-3 shrink-0 text-text/80", live && "animate-spin motion-reduce:animate-none")}
+                            className={cn("mt-0.5 size-3 shrink-0 text-text", live && "animate-spin motion-reduce:animate-none")}
                             weight="bold"
                         />
                     ) : (
-                        <CircleIcon aria-label="To do" className="mt-0.5 size-3 shrink-0 text-muted/50" />
+                        <CircleIcon aria-label="To do" className="mt-0.5 size-3 shrink-0 text-muted" />
                     )}
                     <span
                         className={cn(
                             "min-w-0 wrap-anywhere",
                             item.status === "completed"
-                                ? "text-muted/85 line-through"
+                                ? "text-muted line-through"
                                 : item.status === "inProgress"
                                   ? "text-text"
                                   : "text-muted"

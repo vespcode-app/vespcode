@@ -55,12 +55,12 @@ export function MigrationDialog() {
                 <Modal.Body className="flex flex-col gap-2 text-sm text-muted">
                     <p>
                         Your chats, settings and themes are still in Outcode's folder,{" "}
-                        <code className="text-text">{from}</code>. Move them to{" "}
-                        <code className="text-text">{to}</code>?
+                        <code className="font-mono text-xs text-text">{from}</code>. Move them to{" "}
+                        <code className="font-mono text-xs text-text">{to}</code>?
                     </p>
                     <p>
                         Moving restarts VespCode, and Outcode has to be closed first. Starting fresh leaves{" "}
-                        <code className="text-text">{from}</code> as it is.
+                        <code className="font-mono text-xs text-text">{from}</code> as it is.
                     </p>
                     {failure && (
                         <p className="text-xs break-words whitespace-pre-wrap text-danger">

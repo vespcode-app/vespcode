@@ -80,10 +80,10 @@ function useFocusHandover(tab: PanelTab | undefined) {
 
 function Empty() {
     return (
-        <div className="flex min-h-0 flex-1 items-center justify-center">
-            {/* Grid sizes every button to the widest one, so labels and keys never overflow. */}
-            <div className="grid min-w-64 gap-2">
-                <OpenTabChoices as="buttons" />
+        <div className="flex min-h-0 flex-1 items-center justify-center p-4">
+            {/* Grid sizes every row to the widest one, so labels and keys never overflow. */}
+            <div className="grid min-w-64">
+                <OpenTabChoices as="rows" />
             </div>
         </div>
     );

@@ -5,9 +5,8 @@ import { Switch } from "@/ui";
 import { matchesQuery, splitMatches, useSettingsQuery } from "./search";
 import type { SettingHandle } from "./store";
 
-/** The hairline between a card's rows, inset to the content. */
-const ROW_DIVIDER =
-    "not-first:before:absolute not-first:before:inset-x-4 not-first:before:top-0 not-first:before:h-px not-first:before:bg-border";
+/** The hairline between a section's rows; none above the first. */
+const ROW_DIVIDER = "not-first:border-t not-first:border-border/80";
 
 /** Marks each query word inside `text`. */
 function Highlight({ text }: { text: string }) {
@@ -30,8 +29,9 @@ function Highlight({ text }: { text: string }) {
 }
 
 /**
- * A titled group of rows on one card. When search hides every row inside,
- * the `:has()` rule hides the section too, so no empty heading is left behind.
+ * A titled group of rows: a small muted heading over a flat list split by
+ * hairlines. When search hides every row inside, the `:has()` rule hides the
+ * section too, so no empty heading is left behind.
  */
 export function SettingsSection({
     title,
@@ -44,17 +44,20 @@ export function SettingsSection({
     children: ReactNode;
 }) {
     return (
-        <section className="flex flex-col gap-2.5 [&:not(:has([data-setting-row]))]:hidden">
-            {(title || action) && (
-                <div className={cn("flex items-center gap-2 px-1", action && "min-h-6")}>
-                    <h3 className="min-w-0 flex-1 text-[13px] font-medium text-text">{title}</h3>
-                    {action}
-                </div>
-            )}
-            <div className="flex flex-col rounded-md border border-border bg-raised">
-                {children}
-            </div>
+        <section className="flex flex-col [&:not(:has([data-setting-row]))]:hidden">
+            {(title || action) && <SettingsHeading action={action}>{title}</SettingsHeading>}
+            <div className="flex flex-col">{children}</div>
         </section>
+    );
+}
+
+/** A section's heading: `text-xs` muted, with an optional action on the right. */
+export function SettingsHeading({ action, children }: { action?: ReactNode; children?: ReactNode }) {
+    return (
+        <div className="flex h-7 items-center gap-2">
+            <h3 className="min-w-0 flex-1 truncate text-xs font-medium text-muted">{children}</h3>
+            {action}
+        </div>
     );
 }
 
@@ -94,19 +97,19 @@ export function SettingRow({
             data-setting-row
             data-modified={modified || undefined}
             className={cn(
-                "relative flex min-h-13 items-center justify-between gap-x-8 px-4 py-3",
+                "relative flex min-h-13 items-center justify-between gap-x-8 py-2.5",
                 ROW_DIVIDER
             )}
         >
             <div className="flex min-w-0 flex-col gap-0.5">
-                <div className="flex items-center gap-2">
-                    <span className="text-[13px] leading-5 font-medium text-text">
+                <div className="flex items-center gap-1.5">
+                    <span className="text-[13px] leading-5 text-text">
                         {labelContent ?? <Highlight text={label} />}
                     </span>
                     {modified && setting && <ResetMarker label={label} onReset={setting.reset} />}
                 </div>
                 {description && (
-                    <span className="truncate text-xs leading-4 text-muted">
+                    <span className="text-xs leading-4 text-pretty text-muted">
                         {typeof description === "string" ? (
                             <Highlight text={description} />
                         ) : (

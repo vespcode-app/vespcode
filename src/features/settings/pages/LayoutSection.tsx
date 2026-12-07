@@ -43,7 +43,7 @@ export function LayoutSection() {
                 control={
                     <Button
                         size="sm"
-                        variant="ghost"
+                        variant="secondary"
                         onClick={() => layout.set(mirrorLayout(layout.value))}
                     >
                         <ArrowsLeftRightIcon />
@@ -53,7 +53,7 @@ export function LayoutSection() {
             />
             {/* Part of the row above, so it hides with it. */}
             {matchesQuery(query, ROW.label, ROW.description, ROW.keywords) && (
-                <div className="px-4 pb-4">
+                <div className="pt-0.5 pb-4">
                     <LayoutEditor value={layout.value} onChange={layout.set} />
                 </div>
             )}
@@ -128,7 +128,7 @@ function LayoutEditor({
             onPointerCancel={end}
             aria-label="Window layout"
             className={cn(
-                "flex h-24 touch-none gap-1 rounded-md border border-border bg-surface p-1 select-none",
+                "flex h-24 touch-none gap-1 rounded-lg border border-border bg-surface p-1 select-none",
                 drag && "cursor-grabbing"
             )}
         >
@@ -169,9 +169,9 @@ function Tile({
         return (
             <div
                 ref={ref}
-                className="flex min-w-24 flex-1 flex-col items-center justify-center gap-1 rounded-sm border border-dashed border-border bg-bg text-xs text-muted"
+                className="flex min-w-24 flex-1 flex-col items-center justify-center gap-1 rounded-sm bg-bg text-xs text-muted"
             >
-                <ChatTextIcon className="size-4" />
+                <ChatTextIcon className="size-3.5" />
                 {LABELS.main}
             </div>
         );
@@ -188,27 +188,27 @@ function Tile({
             onPointerDown={onPointerDown}
             onKeyDown={onKeyDown}
             className={cn(
-                "flex shrink-0 cursor-grab flex-col items-center rounded-sm border border-border bg-raised text-xs text-muted outline-none",
+                "flex shrink-0 cursor-grab flex-col items-center rounded-sm bg-raised text-xs text-muted outline-none",
                 "transition-[color,background-color,box-shadow] duration-150 hover:bg-hover hover:text-text",
-                "focus-visible:ring-2 focus-visible:ring-accent",
+                "focus-visible:ring-1 focus-visible:ring-accent",
                 column === "dock" ? "w-9 justify-between py-2" : "w-20 justify-center gap-1",
-                dragging && "cursor-grabbing bg-hover text-text shadow-lg ring-1 ring-accent"
+                dragging && "cursor-grabbing bg-hover text-text shadow-lg shadow-shadow/25"
             )}
         >
             {column === "dock" ? (
                 // A miniature of the dock itself: views at the top, settings at the foot.
                 <>
-                    <ChatsCircleIcon className="size-4" />
-                    <GearSixIcon className="size-4" />
+                    <ChatsCircleIcon className="size-3.5" />
+                    <GearSixIcon className="size-3.5" />
                 </>
             ) : (
                 <>
                     {column === "files" ? (
-                        <FolderTreeIcon className="size-4" />
+                        <FolderTreeIcon className="size-3.5" />
                     ) : column === "tabs" ? (
-                        <TabsIcon className="size-4" />
+                        <TabsIcon className="size-3.5" />
                     ) : (
-                        <ChatsCircleIcon className="size-4" />
+                        <ChatsCircleIcon className="size-3.5" />
                     )}
                     {label}
                 </>

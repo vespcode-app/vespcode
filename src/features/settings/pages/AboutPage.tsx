@@ -115,13 +115,13 @@ function StatusRow() {
                             loading={working}
                             onClick={() => setConfirming(true)}
                         >
-                            {!working && <ArrowCircleUpIcon weight="fill" />}
+                            {!working && <ArrowCircleUpIcon />}
                             Update
                         </Button>
                     )}
                     <Button
                         size="sm"
-                        variant="ghost"
+                        variant="secondary"
                         loading={checking}
                         disabled={working}
                         onClick={() => void checkNow()}
@@ -165,7 +165,7 @@ function SettingsFileSection() {
                             <CopyButton text={path} />
                             <Button
                                 size="sm"
-                                variant="ghost"
+                                variant="secondary"
                                 onClick={() => void settingsApi.reveal()}
                             >
                                 <FolderOpenIcon />

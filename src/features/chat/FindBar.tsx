@@ -22,15 +22,15 @@ export function FindBar({ find }: { find: TranscriptFind }) {
     return (
         <div
             role="search"
-            className="absolute top-2 right-6 z-10 flex w-80 max-w-[calc(100%-3rem)] items-center gap-0.5 rounded-lg border border-border bg-surface p-1 shadow-lg shadow-shadow/40"
+            className="absolute top-2 right-6 z-10 flex w-80 max-w-[calc(100%-3rem)] items-center gap-0.5 rounded-lg border border-border bg-surface p-1 shadow-lg shadow-shadow/25"
         >
             <label
                 className={cn(
-                    "flex h-7 min-w-0 flex-1 cursor-text items-center gap-1.5 rounded-md border border-border bg-bg px-2",
-                    "transition-colors focus-within:border-muted/50"
+                    "flex h-7 min-w-0 flex-1 cursor-text items-center gap-2 rounded-md border border-border px-2",
+                    "transition-colors duration-150 focus-within:border-muted/60"
                 )}
             >
-                <MagnifyingGlassIcon className="size-3 shrink-0 text-muted" />
+                <MagnifyingGlassIcon className="size-3.5 shrink-0 text-muted" />
                 <input
                     ref={inputRef}
                     type="text"
@@ -50,7 +50,7 @@ export function FindBar({ find }: { find: TranscriptFind }) {
                     aria-label="Find in chat"
                     spellCheck={false}
                     autoComplete="off"
-                    className="min-w-0 flex-1 bg-transparent text-xs text-text outline-none placeholder:text-muted/70"
+                    className="min-w-0 flex-1 bg-transparent text-[13px] text-text outline-none placeholder:text-muted"
                 />
                 <span aria-live="polite" className="shrink-0 text-[11px] text-muted tabular-nums">
                     {status}

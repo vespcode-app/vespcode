@@ -51,48 +51,48 @@ export function ChatCard({
         <div className="flex flex-col gap-2.5">
             <div className="flex flex-col gap-0.5">
                 <p className="text-[13px] leading-snug font-medium break-words text-text">{title}</p>
-                <p className="text-[11px] text-muted/75">{agoLabel(activity(chat), now)}</p>
+                <p className="text-[11px] text-muted tabular-nums">{agoLabel(activity(chat), now)}</p>
             </div>
 
-            <div className="flex flex-col gap-1.5 border-t border-border pt-2.5">
+            <div className="flex flex-col gap-1.5 border-t border-border/80 pt-2.5">
                 <Meta icon={<ProjectIcon path={chat.cwd} className="size-3.5" />}>
-                    <span className="text-text/85">{project}</span>
-                    <span className="text-muted/75"> · {chat.cwd}</span>
+                    <span className="text-text">{project}</span>
+                    <span className="text-muted"> · {chat.cwd}</span>
                 </Meta>
                 {chat.worktree && (
                     <Meta icon={<GitForkIcon className="size-3.5 text-muted" />}>
-                        <span className="text-text/85">{chat.worktree.branch}</span>
-                        <span className="text-muted/75"> · worktree</span>
+                        <span className="text-text">{chat.worktree.branch}</span>
+                        <span className="text-muted"> · worktree</span>
                     </Meta>
                 )}
                 {model && (
                     <Meta icon={<HarnessMark harness={harnessOf(chat.config)} className="size-3.5" />}>
-                        <span className="text-text/85">{model.label}</span>
-                        {reasoning && <span className="text-muted/75"> · {REASONING_LABELS[reasoning]}</span>}
-                        {fast && <span className="text-muted/75"> · Fast</span>}
+                        <span className="text-text">{model.label}</span>
+                        {reasoning && <span className="text-muted"> · {REASONING_LABELS[reasoning]}</span>}
+                        {fast && <span className="text-muted"> · Fast</span>}
                     </Meta>
                 )}
                 {chat.parentChatId && (
                     <Meta icon={<RobotIcon className="size-3.5 text-muted" />}>
-                        <span className="text-muted/75">Started by </span>
-                        <span className="text-text/85">{parent ? chatTitle(parent) : "a deleted chat"}</span>
+                        <span className="text-muted">Started by </span>
+                        <span className="text-text">{parent ? chatTitle(parent) : "a deleted chat"}</span>
                     </Meta>
                 )}
                 {fork && (
                     <Meta icon={<ArrowsSplitIcon className="size-3.5 text-muted" />}>
-                        <span className="text-muted/75">Forked from </span>
-                        <span className="text-text/85">
+                        <span className="text-muted">Forked from </span>
+                        <span className="text-text">
                             {forkedFrom?.title?.trim() || fork.fromTitle?.trim() || (forkedFrom ? UNTITLED : "a deleted chat")}
                         </span>
                     </Meta>
                 )}
                 {asking ? (
                     <Meta icon={<StatusMark status="asking" />}>
-                        <span className="text-text/85">{STATUS.asking.label}</span>
+                        <span className="text-text">{STATUS.asking.label}</span>
                     </Meta>
                 ) : working && (
                     <Meta icon={<StatusMark status="working" />}>
-                        <span className="text-text/85">{STATUS.working.label}</span>
+                        <span className="text-text">{STATUS.working.label}</span>
                     </Meta>
                 )}
             </div>

@@ -21,7 +21,7 @@ import { useChatsStore } from "@/features/chats/store";
 import { openFileTab } from "@/features/editor/open";
 import { useSettingsStore } from "@/features/settings";
 import { openTerminal } from "@/features/terminal";
-import { FileIcon, IconButton } from "@/ui";
+import { IconButton } from "@/ui";
 import { ChatCwd } from "./context";
 import { DiffView, FileView, type FileChange, type FileRead } from "./DiffView";
 import { toFileRead } from "./fileRead";
@@ -37,6 +37,7 @@ import {
     descriptionClassName,
     lineBodyClassName,
     lineClassName,
+    lineEndClassName,
     noteClassName,
     panelTransition,
     softTargetClassName,
@@ -96,19 +97,18 @@ export function ToolGroup({ items, streaming }: { items: GroupItem[]; streaming:
  * always in the same spot, however long the line.
  */
 function LineIcon({ icon: Icon, open }: { icon: ToolIcon; open?: boolean }) {
-    if (open === undefined) return <Icon className="size-3.5 shrink-0 text-muted/70" />;
+    if (open === undefined) return <Icon className="size-3.5 shrink-0 text-muted" />;
     return (
         <span className="relative size-3.5 shrink-0">
             <Icon
                 className={cn(
-                    "size-3.5 text-muted/70 transition-opacity group-hover/item:opacity-0",
+                    "size-3.5 text-muted transition-opacity duration-150 group-hover/item:opacity-0",
                     open && "opacity-0"
                 )}
             />
             <CaretRightIcon
-                weight="bold"
                 className={cn(
-                    "absolute inset-0 m-auto size-3 text-muted opacity-0 transition-[opacity,transform] duration-200 group-hover/item:opacity-100",
+                    "absolute inset-0 m-auto size-3 text-muted opacity-0 transition-[opacity,transform] duration-150 group-hover/item:opacity-100",
                     open && "rotate-90 opacity-100"
                 )}
             />
@@ -116,12 +116,15 @@ function LineIcon({ icon: Icon, open }: { icon: ToolIcon; open?: boolean }) {
     );
 }
 
-/** A file on a line: its icon and name. */
-function FileName({ path }: { path: string }) {
+/**
+ * A file on a line, in the code font: its path in the chat's folder when
+ * it's the line's one file (`full`), else just its name.
+ */
+function FileName({ path, full = false }: { path: string; full?: boolean }) {
+    const cwd = use(ChatCwd);
     return (
-        <span className="flex min-w-0 items-center gap-1.5 text-text/90 transition-colors group-hover/item:text-text">
-            <FileIcon name={path} className="size-[13px] shrink-0" />
-            <span className="min-w-0 truncate">{baseName(path)}</span>
+        <span className={cn(codeTargetClassName, "min-w-0")}>
+            {full ? shortPath(path, cwd).replace(/\\/g, "/") : baseName(path)}
         </span>
     );
 }
@@ -268,7 +271,8 @@ function LineActions({ part }: { part: ToolPart }) {
     }
     if (!actions) return null;
     return (
-        <div className="pointer-events-none absolute inset-y-0 right-0 flex h-[26px] compact:h-[22px] items-center gap-0.5 bg-linear-to-l from-bg from-60% to-transparent pl-8 opacity-0 transition-opacity group-hover/row:pointer-events-auto group-hover/row:opacity-100 has-focus-visible:pointer-events-auto has-focus-visible:opacity-100">
+        // Over the line's end (what came of it) while hovered, on the pane's own colour.
+        <div className="pointer-events-none absolute top-0 right-0 flex h-6.5 items-center gap-0.5 bg-bg pl-2 opacity-0 transition-opacity duration-150 group-hover/row:pointer-events-auto group-hover/row:opacity-100 has-focus-visible:pointer-events-auto has-focus-visible:opacity-100 compact:h-5.5">
             {actions}
         </div>
     );
@@ -377,6 +381,8 @@ function Item({ item, streaming }: { item: GroupItem; streaming: boolean }) {
     // The label is a command's description rather than a verb.
     let described = false;
     let target: ReactNode = null;
+    // A lone file's changed lines, at the line's end.
+    let counts: ReactNode = null;
     const notes: string[] = [];
     if (item.kind === "thought") {
         label = item.live ? "Thinking" : "Thought";
@@ -387,34 +393,46 @@ function Item({ item, streaming }: { item: GroupItem; streaming: boolean }) {
         // A run of only writes says so, as a lone write's line does.
         const writes = item.parts.every((p) => p.call.kind === "writeFile");
         label = writes ? (running ? "Writing" : "Wrote") : running ? "Editing" : "Edited";
-        target = (
-            <FittedFiles
-                entries={fileCounts(item.parts).map(({ path, added, removed }) => ({
-                    key: path,
-                    node: (
-                        <>
-                            <FileName path={path} />
-                            <Counts added={added} removed={removed} />
-                        </>
-                    )
-                }))}
-            />
-        );
+        const files = fileCounts(item.parts);
+        if (files.length === 1) {
+            target = <FileName path={files[0]!.path} full />;
+            counts = <Counts added={files[0]!.added} removed={files[0]!.removed} />;
+        } else {
+            target = (
+                <FittedFiles
+                    entries={files.map(({ path, added, removed }) => ({
+                        key: path,
+                        node: (
+                            <>
+                                <FileName path={path} />
+                                <Counts added={added} removed={removed} />
+                            </>
+                        )
+                    }))}
+                />
+            );
+        }
     } else if (item.kind === "reads") {
         label = running ? "Reading" : "Read";
-        target = (
-            <FittedFiles
-                entries={readFiles(item.parts).map(({ key, path, range }) => ({
-                    key,
-                    node: (
-                        <>
-                            <FileName path={path} />
-                            {range && <span className={noteClassName}>{range}</span>}
-                        </>
-                    )
-                }))}
-            />
-        );
+        const files = readFiles(item.parts);
+        if (files.length === 1) {
+            target = <FileName path={files[0]!.path} full />;
+            if (files[0]!.range) notes.push(files[0]!.range);
+        } else {
+            target = (
+                <FittedFiles
+                    entries={files.map(({ key, path, range }) => ({
+                        key,
+                        node: (
+                            <>
+                                <FileName path={path} />
+                                {range && <span className={noteClassName}>{range}</span>}
+                            </>
+                        )
+                    }))}
+                />
+            );
+        }
     } else if (item.kind === "searches") {
         label = running ? "Searching" : "Searched";
         const patterns = [...new Set(item.parts.flatMap((p) => searchTarget(p.call) ?? []))];
@@ -429,12 +447,8 @@ function Item({ item, streaming }: { item: GroupItem; streaming: boolean }) {
         const path = pathOf(call!);
         if (path) {
             const change = changeOf(shown!);
-            target = (
-                <>
-                    <FileName path={path} />
-                    {!shown!.isError && <Counts added={change?.additions ?? 0} removed={change?.deletions ?? 0} />}
-                </>
-            );
+            target = <FileName path={path} full />;
+            if (!shown!.isError) counts = <Counts added={change?.additions ?? 0} removed={change?.deletions ?? 0} />;
             const range = readRange(call!);
             if (range) notes.push(range);
         } else if (content.detail) {
@@ -473,12 +487,15 @@ function Item({ item, streaming }: { item: GroupItem; streaming: boolean }) {
             <LineIcon icon={icon} open={body ? open : undefined} />
             <span className={cn(described ? descriptionClassName : verbClassName, live && "shimmer")}>{label}</span>
             {target}
-            {notes.length > 0 && <span className={noteClassName}>{notes.join(" · ")}</span>}
-            {shown && <Duration part={shown} running={running} />}
-            {failed && <span className="shrink-0 text-xs text-danger">{failureOf(shown)}</span>}
-            {denied && (
-                <span className={noteClassName}>{isSecretRequest(shown.call) ? "declined" : "denied"}</span>
-            )}
+            <span className={lineEndClassName}>
+                {counts}
+                {notes.length > 0 && <span className={noteClassName}>{notes.join(" · ")}</span>}
+                {shown && <Duration part={shown} running={running} />}
+                {failed && <span className="shrink-0 text-xs text-danger">{failureOf(shown)}</span>}
+                {denied && (
+                    <span className={noteClassName}>{isSecretRequest(shown.call) ? "declined" : "denied"}</span>
+                )}
+            </span>
         </>
     );
 
@@ -568,7 +585,7 @@ function Lines({ text, className }: { text: string; className?: string }) {
                 </div>
             ))}
             {hidden > 0 && (
-                <div className="pt-0.5 font-sans text-muted/85">
+                <div className="pt-0.5 font-sans text-muted">
                     {hidden.toLocaleString()} more {hidden === 1 ? "line" : "lines"}
                 </div>
             )}
@@ -650,13 +667,13 @@ function CallBody({ part }: { part: ToolPart }): ReactNode {
                 : undefined;
         const failure = part.isError && !isDenied(part) ? failureOf(part) : undefined;
         return (
-            <div className="mt-0.5 mb-2 overflow-hidden rounded-[9px] border border-border/80 bg-surface">
+            <div className="mt-0.5 mb-2 overflow-hidden rounded-lg border border-border/80 bg-surface">
                 <div className="flex flex-col gap-1.5 overflow-x-auto px-3 py-2 font-mono text-xs leading-[18px]">
-                    <Lines text={invocation} className="text-text/80" />
-                    {output && <Lines text={output} className={part.isError ? "text-danger/80" : "text-muted/85"} />}
+                    <Lines text={invocation} className="text-text" />
+                    {output && <Lines text={output} className={part.isError ? "text-danger" : "text-muted"} />}
                 </div>
                 {(failure || took) && (
-                    <div className="flex gap-2.5 border-t border-border/70 px-3 py-1 text-xs text-muted/70 tabular-nums">
+                    <div className="flex h-7 items-center gap-2.5 border-t border-border/80 px-3 text-xs text-muted tabular-nums">
                         {failure && <span className="text-danger">{failure}</span>}
                         {took && <span>{took}</span>}
                     </div>
@@ -666,8 +683,8 @@ function CallBody({ part }: { part: ToolPart }): ReactNode {
     }
     return (
         <div className={cn(blockClassName, "flex flex-col gap-1.5 font-mono text-xs leading-[18px]")}>
-            {invocation && <Lines text={invocation} className="text-text/80" />}
-            {output && <Lines text={output} className={part.isError ? "text-danger/80" : "text-muted/85"} />}
+            {invocation && <Lines text={invocation} className="text-text" />}
+            {output && <Lines text={output} className={part.isError ? "text-danger" : "text-muted"} />}
         </div>
     );
 }

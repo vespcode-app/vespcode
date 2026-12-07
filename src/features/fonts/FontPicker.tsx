@@ -56,15 +56,15 @@ export function FontPicker({
             <Combobox.Trigger
                 aria-label={label}
                 className={cn(
-                    "flex h-8 w-full min-w-0 cursor-pointer items-center justify-between gap-2 rounded-md border border-border bg-transparent pr-2 pl-2.5 text-left text-sm text-text outline-none select-none",
-                    "transition-[border-color] duration-150 ease-out focus-visible:border-muted data-popup-open:border-muted",
+                    "flex h-8 w-full min-w-0 cursor-pointer items-center justify-between gap-2 rounded-md border border-border bg-transparent pr-2 pl-2.5 text-left text-[13px] text-text outline-none select-none",
+                    "transition-[border-color] duration-150 ease-out focus-visible:border-muted/60 data-popup-open:border-muted/60",
                     "data-disabled:cursor-not-allowed data-disabled:opacity-50"
                 )}
             >
                 <span className="min-w-0 flex-1 truncate" style={fontStyle(value, fallback)}>
                     {nameOf(value)}
                 </span>
-                <CaretUpDownIcon className="size-4 shrink-0 text-muted" />
+                <CaretUpDownIcon className="size-3.5 shrink-0 text-muted" />
             </Combobox.Trigger>
 
             <Combobox.Portal>
@@ -72,20 +72,20 @@ export function FontPicker({
                     <Combobox.Popup
                         aria-label={label}
                         className={cn(
-                            "flex max-h-[min(22rem,var(--available-height))] w-(--anchor-width) min-w-56 flex-col overflow-hidden rounded-md border border-border bg-raised text-text shadow-lg shadow-shadow/40 outline-none",
+                            "flex max-h-[min(22rem,var(--available-height))] w-(--anchor-width) min-w-56 flex-col overflow-hidden rounded-lg border border-border bg-surface text-text shadow-lg shadow-shadow/25 outline-none",
                             "origin-(--transform-origin) transition-[opacity,scale] duration-150 ease-out",
-                            "data-starting-style:scale-95 data-starting-style:opacity-0",
-                            "data-ending-style:scale-95 data-ending-style:opacity-0"
+                            "data-starting-style:scale-[0.98] data-starting-style:opacity-0",
+                            "data-ending-style:scale-[0.98] data-ending-style:opacity-0"
                         )}
                     >
-                        <label className="flex h-8 shrink-0 items-center gap-2 border-b border-border px-2.5">
-                            <MagnifyingGlassIcon className="size-4 shrink-0 text-muted" />
+                        <label className="flex h-8 shrink-0 items-center gap-2 border-b border-border/80 px-2.5">
+                            <MagnifyingGlassIcon className="size-3.5 shrink-0 text-muted" />
                             <Combobox.Input
                                 placeholder="Search fonts…"
-                                className="h-full min-w-0 flex-1 bg-transparent text-sm text-text outline-none placeholder:text-muted"
+                                className="h-full min-w-0 flex-1 bg-transparent text-[13px] text-text outline-none placeholder:text-muted"
                             />
                         </label>
-                        <Combobox.Empty className="px-3 py-2 text-sm text-muted empty:hidden">
+                        <Combobox.Empty className="px-3 py-2 text-[13px] text-muted empty:hidden">
                             {loading ? null : "No fonts found"}
                         </Combobox.Empty>
                         <Combobox.List className="min-h-0 flex-1 scroll-py-1 overflow-y-auto overscroll-contain p-1 empty:hidden">
@@ -94,17 +94,17 @@ export function FontPicker({
                                     key={name || "(default)"}
                                     value={name}
                                     className={cn(
-                                        "relative flex cursor-pointer items-center gap-2 rounded-sm py-1.5 pr-8 pl-2 text-sm text-text outline-none select-none",
+                                        "relative flex h-7 cursor-pointer items-center gap-2 rounded-md pr-8 pl-2 text-[13px] text-text outline-none select-none",
                                         "data-highlighted:bg-hover",
                                         // Rows far off screen skip layout, so hundreds of fonts stay cheap.
-                                        "[contain-intrinsic-size:auto_2rem] [content-visibility:auto]"
+                                        "[contain-intrinsic-size:auto_1.75rem] [content-visibility:auto]"
                                     )}
                                 >
                                     <span className="min-w-0 flex-1 truncate" style={fontStyle(name, fallback)}>
                                         {nameOf(name)}
                                     </span>
                                     <Combobox.ItemIndicator className="absolute right-2 flex size-4 items-center justify-center">
-                                        <CheckIcon weight="bold" className="size-3.5" />
+                                        <CheckIcon className="size-3.5" />
                                     </Combobox.ItemIndicator>
                                 </Combobox.Item>
                             )}
@@ -113,7 +113,7 @@ export function FontPicker({
                             // The installed families to come, under the defaults.
                             <Skeleton.Group label="Loading fonts" className="shrink-0 px-1 pb-1">
                                 {[96, 132, 74, 112].map((width) => (
-                                    <div key={width} className="flex h-8 items-center pl-2">
+                                    <div key={width} className="flex h-7 items-center pl-2">
                                         <Skeleton className="h-3 rounded-sm" style={{ width }} />
                                     </div>
                                 ))}

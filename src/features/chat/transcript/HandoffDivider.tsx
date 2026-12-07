@@ -17,7 +17,7 @@ function Endpoint({ harness, model }: { harness: HarnessId; model?: string }) {
     return (
         <span className="inline-flex items-center gap-1 align-middle">
             <HarnessMark harness={harness} className="size-3 shrink-0" />
-            <span className="text-text/85">{label}</span>
+            <span className="text-text">{label}</span>
         </span>
     );
 }
@@ -26,7 +26,7 @@ function Endpoint({ harness, model }: { harness: HarnessId; model?: string }) {
 function Link({ onClick, children }: { onClick?: () => void; children: ReactNode }) {
     if (!onClick) return children;
     return (
-        <button type="button" onClick={onClick} className="w-full cursor-pointer transition-opacity hover:opacity-80">
+        <button type="button" onClick={onClick} className="w-full cursor-pointer rounded-md outline-none transition-opacity duration-150 hover:opacity-80 focus-visible:opacity-80">
             {children}
         </button>
     );
@@ -54,7 +54,7 @@ export function HandoffDivider({ handoff }: { handoff: Handoff }) {
                     ) : (
                         <>
                             Forked from{" "}
-                            <span className="text-text/85">
+                            <span className="text-text">
                                 {source?.title?.trim() || handoff.fromTitle?.trim() || "another chat"}
                             </span>
                         </>

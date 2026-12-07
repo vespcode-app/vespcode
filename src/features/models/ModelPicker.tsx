@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { LightningIcon } from "@phosphor-icons/react";
+import { CaretDownIcon, LightningIcon } from "@phosphor-icons/react";
 import type { ChatConfig, HandoffMode, HarnessId, Model } from "@/proto";
 import { cn } from "@/lib/cn";
 import { holdLoading } from "@/lib/devLoading";
@@ -95,14 +95,14 @@ export function ModelPicker({
     if (holdLoading("models") || !catalog) {
         // The chip to come: a mark and a model's name.
         return (
-            <span role="status" aria-label="Loading models" className="flex h-8 items-center gap-1.5 px-2.5">
+            <span role="status" aria-label="Loading models" className="flex h-7 items-center gap-1.5 px-2">
                 <Skeleton className="size-3.5 rounded-sm" />
                 <Skeleton className="h-3 w-24 rounded-sm" />
             </span>
         );
     }
     if (!model) {
-        return <span className="h-8 truncate px-2.5 text-sm leading-8 text-muted/75 select-none">No models</span>;
+        return <span className="h-7 truncate px-2 text-xs leading-7 text-muted select-none">No models</span>;
     }
 
     return (
@@ -119,27 +119,29 @@ export function ModelPicker({
         >
             <Popover.Trigger
                 aria-label={`Model: ${model.label}`}
-                className={cn(pickerTriggerClassName, "gap-1.5", triggerClassName)}
+                className={cn(
+                    pickerTriggerClassName,
+                    "h-7 gap-1.5 rounded-md px-2 text-xs",
+                    triggerClassName
+                )}
             >
                 {fast ? (
-                    <LightningIcon weight="fill" aria-label="Fast mode" className="size-3.5 shrink-0" />
+                    <LightningIcon weight="fill" aria-label="Fast mode" className="size-3.5 shrink-0 text-text" />
                 ) : (
                     <HarnessMark harness={harness} className="size-3.5 shrink-0" />
                 )}
-                {/* The composer keeps some of it in view (`measure`). */}
-                <span data-model-name className="truncate">{model.label}</span>
+                <span className="truncate font-medium text-text">{model.label}</span>
                 {reasoning && (
                     // Yields first under pressure, so the model name truncates last.
-                    <span className="min-w-0 shrink-[1000] truncate text-muted/75">
-                        {REASONING_LABELS[reasoning]}
-                    </span>
+                    <span className="min-w-0 shrink-[1000] truncate">{REASONING_LABELS[reasoning]}</span>
                 )}
+                <CaretDownIcon className="size-3 shrink-0" />
             </Popover.Trigger>
             <Popover.Portal>
                 <Popover.Positioner
                     side={placement}
                     align="end"
-                    sideOffset={10}
+                    sideOffset={8}
                     // The extra room on top keeps it off the top bar, the
                     // window's drag handle.
                     collisionPadding={{ top: 48, right: 12, bottom: 12, left: 12 }}
@@ -147,7 +149,7 @@ export function ModelPicker({
                     <Popover.Popup
                         aria-label="Choose a model"
                         initialFocus={() => document.getElementById(SEARCH_ID)}
-                        className={cn(popupClassName, "w-72 min-w-0 rounded-md p-1")}
+                        className={cn(popupClassName, "w-72 min-w-0 rounded-lg p-1")}
                     >
                         <ModelCard
                             listed={listed}

@@ -25,15 +25,15 @@ export function FolderSwitch({ root }: { root: string }) {
                             <Popover.Trigger
                                 aria-label="Choose the folder shown"
                                 className={cn(
-                                    "flex h-6 min-w-0 items-center gap-1 rounded-md px-1.5 outline-none select-none",
-                                    "text-xs font-medium text-text/85 transition-colors duration-100",
-                                    "hover:bg-hover hover:text-text focus-visible:bg-hover data-[popup-open]:bg-hover"
+                                    "flex h-7 min-w-0 items-center gap-1 rounded-md px-1.5 outline-none select-none",
+                                    "text-[13px] font-medium text-text transition-colors duration-150",
+                                    "hover:bg-hover focus-visible:bg-hover data-[popup-open]:bg-hover"
                                 )}
                             />
                         }
                     >
                         <span className="min-w-0 truncate">{root ? nameOf(root) : "Files"}</span>
-                        <CaretDownIcon className="size-2.5 shrink-0 text-muted" weight="bold" />
+                        <CaretDownIcon className="size-3 shrink-0 text-muted" />
                     </Tooltip.Trigger>
                     <Tooltip.Content side="bottom">{root}</Tooltip.Content>
                 </Tooltip>
@@ -47,8 +47,8 @@ export function FolderSwitch({ root }: { root: string }) {
                 </Popover.Content>
             </Popover>
             {pinned && (
-                <IconButton label="Follow the open chat" onClick={() => files.pin(null)}>
-                    <LinkSimpleBreakIcon className="size-3.5" />
+                <IconButton label="Follow the open chat" onClick={() => files.pin(null)} className="size-7">
+                    <LinkSimpleBreakIcon className="size-4" />
                 </IconButton>
             )}
             <span className="flex-1" />

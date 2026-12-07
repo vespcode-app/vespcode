@@ -30,7 +30,7 @@ function RecordLine({
 }) {
     return (
         <div className={lineClassName}>
-            <Icon className="size-3.5 shrink-0 text-muted/70" />
+            <Icon className="size-3.5 shrink-0 text-muted" />
             <span className={cn(verbClassName, pending && "shimmer")}>{verb}</span>
             {children && <span className={targetClassName}>{children}</span>}
         </div>
@@ -104,7 +104,7 @@ function QuestionsRecord({
                     return (
                         <div
                             key={question.id}
-                            className="flex min-h-[26px] min-w-0 gap-2 py-[3px] text-[13px] leading-5 compact:min-h-[22px] compact:py-px"
+                            className="flex min-h-6.5 min-w-0 gap-2 py-[3px] text-[13px] leading-5 compact:min-h-5.5 compact:py-px"
                         >
                             {several ? (
                                 <Tooltip>
@@ -114,7 +114,7 @@ function QuestionsRecord({
                             ) : (
                                 <dt className="sr-only">{question.header}</dt>
                             )}
-                            <dd className="min-w-0 wrap-anywhere whitespace-pre-wrap text-text/90">
+                            <dd className="min-w-0 wrap-anywhere whitespace-pre-wrap text-muted">
                                 {labels.length ? labels.join(", ") : "—"}
                             </dd>
                         </div>
@@ -144,15 +144,15 @@ function PlanRecord({ plan, response }: { plan: string; response?: InputResponse
         "Not answered"
     );
     return (
-        <div className="overflow-hidden rounded-xl border border-border bg-surface">
-            <div className="flex items-center gap-1.5 border-b border-border px-3 py-1.5 text-xs font-medium text-muted">
+        <div className="overflow-hidden rounded-lg border border-border/80 bg-surface">
+            <div className="flex h-7.5 items-center gap-1.5 border-b border-border/80 px-3 text-xs text-muted">
                 <ClipboardTextIcon className="size-3.5" />
                 Plan
             </div>
-            <div className="max-h-96 overflow-y-auto px-4 py-3">
+            <div className="max-h-96 overflow-y-auto px-3 py-2.5">
                 <Markdown className="markdown-small">{plan || "_The plan is empty._"}</Markdown>
             </div>
-            <div className="border-t border-border px-3 py-1.5 text-xs text-muted/90">{footer}</div>
+            <div className="flex h-7.5 items-center border-t border-border/80 px-3 text-xs text-muted">{footer}</div>
         </div>
     );
 }

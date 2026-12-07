@@ -1,13 +1,7 @@
 import { useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
-import {
-    ArchiveIcon,
-    CaretRightIcon,
-    DotsThreeIcon,
-    NotePencilIcon,
-    PlusIcon
-} from "@phosphor-icons/react";
+import { ArchiveIcon, CaretRightIcon, DotsThreeIcon, PlusIcon } from "@phosphor-icons/react";
 import { chats, useChatsStore } from "@/features/chats";
-import { ProjectIcon, projects, useProjectName, useProjectNames } from "@/features/projects";
+import { projects, useProjectName, useProjectNames } from "@/features/projects";
 import { cn } from "@/lib/cn";
 import { holdLoading } from "@/lib/devLoading";
 import type { Chat } from "@/proto";
@@ -29,9 +23,8 @@ import {
 } from "./groups";
 import { ProjectMenuItems, ProjectRenameField } from "./ProjectMenu";
 import { useKeepFocus } from "./rename";
-import { ROW_ACTION } from "./rows";
+import { ROW_ACTION, rowClassName } from "./rows";
 import { STATUS, type LiveStatus } from "./status";
-import { StatusMark } from "./StatusMark";
 import { ARCHIVED, DRAFTS, isCollapsed, projectKey, useSidebarStore } from "./store";
 
 /** Chats a group lists before "Show more". */
@@ -55,12 +48,12 @@ type Family = {
 type Row = (chat: Chat, family: Family) => ReactNode;
 
 /**
- * Every project's chats, then Archived. A chat stays in its project whatever
- * it's doing; its row says what that is. New chats' unsent prompts lead
- * their project's list (`DraftRow`); ones with no project sit in Drafts, on
- * top. A search or a status filter (`StatusFilter`) narrows the list, drafts
- * left out. Projects are dragged by their header into the order the user
- * wants (not while the list is narrowed).
+ * Every project's chats, then Archived, as the list's footer. A chat stays in
+ * its project whatever it's doing; its row says what that is. New chats'
+ * unsent prompts lead their project's list (`DraftRow`); ones with no project
+ * sit in Drafts, on top. A search or a status filter (`StatusFilter`) narrows
+ * the list, drafts left out. Projects are dragged by their header into the
+ * order the user wants (not while the list is narrowed).
  */
 export function ChatList() {
     const groups = useSidebarGroups();
@@ -112,7 +105,7 @@ export function ChatList() {
 
     if (!narrowed && !loading && empty && !loose.length) {
         return (
-            <p className="px-2 py-6 text-center text-xs text-muted/75">
+            <p className="px-3 py-6 text-center text-[13px] text-muted">
                 No chats yet. Pick a folder and send a prompt to start one.
             </p>
         );
@@ -123,9 +116,9 @@ export function ChatList() {
             <Skeleton.Group label="Loading chats" className="flex flex-col gap-2.5">
                 {[80, 104].map((width) => (
                     <div key={width}>
-                        <div className="flex h-7 items-center gap-2 pl-2">
-                            <Skeleton className="size-4 rounded-sm" />
-                            <Skeleton className="h-3 rounded-sm" style={{ width }} />
+                        <div className="flex h-6.5 items-center gap-1.5 px-2">
+                            <Skeleton className="size-3 rounded-sm" />
+                            <Skeleton className="h-2.5 rounded-sm" style={{ width }} />
                         </div>
                         <RowsSkeleton />
                     </div>
@@ -139,21 +132,21 @@ export function ChatList() {
         // the pointer rests off the list for a moment.
         <Tooltip.Provider delay={CARD_DWELL} timeout={400}>
             {narrowed && empty ? (
-                <p className="px-2 py-6 text-center text-xs text-muted/75">
+                <p className="px-3 py-6 text-center text-[13px] text-muted">
                     {query.trim() ? `No chats match “${query.trim()}”.` : "No chats."}
                 </p>
             ) : (
-                <div ref={list} className="flex flex-col gap-2.5">
+                // At least the panel's height, so Archived sits at its bottom.
+                <div ref={list} className="flex min-h-full flex-col gap-2.5">
                     {!narrowed && loose.length > 0 && (
                         <Group
                             foldKey={DRAFTS}
-                            icon={<NotePencilIcon className="size-4 shrink-0 text-muted/75" />}
                             name="Drafts"
                             list={NO_CHATS}
+                            count={loose.length}
                             drafts={loose}
                             statuses={statuses.of}
                             row={row}
-                            quiet
                         />
                     )}
                     {shown.projects.map((project) => (
@@ -173,14 +166,13 @@ export function ChatList() {
                     {shown.archived.length > 0 && (
                         <Group
                             foldKey={ARCHIVED}
-                            icon={<ArchiveIcon className="size-4 shrink-0 text-muted/75" />}
+                            footer={<ArchiveIcon className="size-3.5 shrink-0" />}
                             name="Archived"
                             list={shown.archived}
                             statuses={statuses.of}
                             row={row}
                             forceOpen={narrowed}
                             loading={loading}
-                            quiet
                         />
                     )}
                 </div>
@@ -224,16 +216,11 @@ function narrow(
     };
 }
 
-/** A project's icon, tinted while the new-chat view is open on it. */
-function Icon({ path }: { path: string }) {
-    const picked = useChatsStore((s) => s.activeChatId === null && s.newChatCwd === path);
-    return <ProjectIcon path={path} selected={picked} />;
-}
-
 /**
- * A project's group: its chats under its icon and name (the user's, else the
- * folder's). Its header's "⋯" and a right-click open its menu
- * (`ProjectMenuItems`); Rename edits the name in place.
+ * A project's group: its chats under its name (the user's, else the
+ * folder's), lifted while the new-chat view is open on it. Its header's "⋯"
+ * and a right-click open its menu (`ProjectMenuItems`); Rename edits the
+ * name in place.
  */
 function ProjectGroup({
     path,
@@ -258,14 +245,15 @@ function ProjectGroup({
     onPress?: (event: PointerEvent<HTMLElement>) => void;
 }) {
     const name = useProjectName(path);
+    const picked = useChatsStore((s) => s.activeChatId === null && s.newChatCwd === path);
     const [renaming, setRenaming] = useState(false);
     const { keep, finalFocus } = useKeepFocus();
     return (
         <Group
             foldKey={projectKey(path)}
             project={path}
-            icon={<Icon path={path} />}
             name={name}
+            picked={picked}
             field={renaming && <ProjectRenameField path={path} onDone={() => setRenaming(false)} />}
             list={list}
             drafts={drafts}
@@ -297,7 +285,10 @@ function NewChat({ path, name }: { path: string; name: string }) {
             type="button"
             onClick={() => chats.startNew(path)}
             aria-label={`New chat in ${name}`}
-            className={cn(ROW_ACTION, "right-1.5 group-hover/head:opacity-100")}
+            className={cn(
+                ROW_ACTION,
+                "right-1 group-hover/head:opacity-100 group-has-[[data-popup-open]]/head:opacity-100"
+            )}
         >
             <PlusIcon className="size-3.5" />
         </button>
@@ -305,10 +296,12 @@ function NewChat({ path, name }: { path: string; name: string }) {
 }
 
 /**
- * A foldable group of chats under an icon and a name (a project, Drafts or
- * Archived), with an optional hover `action` on the right. Lists its
- * new-chat drafts, then the first few chats; the open chat and chats that
- * aren't idle always show. A chat with
+ * A foldable group of chats under a caret and a name (a project or Drafts),
+ * its count at the header's end, with an optional hover `action` there. With
+ * `footer` (Archived), the header is a row with that icon instead, kept at
+ * the list's bottom, past a hairline, and in view while folded.
+ * Lists its new-chat drafts, then the first few chats; the open chat and
+ * chats that aren't idle always show. A chat with
  * chats its agent started can hide those (`Family`). Folded, its
  * header says what's inside: what its chats are doing, else how many it has.
  * With `menu`, the header's "⋯" (on hover, left of `action`) and a
@@ -317,14 +310,15 @@ function NewChat({ path, name }: { path: string; name: string }) {
 function Group({
     foldKey,
     project,
-    icon,
     name,
+    picked = false,
+    footer,
     field,
     list,
+    count = list.length,
     drafts = NO_DRAFTS,
     statuses,
     row,
-    quiet = false,
     menu,
     finalFocus,
     action,
@@ -336,17 +330,20 @@ function Group({
     foldKey: string;
     /** The project's path, which the drag finds the group by. */
     project?: string;
-    icon: ReactNode;
     name: string;
+    /** Lifts the name: the new-chat view is open on this project. */
+    picked?: boolean;
+    /** The leading icon of a group that's the list's footer row. */
+    footer?: ReactNode;
     /** The name being edited: shown in place of the header's button. */
     field?: ReactNode;
     list: Chat[];
+    /** At the header's end; how many chats it has by default. */
+    count?: number;
     /** New chats' unsent prompts, listed above the chats, all of them. */
     drafts?: NewChatDraft[];
     statuses: Statuses["of"];
     row: Row;
-    /** A muted name, for a group that isn't a project. */
-    quiet?: boolean;
     /** The header menu's items. */
     menu?: ReactNode;
     /** For the menus' content (`useKeepFocus`). */
@@ -399,12 +396,37 @@ function Group({
     // Folded, the name shimmers for the working chats it hides.
     const working = collapsed && list.some((chat) => statuses.get(chat.id) === "working");
 
+    const caret = <CaretRightIcon className={cn("size-3 shrink-0", !collapsed && "rotate-90")} />;
+    const summary = (
+        <Summary
+            list={list}
+            count={count}
+            statuses={collapsed ? statuses : undefined}
+            // The actions show over it.
+            className={cn(
+                footer && "text-[11px]",
+                action && "group-hover/head:hidden group-has-[[data-popup-open]]/head:hidden"
+            )}
+        />
+    );
+
     const headProps = { className: "group/head relative", onPointerDown: onPress };
     const head = field ? (
-        <div className="flex h-7 items-center gap-2 rounded-md bg-raised pr-1.5 pl-2 ring-1 ring-border">
-            {icon}
+        <div className="flex h-6.5 items-center gap-1.5 rounded-md border border-border bg-bg px-[7px] text-muted transition-colors duration-150 focus-within:border-muted/60">
+            {caret}
             {field}
         </div>
+    ) : footer ? (
+        <button
+            type="button"
+            onClick={() => toggle(foldKey)}
+            aria-expanded={!collapsed}
+            className={cn(rowClassName(false), !collapsed && "text-text")}
+        >
+            <span className="flex w-3.5 shrink-0 justify-center">{footer}</span>
+            <span className={cn("min-w-0 truncate", working && "shimmer text-muted")}>{name}</span>
+            {summary}
+        </button>
     ) : (
         <>
             <button
@@ -412,42 +434,23 @@ function Group({
                 onClick={() => toggle(foldKey)}
                 aria-expanded={!collapsed}
                 className={cn(
-                    "flex h-7 w-full items-center gap-2 rounded-md pr-1.5 pl-2 text-left text-xs font-medium outline-none",
-                    "transition-colors hover:bg-raised hover:text-text",
-                    "focus-visible:ring-1 focus-visible:ring-muted/50",
-                    "group-has-[[data-popup-open]]/head:bg-raised",
-                    quiet ? "text-muted" : "text-text"
+                    "flex h-6.5 w-full items-center gap-1.5 rounded-md px-2 text-left text-xs font-medium outline-none",
+                    "transition-colors duration-150 hover:text-text focus-visible:bg-hover/60 focus-visible:text-text",
+                    "group-has-[[data-popup-open]]/head:text-text",
+                    picked ? "text-text" : "text-muted",
+                    // Room for the actions, which show over its end.
+                    action && "group-hover/head:pr-14 group-has-[[data-popup-open]]/head:pr-14"
                 )}
             >
-                {icon}
-                <span className={cn("min-w-0 truncate", working && "shimmer text-muted")}>{name}</span>
-                <CaretRightIcon
-                    weight="bold"
-                    className={cn(
-                        "size-2.5 shrink-0 text-muted/60 transition-transform duration-150",
-                        !collapsed && "rotate-90"
-                    )}
-                />
-                {collapsed && (
-                    <Summary
-                        list={list}
-                        statuses={statuses}
-                        // The actions show over it.
-                        className={cn(
-                            action && "group-hover/head:invisible group-has-[[data-popup-open]]/head:invisible"
-                        )}
-                    />
-                )}
+                {caret}
+                <span className={cn("min-w-0 truncate", working && "shimmer")}>{name}</span>
+                {summary}
             </button>
             {menu && (
                 <Menu>
                     <Menu.Trigger
                         aria-label={`Options for ${name}`}
-                        className={cn(
-                            ROW_ACTION,
-                            "right-7 group-hover/head:opacity-100",
-                            "data-[popup-open]:bg-border data-[popup-open]:text-text data-[popup-open]:opacity-100"
-                        )}
+                        className={cn(ROW_ACTION, "right-7 group-hover/head:opacity-100")}
                     >
                         <DotsThreeIcon className="size-3.5" weight="bold" />
                     </Menu.Trigger>
@@ -467,7 +470,17 @@ function Group({
     );
 
     return (
-        <section data-project={project} className={cn("transition-opacity duration-100", dimmed && "opacity-50")}>
+        <section
+            data-project={project}
+            className={cn(
+                "transition-opacity duration-150",
+                dimmed && "opacity-50",
+                // The list's footer: past a hairline at the panel's bottom (the
+                // list's padding taken back), held there while folded.
+                footer && "-mx-2 mt-auto -mb-1 border-t border-border/80 px-2 py-1.5",
+                footer && collapsed && "sticky -bottom-1 z-10 bg-bg"
+            )}
+        >
             {menu ? (
                 <ContextMenu>
                     <ContextMenu.Trigger {...headProps}>{head}</ContextMenu.Trigger>
@@ -480,7 +493,7 @@ function Group({
             )}
 
             {!collapsed && (
-                <div className="flex flex-col gap-px">
+                <div className="flex flex-col">
                     {drafts.map((draft) => (
                         <DraftRow key={draft.key} draft={draft} />
                     ))}
@@ -490,14 +503,14 @@ function Group({
                         </Skeleton.Group>
                     )}
                     {!loading && list.length === 0 && drafts.length === 0 && (
-                        <p className="py-1 pl-8 text-[11px] text-muted/75">No chats</p>
+                        <p className="flex h-7 items-center pl-7.5 text-xs text-muted">No chats</p>
                     )}
                     {!loading && visible.map((chat) => row(chat, family(chat)))}
                     {!loading && (hidden > 0 || (expanded && listed.length > GROUP_LIMIT)) && !forceOpen && (
                         <button
                             type="button"
                             onClick={() => setExpanded((e) => !e)}
-                            className="h-6 rounded-md pl-8 text-left text-[11px] text-muted/75 outline-none transition-colors hover:text-text/85 focus-visible:text-text/85"
+                            className="flex h-7 items-center rounded-md pl-7.5 text-left text-xs text-muted outline-none transition-colors duration-150 hover:text-text focus-visible:text-text"
                         >
                             {expanded ? "Show less" : `Show ${hidden} more`}
                         </button>
@@ -511,12 +524,10 @@ function Group({
 /** A group's chats still being read: a few rows, a mark, a title and an age each. */
 function RowsSkeleton() {
     return (
-        <div className="flex flex-col gap-px">
+        <div className="flex flex-col">
             {[124, 88, 148].map((width) => (
-                <div key={width} className="flex h-7 items-center gap-2 pr-1.5 pl-2">
-                    <span className="flex w-4 shrink-0 justify-center">
-                        <Skeleton className="size-3 rounded-sm" />
-                    </span>
+                <div key={width} className="flex h-7.5 items-center gap-2 px-2">
+                    <Skeleton className="size-3.5 shrink-0 rounded-sm" />
                     <Skeleton className="h-3 max-w-[60%] rounded-sm" style={{ width }} />
                     <Skeleton className="ml-auto h-2.5 w-5 rounded-sm" />
                 </div>
@@ -525,32 +536,44 @@ function RowsSkeleton() {
     );
 }
 
-/** A folded group's right end: its chats' statuses, most urgent first, else how many chats it has. */
+/**
+ * A group header's end: with `statuses` (folded), what its chats are doing,
+ * most urgent first; else, or with none doing anything, `count`.
+ */
 function Summary({
     list,
+    count,
     statuses,
     className
 }: {
     list: Chat[];
-    statuses: Statuses["of"];
+    count: number;
+    statuses?: Statuses["of"];
     className?: string;
 }) {
-    const counts = countStatuses(list, statuses);
-    const live = present(counts);
+    const counts = statuses ? countStatuses(list, statuses) : null;
+    const live = counts ? present(counts) : [];
+    if (!live.length && !count) return null;
     return (
-        <span
-            className={cn(
-                "ml-auto flex shrink-0 items-center gap-1.5 pl-1 text-[11px] font-normal text-muted/75 tabular-nums",
-                className
+        <span className={cn("ml-auto flex shrink-0 items-center gap-2 pl-2 font-normal tabular-nums", className)}>
+            {counts && live.length ? (
+                live.map((status) => (
+                    <span
+                        key={status}
+                        className="flex items-center gap-1"
+                        title={`${counts[status]} ${STATUS[status].label.toLowerCase()}`}
+                    >
+                        <span
+                            role="img"
+                            aria-label={STATUS[status].label}
+                            className={cn("size-1.5 rounded-full", STATUS[status].className)}
+                        />
+                        {counts[status] > 1 && counts[status]}
+                    </span>
+                ))
+            ) : (
+                <span className="opacity-70">{count}</span>
             )}
-        >
-            {live.length === 0 && list.length > 0 && list.length}
-            {live.map((status) => (
-                <span key={status} className="flex items-center" title={`${counts[status]} ${STATUS[status].label.toLowerCase()}`}>
-                    <StatusMark status={status} />
-                    {counts[status] > 1 && <span className="text-text/85">{counts[status]}</span>}
-                </span>
-            ))}
         </span>
     );
 }

@@ -146,7 +146,7 @@ function Bar({
             .catch((error) => toast.error({ title: "Couldn't stop it", description: errorMessage(error) }));
 
     return (
-        <div className="flex h-8 shrink-0 items-center gap-2 border-b border-border pr-1.5 pl-3 text-[11px] text-muted">
+        <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border/80 pr-2 pl-3 text-xs text-muted">
             {running ? (
                 <span className="grid size-3.5 shrink-0 place-items-center text-info">
                     <DotMatrixSpinner interval={400} label="Running" className="size-2.5" />
@@ -154,14 +154,14 @@ function Bar({
             ) : (
                 <TerminalIcon className="size-3.5 shrink-0" />
             )}
-            <span className="min-w-0 flex-1 truncate font-mono text-text/85" title={command}>
+            <span className="min-w-0 flex-1 truncate font-mono text-text" title={command}>
                 {command ?? "Background shell"}
             </span>
-            <span role="status" className="shrink-0 tabular-nums">
+            <span role="status" className="shrink-0 text-[11px] tabular-nums">
                 {running ? (started !== undefined ? formatElapsed(now - started) : "Running") : "Ended"}
             </span>
             {running && (
-                <Button size="xs" variant="ghost" onClick={stop} className="h-6 shrink-0 gap-1.5 px-2 hover:bg-danger/10 hover:text-danger">
+                <Button size="xs" variant="ghost" onClick={stop} className="h-7 shrink-0 gap-1.5 px-2 hover:bg-danger/10 hover:text-danger">
                     <span className="size-2 rounded-[2px] bg-current" />
                     Stop
                 </Button>

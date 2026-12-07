@@ -87,7 +87,7 @@ export function ProjectCard({
                         disabled={!isTauri}
                         onClick={() => void browse()}
                         className={cn(
-                            "-mr-2 inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted/75 outline-none",
+                            "-mr-1.5 inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted outline-none",
                             "transition-colors duration-100 hover:bg-hover hover:text-text focus-visible:bg-hover",
                             "disabled:pointer-events-none disabled:opacity-50"
                         )}
@@ -98,7 +98,7 @@ export function ProjectCard({
             </CardSearch>
 
             {!keys.length && (
-                <p className="px-2.5 py-3 text-center text-xs text-muted/75">
+                <p className="px-2 py-3 text-center text-[13px] text-muted">
                     {folders.length ? "No projects match." : "No projects yet."}
                 </p>
             )}
@@ -114,12 +114,12 @@ export function ProjectCard({
                         <div key={path} {...rows.row(path, path === folder, () => pick(path))}>
                             <ProjectIcon path={path} selected={path === folder} />
                             <span className="flex min-w-0 flex-1 items-baseline gap-1.5">
-                                <span className="max-w-full shrink-0 truncate font-medium">{nameOf(path)}</span>
+                                <span className="max-w-full shrink-0 truncate">{nameOf(path)}</span>
                                 {/* Where it lives, for the row under the pointer or the arrow keys. */}
                                 <span className={cardRowDetailClassName}>{parentOf(path)}</span>
                             </span>
                             <span className={rowMetaClassName}>
-                                {path === folder && <CheckIcon className="size-3" weight="bold" />}
+                                {path === folder && <CheckIcon className="size-3.5 text-text" />}
                             </span>
                         </div>
                     )

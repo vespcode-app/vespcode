@@ -56,7 +56,8 @@ const chrome = EditorView.theme({
         backgroundColor: "var(--surface)",
         border: "1px solid var(--border)",
         borderRadius: "8px",
-        color: "var(--text)"
+        color: "var(--text)",
+        boxShadow: `0 10px 15px -3px ${tint("shadow", 25)}, 0 4px 6px -4px ${tint("shadow", 25)}`
     },
     ".cm-tooltip-autocomplete > ul > li[aria-selected]": {
         backgroundColor: "var(--hover)",

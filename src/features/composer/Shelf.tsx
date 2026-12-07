@@ -11,9 +11,8 @@ export function Shelf({ children }: { children: ReactNode }) {
     return (
         <div
             className={cn(
-                "isolate mx-3.5 -mb-5.5 rounded-t-2xl border border-border px-1 pt-1 pb-6.5 text-[13px] empty:hidden",
-                "[--shelf:color-mix(in_srgb,var(--surface)_45%,var(--bg))] bg-(--shelf)",
-                "transition-[opacity,translate] duration-200 ease-out starting:translate-y-2 starting:opacity-0"
+                "isolate mx-3 -mb-2.5 rounded-t-lg border border-border bg-surface/50 px-1 pt-1 pb-3.5 text-[13px] empty:hidden",
+                "transition-opacity duration-150 ease-out starting:opacity-0"
             )}
         >
             {children}

@@ -8,8 +8,8 @@ import { useResizeObserver } from "@/lib/useResizeObserver";
 import { CopyButton, ReplyAction } from "./ReplyAction";
 import { messageText } from "./text";
 
-/** Height (px) past which a prompt is collapsed: five lines at `leading-6`. */
-const COLLAPSED_HEIGHT = 120;
+/** Height (px) past which a prompt is collapsed: five lines at 22px. */
+const COLLAPSED_HEIGHT = 110;
 
 /** Clips tall content to `COLLAPSED_HEIGHT` with a fade, plus a Show more / less toggle. */
 function Collapsible({ children }: { children: ReactNode }) {
@@ -18,7 +18,7 @@ function Collapsible({ children }: { children: ReactNode }) {
     const [expanded, setExpanded] = useState(false);
 
     // Some slack so a prompt one line over the limit isn't clipped.
-    useResizeObserver(contentRef, (el) => setOverflows(el.scrollHeight > COLLAPSED_HEIGHT + 24));
+    useResizeObserver(contentRef, (el) => setOverflows(el.scrollHeight > COLLAPSED_HEIGHT + 22));
 
     const collapsed = overflows && !expanded;
     return (
@@ -40,9 +40,9 @@ function Collapsible({ children }: { children: ReactNode }) {
                 <button
                     type="button"
                     onClick={() => setExpanded((e) => !e)}
-                    className="mt-0.5 -ml-1 inline-flex items-center gap-1 rounded-sm px-1 text-xs text-muted/85 hover:bg-hover hover:text-text"
+                    className="mt-1 -ml-1.5 inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-xs text-muted outline-none transition-colors duration-150 hover:bg-hover hover:text-text focus-visible:bg-hover focus-visible:text-text"
                 >
-                    <CaretDownIcon className={cn("size-3 transition-transform", expanded && "rotate-180")} />
+                    <CaretDownIcon className={cn("size-3", expanded && "rotate-180")} />
                     {expanded ? "Show less" : "Show more"}
                 </button>
             )}
@@ -51,10 +51,10 @@ function Collapsible({ children }: { children: ReactNode }) {
 }
 
 /**
- * What the user sent, as a bubble on the right, with the files sent along
- * above it; a long prompt is collapsed to five lines until expanded.
- * Given `onRestore`, it offers to put the files back to how it found them
- * (not while `restoreBlocked`).
+ * What the user sent, as a block across the thread, the files sent along
+ * under its text; a long prompt is collapsed to five lines until expanded.
+ * Copy shows over its corner on hover. Given `onRestore`, it also offers to put the
+ * files back to how it found them (not while `restoreBlocked`).
  */
 export function UserMessage({
     message,
@@ -71,30 +71,34 @@ export function UserMessage({
     const viewer = useImageViewer(attachments);
     if (!text.trim() && attachments.length === 0) return null;
     return (
-        <div className="group/user flex max-w-[75%] flex-col items-end gap-1.5 self-end">
-            {attachments.length > 0 && (
-                <div className="flex flex-wrap justify-end gap-1.5">
-                    {attachments.map((attachment) => (
-                        <AttachmentChip
-                            key={attachment.path}
-                            attachment={attachment}
-                            onOpen={isImage(attachment) ? () => viewer.open(attachment) : undefined}
-                        />
-                    ))}
-                </div>
-            )}
+        <div className="group/user relative flex flex-col">
+            <div className="rounded-lg bg-raised px-3.5 py-2.5 text-sm leading-[22px] text-text compact:py-2 compact:leading-5">
+                {text.trim() && (
+                    <div className="wrap-anywhere whitespace-pre-wrap">
+                        <Collapsible>
+                            {tagPieces(text, findTags(text)).map((piece, i) =>
+                                "tag" in piece ? <TagChip key={i} tag={piece.tag} /> : piece.text
+                            )}
+                        </Collapsible>
+                    </div>
+                )}
+                {attachments.length > 0 && (
+                    <div className={cn("flex flex-wrap gap-1.5", text.trim() && "mt-2")}>
+                        {attachments.map((attachment) => (
+                            <AttachmentChip
+                                key={attachment.path}
+                                attachment={attachment}
+                                onOpen={isImage(attachment) ? () => viewer.open(attachment) : undefined}
+                            />
+                        ))}
+                    </div>
+                )}
+            </div>
             {viewer.viewer}
-            {text.trim() && (
-                <div className="max-w-full rounded-2xl rounded-br-md bg-raised px-3 py-1.5 text-sm leading-6 wrap-anywhere compact:py-1 compact:leading-5 whitespace-pre-wrap text-text">
-                    <Collapsible>
-                        {tagPieces(text, findTags(text)).map((piece, i) =>
-                            "tag" in piece ? <TagChip key={i} tag={piece.tag} /> : piece.text
-                        )}
-                    </Collapsible>
-                </div>
-            )}
             {(text.trim() || onRestore) && (
-                <div className="-mt-0.5 flex h-6 items-center gap-0.5 opacity-0 transition-opacity group-hover/user:opacity-100 has-focus-visible:opacity-100">
+                // Over the first line's end, on the block's own colour, so the thread keeps its rhythm.
+                <div className="absolute top-2 right-2 flex items-center gap-0.5 rounded-md bg-raised pl-1 opacity-0 transition-opacity duration-150 group-hover/user:opacity-100 has-focus-visible:opacity-100 compact:top-1.5">
+
                     {onRestore && (
                         <ReplyAction
                             tooltip={

@@ -10,13 +10,13 @@ type WakePart = Extract<MessagePart, { kind: "wake" }>;
 /** A line across the transcript with a label in the middle. */
 export function Divider({ icon, children, className }: { icon: ReactNode; children: ReactNode; className?: string }) {
     return (
-        <div className={cn("flex items-center gap-3 py-1 text-xs text-muted/85", className)}>
-            <span className="h-px flex-1 bg-border" />
+        <div className={cn("flex h-6.5 items-center gap-3 text-xs text-muted compact:h-5.5", className)}>
+            <span className="h-px flex-1 bg-border/60" />
             <span className="flex max-w-[80%] min-w-0 items-center gap-1.5">
                 {icon}
                 <span className="min-w-0 truncate">{children}</span>
             </span>
-            <span className="h-px flex-1 bg-border" />
+            <span className="h-px flex-1 bg-border/60" />
         </div>
     );
 }
@@ -45,7 +45,7 @@ export function CompactionDivider({ part }: { part: CompactionPart }) {
         }
         case "failed":
             return (
-                <Divider icon={icon} className="text-danger/90">
+                <Divider icon={icon} className="text-danger">
                     Compaction failed{part.error ? `: ${part.error}` : ""}
                 </Divider>
             );
