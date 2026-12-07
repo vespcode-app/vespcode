@@ -1,16 +1,16 @@
-import { use, useEffect, useState } from "react";
+import { use, useEffect, useState, type ReactNode } from "react";
 import { Collapsible } from "@base-ui/react/collapsible";
 import { ArrowsSplitIcon, CaretRightIcon } from "@phosphor-icons/react";
 import type { Message, MessagePart } from "@/proto";
 import { cn } from "@/lib/cn";
 import { formatElapsed, useNow } from "@/lib/time";
-import { useSettingsStore, type ToolCalls } from "@/features/settings";
+import { useSettingsStore } from "@/features/settings";
 import { Spinner } from "@/ui";
 import { pendingInputs } from "../fold";
 import { foldText } from "../find";
 import { FindNeedle, LiveTasks } from "./context";
 import { lineClassName, panelTransition } from "./line";
-import { drawsAny, toBlocks } from "./blocks";
+import { drawsAny } from "./blocks";
 import { CopyButton, ReplyAction } from "./ReplyAction";
 import { TurnParts } from "./Parts";
 import { isShowing } from "./showing";
@@ -23,22 +23,11 @@ const formatDuration = (ms: number) => formatElapsed(ms, { round: true });
 /** A turn's parts, stacked. */
 const STACK = "flex flex-col gap-3 compact:gap-2";
 
-/** The muted line over a turn's work: "Worked for 38s · 5 steps". */
-const headerClassName =
-    "flex h-5.5 max-w-full items-center gap-1.5 text-left text-xs text-muted tabular-nums transition-colors duration-150";
+const headerClassName = "flex h-6 max-w-full items-center gap-1.5 text-left text-[13px] text-muted/85 tabular-nums";
 
-/** "· 5 steps": the lines a turn's folded work draws. */
-function stepsLabel(sections: Section[], show: ToolCalls): string {
-    const steps = sections.reduce(
-        (sum, s) =>
-            sum +
-            toBlocks(s.work, false, show).reduce(
-                (n, b) => n + (b.kind === "group" ? b.items.length : b.kind === "agents" ? b.parts.length : 0),
-                0
-            ),
-        0
-    );
-    return steps ? ` · ${steps} ${steps === 1 ? "step" : "steps"}` : "";
+/** The row over a turn's work, ruled off from it. */
+function HeaderRow({ children }: { children: ReactNode }) {
+    return <div className="border-b border-border pb-2">{children}</div>;
 }
 
 /**
@@ -259,7 +248,11 @@ export function AssistantMessage({
         return (
             <div className={STACK}>
                 <TurnParts parts={parts.slice(0, leadCount)} streaming={false} />
-                {label && <div className={headerClassName}>{label}</div>}
+                {label && (
+                    <HeaderRow>
+                        <div className={headerClassName}>{label}</div>
+                    </HeaderRow>
+                )}
                 <TurnParts parts={parts.slice(leadCount)} streaming={false} />
                 {footer}
             </div>
@@ -276,15 +269,22 @@ export function AssistantMessage({
                         </div>
                     )}
                     {i === 0 && (
-                        <Collapsible.Trigger className={cn(headerClassName, "group/header self-start hover:text-text")}>
-                            <CaretRightIcon className="size-3 shrink-0 transition-transform duration-150 group-data-panel-open/header:rotate-90" />
-                            <span className="truncate">{`${label ?? "Worked"}${stepsLabel(sections, show)}`}</span>
-                        </Collapsible.Trigger>
+                        <HeaderRow>
+                            <Collapsible.Trigger
+                                className={`${headerClassName} group/header transition-colors hover:text-text/80`}
+                            >
+                                {label ?? "Worked"}
+                                <CaretRightIcon
+                                    weight="bold"
+                                    className="size-3 shrink-0 opacity-80 transition-transform duration-200 group-data-panel-open/header:rotate-90"
+                                />
+                            </Collapsible.Trigger>
+                        </HeaderRow>
                     )}
                     {drawsAny(section.work, show) && (
                         // Subagent rows' hover reaches past the text: room for it, as the panel clips.
                         <Collapsible.Panel className={cn(panelTransition, "-mx-2 px-2")}>
-                            <div className={`${STACK} pt-1 compact:pt-0.5`}>
+                            <div className={`${STACK} pt-3 compact:pt-2`}>
                                 <TurnParts parts={section.work} streaming={false} />
                             </div>
                         </Collapsible.Panel>
