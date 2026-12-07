@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
+import { Fragment, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import { CaretDownIcon, NotePencilIcon, PlusIcon, SquareSplitHorizontalIcon, XIcon } from "@phosphor-icons/react";
 import { chatTitle, UNTITLED, useAsking, useChatsStore, useWorking } from "@/features/chats";
 import type { HarnessId } from "@/proto";
@@ -7,7 +7,7 @@ import { ChatCard } from "@/features/sidebar/ChatCard";
 import { CARD_DWELL } from "@/features/sidebar/ChatRow";
 import { useShortcut } from "@/keybindings";
 import { cn } from "@/lib/cn";
-import { ContextMenu, IconButton, iconButtonClassName, Menu, Tooltip } from "@/ui";
+import { ContextMenu, IconButton, iconButtonClassName, Menu, Spinner, Tooltip } from "@/ui";
 import { usePanes } from "./panes";
 import { isLoneNewTab, splitOf, tabs, useCanSplit, useRoomBeside, useTabsStore, type Tab } from "./store";
 import { tabClassName, tabCloseClassName, tabPressProps, useRevealActive, useSidewaysWheel, useTabDrag } from "./strip";
@@ -17,7 +17,8 @@ import { tabClassName, tabCloseClassName, tabPressProps, useRevealActive, useSid
  * dragging reorders, middle-click or × closes, right-click for more. A chat
  * picked elsewhere (the sidebar, a link) shows in the shown tab; a new tab is
  * asked for (`tabs.open`, "+"). Back and forward go across tabs. Tabs
- * side by side carry a mark, and those on screen with the shown one are lit. Past
+ * side by side carry a mark, and those on screen with the shown one are lit;
+ * the shown one joins the inset box below (`tabClassName`). Past
  * its room the strip scrolls (the wheel scrolls it sideways) and a menu after
  * it lists the tabs out of view; then "+" opens the new-chat view and an
  * empty strip still drags the window.
@@ -56,31 +57,84 @@ export function TabStrip() {
     const drag = useTabDrag(scroller, tabs.move);
 
     return (
-        <div data-tauri-drag-region className="flex h-full min-w-0 flex-1 items-center gap-1">
+        // Down into the bar's 3px over the inset box, for the shown tab to
+        // cover the box's edge; only the tabs and buttons take the pointer.
+        <div className="pointer-events-none -mb-[3px] flex min-w-0 flex-1 items-center gap-1 self-stretch">
             <div
                 ref={scroller}
                 role="tablist"
                 aria-label="Open chats"
-                className="hide-scrollbar flex h-full min-w-0 items-center gap-0.5 overflow-x-auto"
+                // Padded so the shown tab's feet aren't cut off at either end.
+                className="hide-scrollbar flex h-full min-w-0 items-end gap-1 overflow-x-auto px-2"
             >
                 {list.map((tab, index) => (
-                    <TabItem
-                        key={tab.id}
-                        tab={tab}
-                        active={tab.id === active}
-                        onScreen={panes.some((p) => p.tabId === tab.id)}
-                        closable={!lone}
-                        onPointerDown={(event) => drag(event, index)}
-                    />
+                    <Fragment key={tab.id}>
+                        {index > 0 && (
+                            <TabDivider hidden={tab.id === active || list[index - 1].id === active} />
+                        )}
+                        <TabItem
+                            tab={tab}
+                            active={tab.id === active}
+                            onScreen={panes.some((p) => p.tabId === tab.id)}
+                            closable={!lone}
+                            onPointerDown={(event) => drag(event, index)}
+                        />
+                    </Fragment>
                 ))}
             </div>
             {overflowing && <OverflowMenu hidden={hidden} />}
-            <IconButton label="New chat" shortcut="newTab" onClick={tabs.openNew} className="size-7">
+            <IconButton
+                label="New chat"
+                shortcut="newTab"
+                onClick={tabs.openNew}
+                // Centred on the bar's middle, as the tabs' content is: 37 − 8 − 24 / 2 = 17.
+                className="pointer-events-auto mb-2 self-end"
+            >
                 <PlusIcon className="size-4" />
             </IconButton>
-            {/* An empty strip to grab the window by. */}
-            <div data-tauri-drag-region className="h-full min-w-10 flex-1" />
+            {/* An empty strip to grab the window by, the bar's height. */}
+            <div data-tauri-drag-region className="pointer-events-auto h-[34px] min-w-10 flex-1 self-start" />
         </div>
+    );
+}
+
+/**
+ * A hairline between two tabs, so titles don't run together; gone beside the
+ * shown tab or a hovered one (whose fill marks the edge instead). It keeps its
+ * room when gone, so tabs don't shift.
+ */
+function TabDivider({ hidden }: { hidden: boolean }) {
+    return (
+        <span
+            aria-hidden
+            className={cn(
+                "mb-[13px] h-3.5 w-px shrink-0 bg-border transition-opacity duration-150",
+                "[[role=tab]:hover+&]:opacity-0 [&:has(+[role=tab]:hover)]:opacity-0",
+                hidden && "opacity-0"
+            )}
+        />
+    );
+}
+
+/**
+ * The shown tab's feet: where its sides meet the box's top edge, each curves
+ * out into it (Chrome's tab shape), so tab and box read as one outline rather
+ * than a box set on a line. Each is a 9px square past the tab's side, over
+ * its outline's last column and the box's edge: the tab's colour below the
+ * curve, the bar's above it, the curve drawn by a rounded corner's border.
+ */
+function TabFeet() {
+    const foot = "pointer-events-none absolute bottom-0.5 size-[9px] bg-bg";
+    const corner = "absolute inset-0 border-b border-border bg-surface";
+    return (
+        <>
+            <span aria-hidden className={cn(foot, "-left-2")}>
+                <span className={cn(corner, "rounded-br-[8px] border-r")} />
+            </span>
+            <span aria-hidden className={cn(foot, "-right-2")}>
+                <span className={cn(corner, "rounded-bl-[8px] border-l")} />
+            </span>
+        </>
     );
 }
 
@@ -117,7 +171,7 @@ function OverflowMenu({ hidden }: { hidden: Tab[] }) {
                     render={
                         <Menu.Trigger
                             aria-label={`${hidden.length} more tabs`}
-                            className={cn(iconButtonClassName, "w-auto gap-0.5 px-1 text-[11px] tabular-nums")}
+                            className={cn(iconButtonClassName, "pointer-events-auto mb-2 w-auto gap-0.5 self-end px-1 text-[11px] tabular-nums")}
                         />
                     }
                 >
@@ -148,29 +202,46 @@ function OverflowItem({ tab }: { tab: Tab }) {
     const { chat, title, working, asking } = useTabChat(tab);
     return (
         <Menu.Item onClick={() => tabs.select(tab.id)}>
-            <TabIcon tab={tab} harness={chat?.config.harness} />
-            <TabTitle title={title} working={working && !asking} />
+            <TabMark tab={tab} harness={chat?.config.harness} working={working} asking={asking} />
+            <TabTitle title={title} asking={asking} />
         </Menu.Item>
     );
 }
 
-/** A tab's title; light sweeps across it, dimmed, while its chat works (as the sidebar's rows). */
-function TabTitle({ title, working }: { title: string; working: boolean }) {
+/**
+ * A tab's title, lit while its chat waits on the user. It keeps the room it
+ * takes in medium weight (a hidden copy in the same cell), so a tab doesn't
+ * widen when shown.
+ */
+function TabTitle({ title, asking }: { title: string; asking: boolean }) {
     return (
-        <span className="flex min-w-0 flex-1">
-            {/* On a span the text's width, so the band crosses the title, not the tab. */}
-            <span className={cn("min-w-0 truncate", working && "shimmer text-muted")}>{title}</span>
+        <span className="grid min-w-0 flex-1 grid-cols-1">
+            <span className={cn("col-start-1 row-start-1 truncate", asking && "text-text")}>{title}</span>
+            <span aria-hidden className="invisible col-start-1 row-start-1 truncate font-medium">
+                {title}
+            </span>
         </span>
     );
 }
 
-/** A tab's mark: a pulsing dot while it waits on the user, the new-chat pencil, or the provider's mark. */
-function TabIcon({ tab, harness }: { tab: Tab; harness: HarnessId | undefined }) {
-    const asking = useAsking(tab.chatId);
+/** A tab's mark: a dot while it waits on the user, a spinner while it works, the new-chat pencil, or the provider's mark. */
+function TabMark({
+    tab,
+    harness,
+    working,
+    asking
+}: {
+    tab: Tab;
+    harness: HarnessId | undefined;
+    working: boolean;
+    asking: boolean;
+}) {
     return (
-        <span className="flex w-3.5 shrink-0 justify-center">
+        <span className="flex size-3.5 shrink-0 items-center justify-center">
             {asking ? (
                 <span role="img" aria-label="Needs your answer" className="size-1.5 animate-pulse rounded-full bg-warning" />
+            ) : working ? (
+                <Spinner size="xs" role="img" label="Working" />
             ) : tab.chatId === null ? (
                 <NotePencilIcon className="size-3.5" />
             ) : (
@@ -215,14 +286,16 @@ function TabItem({
                     })}
                     className={cn(
                         tabClassName(active),
-                        "w-48 min-w-24 gap-2",
-                        // The shown tab sits on the work plane's colour, outlined.
-                        active && "bg-bg shadow-[inset_0_0_0_1px_var(--color-border)]",
+                        // As wide as its title, up to a cap; past the strip's room, down to a
+                        // floor. The same whether shown or not, so showing one moves nothing
+                        // (its feet fit in the gap and divider beside it).
+                        "max-w-[200px] min-w-24 gap-2",
                         onScreen && !active && "text-text"
                     )}
                 >
-                    <TabIcon tab={tab} harness={chat?.config.harness} />
-                    <TabTitle title={title} working={working && !asking} />
+                    {active && <TabFeet />}
+                    <TabMark tab={tab} harness={chat?.config.harness} working={working} asking={asking} />
+                    <TabTitle title={title} asking={asking} />
                     {split && (
                         <SquareSplitHorizontalIcon
                             role="img"

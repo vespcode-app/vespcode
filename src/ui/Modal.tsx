@@ -7,7 +7,7 @@ import { isMac } from "@/lib/platform";
 import { Button } from "./Button";
 
 /** Width of the top bar's window controls (`layout/WindowControls`), left clear of a modal's drag strip. */
-const WINDOW_CONTROLS_WIDTH = isMac ? 0 : 120;
+const WINDOW_CONTROLS_WIDTH = isMac ? 0 : 88;
 
 const sizes = {
     sm: "max-w-sm",
@@ -62,9 +62,9 @@ function ModalContent({
             <div
                 data-tauri-drag-region
                 style={{ right: WINDOW_CONTROLS_WIDTH }}
-                className="fixed top-0 left-0 h-10"
+                className="fixed top-0 left-0 h-[34px]"
             />
-            <DialogPrimitive.Viewport className="fixed inset-x-0 top-10 bottom-0 flex items-center justify-center p-4">
+            <DialogPrimitive.Viewport className="fixed inset-x-0 top-[34px] bottom-0 flex items-center justify-center p-4">
                 <DialogPrimitive.Popup
                     data-slot="modal"
                     className={withBase(

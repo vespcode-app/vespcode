@@ -65,8 +65,8 @@ Font is the user's setting (`font-sans`, Geist by default); code is `font-mono`.
 | use | class |
 | --- | --- |
 | meta: times, counts, kbd hints, section counts | `text-[11px]` |
-| secondary: picker labels, chips, footers, group headers | `text-xs` (12px) |
-| **UI default**: rows, menus, tabs, buttons, inputs | `text-[13px]` |
+| secondary: picker labels, chips, footers, group headers, top-bar tabs | `text-xs` (12px) |
+| **UI default**: rows, menus, panel tabs, buttons, inputs | `text-[13px]` |
 | chat prose, user messages, composer text | `text-sm` (14px), `leading-6` |
 | panel/modal titles | `text-[13px] font-medium` or `text-sm font-medium` |
 | page titles (settings page heading) | `text-base font-medium` |
@@ -114,10 +114,20 @@ text-muted hover:bg-hover/60`; selected `bg-hover text-text`. Leading icon
 font-medium text-muted` with a `size-3` caret and a count at the end in
 `font-normal opacity-70`. Sentence case.
 
+**Top bar**: 34px; its buttons (toggles, history, new chat, window controls)
+the icon button's own `size-6`, centred on y=17; tabs start 3px from its top.
+
 **Tabs** (top bar chats, panel tabs): `h-7 rounded-md px-2.5 text-[13px]
-text-muted hover:text-text`. Active top-bar tab: `bg-bg text-text
-shadow-[inset_0_0_0_1px_var(--color-border)]`. Active panel tab: `bg-hover
-text-text`. Close buttons appear on hover / active.
+text-muted hover:text-text`, as wide as the title (max 200px); top-bar tabs
+are `text-xs` (12px) to suit the 34px bar. Active top-bar
+tab: joined to the inset box below, `bg-bg font-medium text-text
+rounded-t-lg`, outlined on three sides in `border-border`, covering the box's
+top edge; it starts 3px down like the rest. Every top-bar tab has that shape:
+a hovered one shows it filled `bg-hover/60`, standing on the box's edge (a
+preview of pressing it), the rest not at all. Active panel tab: `bg-hover
+text-text`. Close buttons appear on hover / active, with their room kept either
+way: a tab is the same width shown or not, so switching moves nothing. Working = spinner in the mark's place; needs-you = warning dot and
+the title in `text-text`.
 
 **Inputs & search fields**: transparent fill, `border border-border`,
 `rounded-md`, `focus:border-muted/60`; placeholder `text-muted`. A search field

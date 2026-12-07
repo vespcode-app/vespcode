@@ -14,14 +14,38 @@ import { cn } from "@/lib/cn";
 /** How far the pointer moves before a press on a tab becomes a drag, in px. */
 const DRAG_SLOP = 4;
 
-/** A strip's tab, shown or not; the strip sets its width. */
+/**
+ * A top bar tab, shown or not; the strip sets its width. The shown one is
+ * part of the work plane: its colour, reaching 3px down into the inset box
+ * (the bar lets it, see `TopBar`) so it covers the box's top edge at any
+ * display scale (1px leaves a seam at 125%, 150%), and the two read as one.
+ * Its fill and outline (`before:`, under its content) stop at that edge.
+ *
+ * Every tab has that shape, as a preview of pressing it: a hovered one shows
+ * it in the hover fill, standing on the box's edge rather than joined to it
+ * (no outline, no feet), and the rest, quiet text, not at all. So a tab only
+ * changes what fills its shape, and showing one moves nothing (its padding,
+ * the ×'s room and the title's are the same too; see `TabStrip`).
+ *
+ * Only the hover fades in (the transition is the hovered state's): leaving
+ * the shown state or the hover drops the shape at once, so the last shown
+ * tab doesn't fade out as a box in the hover colour.
+ *
+ * A tab starts 3px down and centres its content on the bar's middle (y = 17),
+ * level with the bar's buttons, by its bottom padding: 3 + (34 − 6) / 2.
+ */
 export const tabClassName = (active: boolean) =>
     cn(
-        "group/tab relative flex h-7 shrink cursor-default items-center rounded-md pr-1 pl-2.5 text-[13px] outline-none transition-colors duration-150",
-        "focus-visible:ring-1 focus-visible:ring-muted/50",
+        "group/tab pointer-events-auto relative isolate flex h-[34px] shrink cursor-default items-center rounded-t-lg pr-1 pb-1.5 pl-2.5 text-xs outline-none",
+        "transition-colors duration-150 focus-visible:ring-1 focus-visible:ring-muted/50",
+        "before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:-z-10 before:rounded-t-lg",
         active
-            ? "bg-hover text-text"
-            : "text-muted hover:bg-hover/50 hover:text-text data-[popup-open]:bg-hover/50 data-[popup-open]:text-text"
+            ? "font-medium text-text before:bottom-0.5 before:border-x before:border-t before:border-border before:bg-bg"
+            : cn(
+                  "text-muted before:bottom-[3px] before:bg-hover/60 before:opacity-0",
+                  "hover:text-text hover:before:opacity-100 hover:before:transition-opacity hover:before:duration-150",
+                  "data-[popup-open]:text-text data-[popup-open]:before:opacity-100"
+              )
     );
 
 /** A tab's ×, always there on the shown tab (or when `shown`), else on hover. Mark it `data-tab-close`. */

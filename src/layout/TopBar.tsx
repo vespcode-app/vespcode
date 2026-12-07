@@ -18,8 +18,11 @@ import { WindowControls } from "./WindowControls";
  */
 const MAC_TRAFFIC_LIGHTS = "w-[76px]";
 
-/** A top bar button's inset that centres it over the dock below. */
-const OVER_DOCK = (DOCK_WIDTH - 28) / 2;
+/**
+ * A top bar button's inset that centres it over the dock below. The bar's
+ * buttons are the icon button's own 24px, as the window controls are.
+ */
+const OVER_DOCK = (DOCK_WIDTH - 24) / 2;
 
 const TOGGLES: Record<Panel, { label: string; shortcut: ActionId }> = {
     chats: { label: "Toggle sidebar", shortcut: "toggleSidebar" },
@@ -44,15 +47,21 @@ export function TopBar() {
     const dockLeft = placement.dock === "left";
 
     return (
+        // 34px, plus 3px laid over the inset box's top: the shown tab reaches
+        // into them to cover the box's edge and join it (`tabClassName`). The
+        // rest keep out (children fill the 34px content box), and the overlap
+        // itself lets the pointer through to the box. Mirrored by a modal's
+        // drag strip (`ui/Modal`) and macOS's traffic lights (`FakeTrafficLights`).
         <header
             data-tauri-drag-region
-            className="flex h-10 shrink-0 select-none items-center"
+            className="pointer-events-none relative z-10 -mb-[3px] flex h-[37px] shrink-0 select-none items-center pb-[3px]"
         >
             <div
                 data-tauri-drag-region
                 // Past the traffic lights, or centred over the dock's buttons.
                 style={{ paddingLeft: !trafficLights && dockLeft ? OVER_DOCK : 8 }}
-                className="flex h-full shrink-0 items-center gap-0.5 pr-2"
+                // No end padding: the tab strip's own makes the gap.
+                className="pointer-events-auto flex h-full shrink-0 items-center gap-0.5"
             >
                 {trafficLights && <div data-tauri-drag-region className={MAC_TRAFFIC_LIGHTS} />}
                 {placement.left.map((panel) => (
@@ -68,7 +77,7 @@ export function TopBar() {
                 data-tauri-drag-region
                 // With no window controls after it, centred over a dock on the right.
                 style={{ paddingRight: isMac && !dockLeft ? OVER_DOCK : 8 }}
-                className="flex h-full shrink-0 items-center gap-0.5 pl-2"
+                className="pointer-events-auto flex h-full shrink-0 items-center gap-0.5 pl-2"
             >
                 {placement.right.map((panel) => (
                     <PanelToggle key={panel} panel={panel} side="right" />
@@ -76,7 +85,11 @@ export function TopBar() {
             </div>
 
             <FakeTrafficLights />
-            {!isMac && <WindowControls />}
+            {!isMac && (
+                <div className="pointer-events-auto h-full shrink-0">
+                    <WindowControls />
+                </div>
+            )}
         </header>
     );
 }
@@ -117,7 +130,6 @@ function HistoryButtons() {
                 shortcut="goBack"
                 onClick={tabs.back}
                 disabled={!canBack}
-                className="size-7"
             >
                 <ArrowLeftIcon className="size-4" />
             </IconButton>
@@ -126,7 +138,6 @@ function HistoryButtons() {
                 shortcut="goForward"
                 onClick={tabs.forward}
                 disabled={!canForward}
-                className="size-7"
             >
                 <ArrowRightIcon className="size-4" />
             </IconButton>
@@ -146,7 +157,7 @@ function PanelToggle({ panel, side }: { panel: Panel; side: Side }) {
             shortcut={shortcut}
             onClick={() => toggle(panel)}
             aria-pressed={shown}
-            className="size-7 aria-pressed:text-text"
+            className="aria-pressed:text-text"
         >
             {panel === "files" ? (
                 <FolderTreeIcon weight={weight} className="size-4" />
