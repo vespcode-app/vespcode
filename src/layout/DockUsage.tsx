@@ -118,7 +118,7 @@ function UsageButton({ harness }: { harness: HarnessId }) {
                     type="button"
                     aria-label={label}
                     onClick={() => settings.open("providers")}
-                    className={cn(iconButtonClassName, style === "twin" ? "h-11 w-8" : "size-8")}
+                    className={cn(iconButtonClassName, style === "twin" ? "h-10 w-7" : "size-7")}
                 />
             }
         >
@@ -166,21 +166,21 @@ function UsageGlyph({
         case "split":
             return (
                 <Frame harness={harness}>
-                    {meter(session, arc(8, 8, 6.8, 99, 261), 1.1)}
-                    {meter(week, arc(8, 8, 6.8, 279, 441), 1.1)}
+                    {meter(session, arc(8, 8, 6.8, 99, 261), 1.25)}
+                    {meter(week, arc(8, 8, 6.8, 279, 441), 1.25)}
                 </Frame>
             );
         case "concentric":
             return (
-                <Frame harness={harness} markClassName="size-[11px]">
-                    {meter(session, circle(8, 8, 7), 1)}
-                    {meter(week, circle(8, 8, 5.3), 1)}
+                <Frame harness={harness} markClassName="size-2.5">
+                    {meter(session, circle(8, 8, 7), 1.15)}
+                    {meter(week, circle(8, 8, 5.3), 1.15)}
                 </Frame>
             );
         case "twin":
             return (
-                <span className="flex flex-col items-center gap-[5px]">
-                    <HarnessMark harness={harness} className="size-3.5" />
+                <span className="flex flex-col items-center gap-1">
+                    <HarnessMark harness={harness} className="size-3" />
                     <svg viewBox="0 0 28 12" className="h-3 w-7" aria-hidden="true">
                         {meter(session, circle(6, 6, 4.6), 1.8)}
                         {meter(week, circle(22, 6, 4.6), 1.8)}
@@ -189,27 +189,27 @@ function UsageGlyph({
             );
         case "badge":
             return (
-                <span className="relative size-8">
+                <span className="relative size-7">
                     <svg viewBox="0 0 16 16" className="absolute inset-0 size-full" aria-hidden="true">
                         <mask id={maskId}>
                             <rect width="16" height="16" fill="white" />
                             <circle cx="12.75" cy="12.75" r="3.2" fill="black" />
                         </mask>
-                        <g mask={`url(#${maskId})`}>{meter(session, circle(7, 7, 5.8), 1)}</g>
-                        {meter(week, circle(12.75, 12.75, 2.2), 0.9)}
+                        <g mask={`url(#${maskId})`}>{meter(session, circle(7, 7, 5.8), 1.15)}</g>
+                        {meter(week, circle(12.75, 12.75, 2.2), 1)}
                     </svg>
-                    <HarnessMark harness={harness} className="absolute top-2 left-2 size-3" />
+                    <HarnessMark harness={harness} className="absolute top-[6.25px] left-[6.25px] size-3" />
                 </span>
             );
         case "single":
-            return <Frame harness={harness}>{meter(session, circle(8, 8, 6.8), 1.1)}</Frame>;
+            return <Frame harness={harness}>{meter(session, circle(8, 8, 6.8), 1.25)}</Frame>;
     }
 }
 
-/** The mark centred in a 32px box, with rings drawn on a 16-unit grid. */
+/** The mark centred in a 28px box (a dock button), with rings drawn on a 16-unit grid. */
 function Frame({
     harness,
-    markClassName = "size-3.5",
+    markClassName = "size-3",
     children
 }: {
     harness: HarnessId;
@@ -217,7 +217,7 @@ function Frame({
     children: React.ReactNode;
 }) {
     return (
-        <span className="relative flex size-8 items-center justify-center">
+        <span className="relative flex size-7 items-center justify-center">
             <svg viewBox="0 0 16 16" className="absolute inset-0 size-full" aria-hidden="true">
                 {children}
             </svg>

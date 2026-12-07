@@ -46,17 +46,17 @@ export function UpdateButton({ side }: { side: "left" | "right" }) {
                 }}
                 aria-disabled={working}
                 className={cn(
-                    "size-8",
+                    "size-7",
                     failed ? "text-danger hover:text-danger" : "text-info hover:text-info",
                     working && "cursor-default"
                 )}
             >
                 {working ? (
-                    <Ring fraction={state.phase === "installing" ? 1 : progress} className="size-5" />
+                    <Ring fraction={state.phase === "installing" ? 1 : progress} className="size-4" />
                 ) : failed ? (
-                    <WarningCircleIcon className="size-5" />
+                    <WarningCircleIcon className="size-4" />
                 ) : (
-                    <ArrowCircleUpIcon className="size-5" />
+                    <ArrowCircleUpIcon className="size-4" />
                 )}
             </IconButton>
             <UpdateDialog open={confirming} onClose={() => setConfirming(false)} />

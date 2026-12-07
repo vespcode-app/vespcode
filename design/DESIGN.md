@@ -92,6 +92,13 @@ Font is the user's setting (`font-sans`, Geist by default); code is `font-mono`.
 
 ## Patterns
 
+**Dock** (the rail beside the inset box): 40px wide, `size-7` buttons on a
+30px pitch (`gap-0.5`), `size-4` regular-weight icons. Chats at the top;
+update, usage, patch notes, settings at the foot. An open thing is shown by
+`bg-hover text-text`, never a filled icon. Usage glyphs fill the same 28px
+square (`DockUsage.tsx`). The top bar's first button sits centred over the
+rail.
+
 **Panel header** (top of a panel / tab / pane):
 `flex h-10 shrink-0 items-center gap-1 border-b border-border/80 px-2` (or
 `pl-3 pr-2` when it starts with text). Title `text-[13px] font-medium`;

@@ -14,7 +14,7 @@ export const PANEL_WIDTHS: Record<Panel, { min: number; max: number; default: nu
 };
 
 /** The dock's width: a fixed strip at one window edge, outside the panels' room. */
-export const DOCK_WIDTH = 48;
+export const DOCK_WIDTH = 40;
 
 /** The gap between the inset box and the window's edges the dock isn't at. */
 export const BOX_INSET = 4;
