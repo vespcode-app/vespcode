@@ -225,7 +225,13 @@ export function Composer({
         // while it is already wrapping by a fraction of a pixel.
         const deckWidth = deck.getBoundingClientRect().width;
         if (!tall) {
-            chromeRef.current = deckWidth - field.getBoundingClientRect().width;
+            // Everything but the field's text box, its padding included: the
+            // two shapes pad the field differently, and reading the tall
+            // one's padding here would let text a few pixels too wide for
+            // one row flip the shape back and forth forever.
+            const style = getComputedStyle(field);
+            const padding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+            chromeRef.current = deckWidth - field.getBoundingClientRect().width + padding;
             // The picker spilling out of its column, or its label spilling
             // out of its button once the model name has truncated away.
             const buttons = controls.querySelectorAll(":scope > button");
@@ -241,9 +247,7 @@ export function Composer({
             }
             if (lacks > 0) crampedAtRef.current = Math.max(crampedAtRef.current, deckWidth + lacks - 1);
         }
-        const style = getComputedStyle(field);
-        const padding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
-        const room = deckWidth - chromeRef.current - padding;
+        const room = deckWidth - chromeRef.current;
         const next =
             attachments.length > 0 ||
             uploading > 0 ||
