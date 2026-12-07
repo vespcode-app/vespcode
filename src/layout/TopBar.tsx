@@ -47,21 +47,16 @@ export function TopBar() {
     const dockLeft = placement.dock === "left";
 
     return (
-        // 34px, plus 3px laid over the inset box's top: the shown tab reaches
-        // into them to cover the box's edge and join it (`tabClassName`). The
-        // rest keep out (children fill the 34px content box), and the overlap
-        // itself lets the pointer through to the box. Mirrored by a modal's
-        // drag strip (`ui/Modal`) and macOS's traffic lights (`FakeTrafficLights`).
-        <header
-            data-tauri-drag-region
-            className="pointer-events-none relative z-10 -mb-[3px] flex h-[37px] shrink-0 select-none items-center pb-[3px]"
-        >
+        // 34px, mirrored by a modal's drag strip (`ui/Modal`) and macOS's
+        // traffic lights (`FakeTrafficLights`). Above the inset box, as the
+        // tab strip reaches into it (`TabStrip`).
+        <header data-tauri-drag-region className="relative z-10 flex h-[34px] shrink-0 select-none items-center">
             <div
                 data-tauri-drag-region
                 // Past the traffic lights, or centred over the dock's buttons.
                 style={{ paddingLeft: !trafficLights && dockLeft ? OVER_DOCK : 8 }}
                 // No end padding: the tab strip's own makes the gap.
-                className="pointer-events-auto flex h-full shrink-0 items-center gap-0.5"
+                className="flex h-full shrink-0 items-center gap-0.5"
             >
                 {trafficLights && <div data-tauri-drag-region className={MAC_TRAFFIC_LIGHTS} />}
                 {placement.left.map((panel) => (
@@ -77,7 +72,7 @@ export function TopBar() {
                 data-tauri-drag-region
                 // With no window controls after it, centred over a dock on the right.
                 style={{ paddingRight: isMac && !dockLeft ? OVER_DOCK : 8 }}
-                className="pointer-events-auto flex h-full shrink-0 items-center gap-0.5 pl-2"
+                className="flex h-full shrink-0 items-center gap-0.5 pl-2"
             >
                 {placement.right.map((panel) => (
                     <PanelToggle key={panel} panel={panel} side="right" />
@@ -85,11 +80,7 @@ export function TopBar() {
             </div>
 
             <FakeTrafficLights />
-            {!isMac && (
-                <div className="pointer-events-auto h-full shrink-0">
-                    <WindowControls />
-                </div>
-            )}
+            {!isMac && <WindowControls />}
         </header>
     );
 }
@@ -125,20 +116,10 @@ function HistoryButtons() {
 
     return (
         <>
-            <IconButton
-                label="Go back"
-                shortcut="goBack"
-                onClick={tabs.back}
-                disabled={!canBack}
-            >
+            <IconButton label="Go back" shortcut="goBack" onClick={tabs.back} disabled={!canBack}>
                 <ArrowLeftIcon className="size-4" />
             </IconButton>
-            <IconButton
-                label="Go forward"
-                shortcut="goForward"
-                onClick={tabs.forward}
-                disabled={!canForward}
-            >
+            <IconButton label="Go forward" shortcut="goForward" onClick={tabs.forward} disabled={!canForward}>
                 <ArrowRightIcon className="size-4" />
             </IconButton>
         </>

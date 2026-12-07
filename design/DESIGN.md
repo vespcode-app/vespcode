@@ -119,15 +119,14 @@ the icon button's own `size-6`, centred on y=17; tabs start 3px from its top.
 
 **Tabs** (top bar chats, panel tabs): `h-7 rounded-md px-2.5 text-[13px]
 text-muted hover:text-text`, as wide as the title (max 200px); top-bar tabs
-are `text-xs` (12px) to suit the 34px bar. Active top-bar
-tab: joined to the inset box below, `bg-bg font-medium text-text
-rounded-t-lg`, outlined on three sides in `border-border`, covering the box's
-top edge; it starts 3px down like the rest. Every top-bar tab has that shape:
-a hovered one shows it filled `bg-hover/60`, standing on the box's edge (a
-preview of pressing it), the rest not at all. Active panel tab: `bg-hover
-text-text`. Close buttons appear on hover / active, with their room kept either
-way: a tab is the same width shown or not, so switching moves nothing. Working = spinner in the mark's place; needs-you = warning dot and
-the title in `text-text`.
+are `text-xs` (12px) to suit the 34px bar, 3px down from its top, with a
+hairline between them. Active top-bar tab: joined to the inset box below,
+`bg-bg text-text rounded-t-lg`, outlined on three sides in `border-border`,
+covering the box's top edge, its feet curving into it; hovered ones show
+the same shape in `bg-hover/60`, standing on the edge. Active panel tab:
+`bg-hover text-text`. Close buttons appear on hover / active, their room
+kept either way, so switching moves nothing. Working = spinner in the
+mark's place; needs-you = warning dot and the title in `text-text`.
 
 **Inputs & search fields**: transparent fill, `border border-border`,
 `rounded-md`, `focus:border-muted/60`; placeholder `text-muted`. A search field

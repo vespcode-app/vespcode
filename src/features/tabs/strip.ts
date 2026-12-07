@@ -15,32 +15,26 @@ import { cn } from "@/lib/cn";
 const DRAG_SLOP = 4;
 
 /**
- * A top bar tab, shown or not; the strip sets its width. The shown one is
- * part of the work plane: its colour, reaching 3px down into the inset box
- * (the bar lets it, see `TopBar`) so it covers the box's top edge at any
- * display scale (1px leaves a seam at 125%, 150%), and the two read as one.
- * Its fill and outline (`before:`, under its content) stop at that edge.
+ * A top bar tab, in a strip reaching 3px past the bar into the inset box
+ * (`TabStrip`). Its shape is `before:`, under its content: on the shown tab
+ * the work plane's colour, outlined, down over the box's top edge so the two
+ * read as one (3px, as 1px leaves a seam at 125%/150% scale); on a hovered one
+ * the hover fill, stopping at that edge. Only the hover fades in, so the
+ * last shown tab doesn't fade out in the hover colour.
  *
- * Every tab has that shape, as a preview of pressing it: a hovered one shows
- * it in the hover fill, standing on the box's edge rather than joined to it
- * (no outline, no feet), and the rest, quiet text, not at all. So a tab only
- * changes what fills its shape, and showing one moves nothing (its padding,
- * the ×'s room and the title's are the same too; see `TabStrip`).
- *
- * Only the hover fades in (the transition is the hovered state's): leaving
- * the shown state or the hover drops the shape at once, so the last shown
- * tab doesn't fade out as a box in the hover colour.
- *
- * A tab starts 3px down and centres its content on the bar's middle (y = 17),
- * level with the bar's buttons, by its bottom padding: 3 + (34 − 6) / 2.
+ * `after:` is the hairline in the gap before it, gone next to the shown or a
+ * hovered tab. Content sits on the bar's middle: 3 + (34 − 6) / 2 = 17.
  */
 export const tabClassName = (active: boolean) =>
     cn(
         "group/tab pointer-events-auto relative isolate flex h-[34px] shrink cursor-default items-center rounded-t-lg pr-1 pb-1.5 pl-2.5 text-xs outline-none",
         "transition-colors duration-150 focus-visible:ring-1 focus-visible:ring-muted/50",
         "before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:-z-10 before:rounded-t-lg",
+        "after:pointer-events-none after:absolute after:top-[7px] after:-left-[5px] after:h-3.5 after:w-px after:bg-border",
+        "after:transition-opacity after:duration-150 first:after:hidden hover:after:opacity-0",
+        "[[aria-selected=true]+&]:after:opacity-0 [[role=tab]:hover+&]:after:opacity-0",
         active
-            ? "font-medium text-text before:bottom-0.5 before:border-x before:border-t before:border-border before:bg-bg"
+            ? "text-text after:opacity-0 before:bottom-0.5 before:border-x before:border-t before:border-border before:bg-bg"
             : cn(
                   "text-muted before:bottom-[3px] before:bg-hover/60 before:opacity-0",
                   "hover:text-text hover:before:opacity-100 hover:before:transition-opacity hover:before:duration-150",
