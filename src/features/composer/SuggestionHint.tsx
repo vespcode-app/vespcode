@@ -30,7 +30,7 @@ function TabKeyIcon() {
  */
 export function SuggestionHint({ suggestion, onUse }: { suggestion: string; onUse: () => void }) {
     return (
-        <div className="pointer-events-none col-start-1 row-start-1 min-w-0 py-1 text-sm leading-6 break-words whitespace-pre-wrap text-muted">
+        <div className="pointer-events-none col-start-2 row-start-1 min-w-0 px-2 py-1 text-sm leading-6 break-words whitespace-pre-wrap text-muted group-data-tall/composer:col-span-3 group-data-tall/composer:col-start-1 group-data-tall/composer:px-1.5">
             <span aria-hidden="true">{suggestion}</span>
             <button
                 type="button"

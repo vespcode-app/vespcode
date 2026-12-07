@@ -7,8 +7,10 @@ import { cn } from "@/lib/cn";
 
 /** A picker inside the composer box, beside the send button. */
 export const pickerTriggerClassName = cn(
-    "inline-flex h-7 min-w-0 items-center gap-1.5 rounded-md px-2",
-    "text-xs text-muted outline-none select-none transition-colors duration-150",
+    // The composer sets `--picker-radius` so its controls nest in its corners.
+    "inline-flex h-7 min-w-0 items-center gap-1.5 rounded-[var(--picker-radius,6px)] px-2",
+    "text-[13px] text-muted outline-none select-none",
+    "transition-[color,background-color,border-radius] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
     "hover:bg-hover hover:text-text",
     "data-[popup-open]:bg-hover data-[popup-open]:text-text"
 );

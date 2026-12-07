@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { CaretRightIcon, CheckIcon, MagnifyingGlassIcon, StarIcon } from "@phosphor-icons/react";
+import { CaretRightIcon, MagnifyingGlassIcon, StarIcon } from "@phosphor-icons/react";
 import type { Catalog, HarnessId, Model, ReasoningLevel } from "@/proto";
 import { cn } from "@/lib/cn";
 import { Tooltip } from "@/ui";
@@ -305,7 +305,8 @@ function ModelRow({
             className={cn(
                 "group/row flex h-7 shrink-0 cursor-pointer items-center gap-2 rounded-md pr-0.5 pl-2 select-none",
                 "text-[13px] text-text transition-colors duration-100",
-                active && "bg-hover"
+                // The picked model is filled; the one under the pointer or the arrow keys, lighter.
+                selected ? "bg-hover" : active && "bg-raised"
             )}
         >
             <HarnessMark harness={row.harness} className="size-3.5 shrink-0" />
@@ -316,7 +317,6 @@ function ModelRow({
                     <span className="min-w-0 truncate text-[11px] text-muted">{description}</span>
                 )}
             </span>
-            {selected && <CheckIcon aria-hidden className="size-3.5 shrink-0 text-text" />}
             <button
                 type="button"
                 aria-label={`${row.favorite ? "Unstar" : "Star"} ${row.model.label}`}

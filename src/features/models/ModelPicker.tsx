@@ -119,17 +119,14 @@ export function ModelPicker({
         >
             <Popover.Trigger
                 aria-label={`Model: ${model.label}`}
-                className={cn(
-                    pickerTriggerClassName,
-                    "h-7 gap-1.5 rounded-md px-2 text-xs",
-                    triggerClassName
-                )}
+                className={cn(pickerTriggerClassName, triggerClassName)}
             >
                 {fast ? (
                     <LightningIcon weight="fill" aria-label="Fast mode" className="size-3.5 shrink-0 text-text" />
                 ) : (
                     <HarnessMark harness={harness} className="size-3.5 shrink-0" />
                 )}
+                {/* The one-row composer only holds it whole (`measure`). */}
                 <span className="truncate font-medium text-text">{model.label}</span>
                 {reasoning && (
                     // Yields first under pressure, so the model name truncates last.

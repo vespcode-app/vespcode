@@ -10,10 +10,14 @@ const MODES: Record<SendMode, { label: string; icon: typeof ArrowUpIcon }> = {
     stop: { label: "Stop", icon: StopIcon }
 };
 
-/** The square the composer's end buttons share. */
+/**
+ * The shape the composer's end buttons share: round while the box is one
+ * row, a rounded square once it's two (its `--picker-radius`).
+ */
 const squareClassName = cn(
-    "ml-1 inline-flex size-7 shrink-0 items-center justify-center rounded-[7px] outline-none select-none",
-    "transition-[color,background-color,opacity] duration-150"
+    "ml-1 inline-flex size-7 shrink-0 items-center justify-center rounded-[var(--picker-radius,7px)] outline-none select-none",
+    "transition-[color,background-color,opacity,scale,border-radius] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
+    "active:scale-[0.96]"
 );
 
 /**
@@ -44,7 +48,7 @@ export function SendButton({
                             squareClassName,
                             "starting:opacity-0",
                             "bg-accent text-accent-fg hover:opacity-90",
-                            "disabled:bg-hover disabled:text-muted disabled:hover:opacity-100"
+                            "disabled:bg-hover disabled:text-muted disabled:hover:opacity-100 disabled:active:scale-100"
                         )}
                     >
                         <Icon className={mode === "stop" ? "size-3.5" : "size-4"} weight={mode === "stop" ? "fill" : "bold"} />

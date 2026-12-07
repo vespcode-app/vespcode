@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { CaretDownIcon, CheckIcon, ClipboardTextIcon } from "@phosphor-icons/react";
+import { CheckIcon, ClipboardTextIcon } from "@phosphor-icons/react";
 import type { ChatConfig } from "@/proto";
 import { cn } from "@/lib/cn";
 import { Menu, Switch } from "@/ui";
@@ -12,12 +12,16 @@ const rowClassName = cn(
     "data-highlighted:bg-hover"
 );
 
+/** The trigger's words, which a narrow composer drops for just the icon. */
+const wordsClassName = "@max-sm/composer:hidden";
+
 /**
  * What the agent may do without asking, and plan mode, in one picker on the
- * composer's toolbar: the access modes with what each means (the picked one
- * checked), then a plan mode switch. A change reaches a running agent at
- * once; Shift+Tab in the field toggles plan mode too. In a narrow composer
- * the picker shows only its icon.
+ * composer: the access modes with what each means (the picked one checked),
+ * then a plan mode switch. A change reaches a running agent at once;
+ * Shift+Tab in the field toggles plan mode too. The trigger is the mode's
+ * icon and name, a quiet label rather than a dropdown; in a narrow composer
+ * only the icon.
  */
 export function AccessPicker({ config, onChange }: { config: ChatConfig; onChange: (config: ChatConfig) => void }) {
     const mode = ACCESS_MODES.find((m) => m.id === config.access) ?? ACCESS_MODES[2]!;
@@ -43,21 +47,20 @@ export function AccessPicker({ config, onChange }: { config: ChatConfig; onChang
             <Menu.Trigger
                 ref={triggerRef}
                 aria-label={`Access: ${mode.label}${config.plan ? ", plan mode" : ""}`}
-                className={cn(pickerTriggerClassName, "h-7 shrink-0 gap-1.5 rounded-md px-2 text-xs")}
+                className={cn(pickerTriggerClassName, "shrink-0")}
             >
                 {config.plan ? (
                     <span className="flex shrink-0 items-center gap-1.5 text-text">
                         <ClipboardTextIcon className="size-3.5" weight="fill" />
-                        Plan
-                        <span className="text-muted @max-sm/composer:hidden">·</span>
+                        <span className={wordsClassName}>Plan</span>
+                        <span className={cn("text-muted", wordsClassName)}>·</span>
                     </span>
                 ) : (
                     <Icon className="size-3.5 shrink-0" />
                 )}
-                <span className="truncate @max-sm/composer:hidden">{mode.label}</span>
-                <CaretDownIcon className="size-3 shrink-0 @max-sm/composer:hidden" />
+                <span className={cn("truncate", wordsClassName)}>{mode.label}</span>
             </Menu.Trigger>
-            <Menu.Content side="top" align="start" sideOffset={6} anchor={anchor} className="w-64">
+            <Menu.Content side="top" align="center" sideOffset={6} anchor={anchor} className="w-64">
                 {ACCESS_MODES.map((m) => (
                     <Menu.Item
                         key={m.id}

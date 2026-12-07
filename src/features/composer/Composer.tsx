@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
 import type { EditorView } from "@codemirror/view";
 import { PaperclipIcon } from "@phosphor-icons/react";
 import type { Attachment, ChatConfig, SlashCommand } from "@/proto";
@@ -8,7 +8,9 @@ import { harnessOf, ModelPicker, type PickerHandoff } from "@/features/models";
 import { useSettingsStore, type BusySend } from "@/features/settings";
 import { cn } from "@/lib/cn";
 import { errorMessage } from "@/lib/errors";
-import { IconButton, Spinner, toast } from "@/ui";
+import { useResizeObserver } from "@/lib/useResizeObserver";
+import { Spinner, toast, Tooltip } from "@/ui";
+import { pickerTriggerClassName } from "@/ui/chip";
 import { AccessPicker } from "./AccessPicker";
 import { carriesFiles } from "./files";
 import { matchCommands, slashQuery, useCommands } from "./commands";
@@ -22,7 +24,13 @@ import { addDraftAttachments, composer, useComposerStore, useDraft, useDraftAtta
 import { usePromptSuggestion } from "./suggestion";
 import { HINT_ROOM, SuggestionHint } from "./SuggestionHint";
 import { useHighlight } from "./useHighlight";
+import { TagFace } from "./TagChip";
+import { tagPieces, type FoundTag } from "./tags";
 
+/** How long the box takes to reflow between its one-row and two-row shapes. */
+const MORPH_MS = 200;
+/** The frame's height easing, so the field slides in step with the edge. */
+const MORPH_EASING = "cubic-bezier(0.22,1,0.36,1)";
 /** What sending while a turn runs is called, by `chat.busySend`. */
 const BUSY_COPY: Record<BusySend, { placeholder: string; action: string; tooltip: string }> = {
     queue: { placeholder: "Queue a follow-up", action: "Queue", tooltip: "Sends when this turn ends" },
@@ -41,10 +49,18 @@ export type ComposerHandle = {
 };
 
 /**
- * The prompt box: the field across the top, and a toolbar under it — attach
- * and access mode on the left; the model picker (reasoning and fast mode in
- * it) and one button that is Send while idle and Stop while a turn runs on
- * the right. The field grows to twelve rows, then scrolls.
+ * The prompt box: the field between attach on the left and, on the right,
+ * the access mode, the model picker (reasoning and fast mode in it) and one
+ * button that is Send while idle and Stop while a turn runs.
+ *
+ * While what is typed fits on one line the box is a single row, a capsule
+ * with round buttons. Once it wouldn't — or holds a newline, or files are
+ * attached — it turns into two rows, the field across the full width above
+ * and the controls as a toolbar below, its corners (and the buttons', which
+ * nest in them) tightening, and animates its height through the change. The
+ * controls sit on the bottom row in both shapes and the box grows from its
+ * top edge, so they stay put while the field slides between its two places.
+ * Past that the field grows to twelve rows and scrolls.
  *
  * Enter sends, Shift+Enter breaks the line, Escape stops a running turn,
  * ↑/↓ in an empty field walk the prompts sent before. After a turn the
@@ -143,6 +159,28 @@ export function Composer({
     };
     const focusToken = useComposerStore((s) => s.focusToken);
     const fieldRef = useRef<PromptFieldHandle>(null);
+    const frameRef = useRef<HTMLDivElement>(null);
+    const deckRef = useRef<HTMLDivElement>(null);
+    const measureRef = useRef<HTMLSpanElement>(null);
+    const controlsRef = useRef<HTMLDivElement>(null);
+    /** Width the controls take from the field in the one-row shape. */
+    const chromeRef = useRef(0);
+    /**
+     * Widest the deck has been while the controls overflowed the one-row
+     * shape. At or below it the box stays two rows whatever is typed.
+     */
+    const crampedAtRef = useRef(0);
+    /**
+     * Where the field's text began, from the deck's bottom-left corner, as
+     * last laid out — what a shape change slides it from.
+     */
+    const slotRef = useRef<{ tall: boolean; x: number; y: number } | null>(null);
+
+    const [tall, setTall] = useState(false);
+    const [morphing, setMorphing] = useState(false);
+    const [, setWidth] = useState(0);
+    /** The field's tags, so the one-row measure sizes them as drawn. */
+    const [tags, setTags] = useState<FoundTag[]>([]);
 
     const rememberPrompt = usePromptHistory((s) => s.remember);
     /** The history entry ↑/↓ last put in the field, while browsing it. */
@@ -170,6 +208,100 @@ export function Composer({
         if (focused) fieldRef.current?.focus("end");
     });
     useEffect(() => takeCaret(), [focusToken, chatId]);
+
+    // Decides the shape. The text (or the placeholder, while there's none)
+    // is measured on one line in a hidden span and compared against the room
+    // the one-row shape leaves the field — only measurable while in that
+    // shape, so it's remembered from there, which also keeps the shapes from
+    // flipping back and forth at the edge.
+    const measure = () => {
+        const deck = deckRef.current;
+        const field = fieldRef.current?.dom;
+        const span = measureRef.current;
+        const controls = controlsRef.current;
+        if (!deck || !field || !span || !controls) return;
+
+        // Fractional widths: rounded `clientWidth`s can say the text fits
+        // while it is already wrapping by a fraction of a pixel.
+        const deckWidth = deck.getBoundingClientRect().width;
+        if (!tall) {
+            chromeRef.current = deckWidth - field.getBoundingClientRect().width;
+            // The picker spilling out of its column, or its label spilling
+            // out of its button once the model name has truncated away.
+            const buttons = controls.querySelectorAll(":scope > button");
+            const overflowing =
+                controls.scrollWidth > controls.clientWidth ||
+                Array.from(buttons).some((button) => button.scrollWidth > button.clientWidth);
+            if (overflowing) crampedAtRef.current = Math.max(crampedAtRef.current, deckWidth);
+            // Or the model's name (or its effort) cut short: the one row only
+            // holds them whole, so until the deck is wider by what they lack.
+            let lacks = 0;
+            for (const text of Array.from(controls.querySelectorAll(".truncate"))) {
+                lacks += text.scrollWidth - text.clientWidth;
+            }
+            if (lacks > 0) crampedAtRef.current = Math.max(crampedAtRef.current, deckWidth + lacks - 1);
+        }
+        const style = getComputedStyle(field);
+        const padding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+        const room = deckWidth - chromeRef.current - padding;
+        const next =
+            attachments.length > 0 ||
+            uploading > 0 ||
+            deckWidth <= crampedAtRef.current ||
+            draft.includes("\n") ||
+            span.getBoundingClientRect().width > room;
+
+        if (next !== tall) {
+            setTall(next);
+            setMorphing(true);
+        }
+    };
+
+    // Slides the field from where the last shape had it to where this one
+    // does (FLIP), rather than letting it jump. Measured from the deck's
+    // bottom, where the frame anchors it, so the slide tracks the frame's
+    // growing or shrinking top edge.
+    useLayoutEffect(() => {
+        const deck = deckRef.current;
+        const field = fieldRef.current?.dom;
+        if (!deck || !field) return;
+        const slot = {
+            tall,
+            x: field.offsetLeft + parseFloat(getComputedStyle(field).paddingLeft),
+            y: field.offsetTop - deck.offsetHeight
+        };
+        const previous = slotRef.current;
+        slotRef.current = slot;
+        if (!previous || previous.tall === tall) return;
+        if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        const dx = previous.x - slot.x;
+        const dy = previous.y - slot.y;
+        field.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], {
+            duration: MORPH_MS,
+            easing: MORPH_EASING
+        });
+    });
+
+    useLayoutEffect(measure);
+
+    useEffect(() => {
+        if (!morphing) return;
+        const timer = window.setTimeout(() => setMorphing(false), MORPH_MS);
+        return () => window.clearTimeout(timer);
+    }, [morphing]);
+
+    // The frame's height is set from the deck's so it has something to
+    // transition between; the transition is only on while the shape changes,
+    // so line-by-line growth stays instant. Written straight to the element:
+    // the observer runs before paint, whereas a state update would clip the
+    // new line for a frame. Width goes through state so resizing the window
+    // re-renders and re-runs `measure` against the new room.
+    useResizeObserver(deckRef, (deck) => {
+        const frame = frameRef.current;
+        if (!frame) return;
+        frame.style.height = `${deck.offsetHeight}px`;
+        setWidth(deck.clientWidth);
+    });
 
     const prompt = draft.trim();
     const canSend = (!!prompt || attachments.length > 0) && uploading === 0;
@@ -307,9 +439,24 @@ export function Composer({
                         onStop();
                     }
                 }}
+                onMouseDown={(event) => {
+                    // A press on the box's padding or the deck's gaps puts the caret at the end.
+                    const target = event.target;
+                    if (target !== event.currentTarget && target !== frameRef.current && target !== deckRef.current) {
+                        return;
+                    }
+                    event.preventDefault();
+                    fieldRef.current?.focus("end");
+                }}
+                data-tall={tall || undefined}
                 className={cn(
-                    "@container/composer relative flex w-full flex-col rounded-[10px] border bg-surface",
-                    "transition-colors duration-150",
+                    "@container/composer group/composer relative flex w-full flex-col gap-1.5 border bg-surface p-1.5",
+                    // A capsule on one row, a rounded box on two; the controls'
+                    // corners sit concentric inside it (its radius less the
+                    // padding and border).
+                    "[--composer-radius:23px] data-tall:[--composer-radius:14px] rounded-(--composer-radius)",
+                    "[--picker-radius:calc(var(--composer-radius)-7px)]",
+                    "transition-[background-color,border-color,border-radius] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
                     dragging
                         ? // Opaque: the shelf is tucked under it.
                           "border-accent/60 bg-[color-mix(in_srgb,var(--color-accent)_4%,var(--color-surface))]"
@@ -327,7 +474,7 @@ export function Composer({
                     />
                 )}
                 {(attachments.length > 0 || uploading > 0) && (
-                    <div className="flex flex-wrap items-end gap-1.5 px-2.5 pt-2.5">
+                    <div className="flex flex-wrap items-end gap-1.5 px-1 pt-1">
                         {attachments.map((attachment) => (
                             <AttachmentChip
                                 key={attachment.path}
@@ -355,61 +502,104 @@ export function Composer({
                     }}
                 />
 
-                {/* The field, and the suggestion drawn over it in the same cell.
-                    A press on the padding around it puts the caret at the end. */}
+                {/* Anchors the deck to its bottom, so while the height animates
+                    it is the top row that is revealed or hidden and the controls,
+                    on the bottom row in either shape, never move. */}
                 <div
-                    onMouseDown={(event) => {
-                        if (event.target !== event.currentTarget) return;
-                        event.preventDefault();
-                        fieldRef.current?.focus("end");
-                    }}
-                    className="grid min-w-0 cursor-text px-3.5 pt-2"
-                >
-                    <PromptField
-                        ref={fieldRef}
-                        value={draft}
-                        resetKey={chatId ?? ""}
-                        carriesFiles={carriesFiles}
-                        placeholder={suggestion !== null ? suggestion + HINT_ROOM : placeholder}
-                        onChange={(text) => {
-                            setDraft(text);
-                            if (dismissedAt !== undefined && text !== dismissedAt) setDismissedAt(undefined);
-                        }}
-                        onCaretChange={setCaret}
-                        onKeyDown={onKeyDown}
-                        onPaste={onPaste}
-                        className={cn(
-                            "col-start-1 row-start-1 block w-full min-w-0 text-sm leading-6 text-text",
-                            suggestion !== null && "[&_.cm-placeholder]:text-transparent!"
-                        )}
-                    />
-                    {suggestion !== null && (
-                        <SuggestionHint
-                            suggestion={suggestion}
-                            onUse={() => {
-                                fill(suggestion);
-                                fieldRef.current?.focus();
-                            }}
-                        />
+                    ref={frameRef}
+                    data-morph={morphing || undefined}
+                    className={cn(
+                        "-m-1.5 box-content flex flex-col justify-end overflow-hidden p-1.5",
+                        "transition-[height] duration-0 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                        "data-morph:duration-200 motion-reduce:transition-none"
                     )}
-                </div>
-
-                <div className="flex min-w-0 items-center gap-0.5 p-1.5">
-                    <IconButton
-                        label="Attach files"
-                        tooltip="Attach files (or paste, or drop them here)"
-                        side="top"
-                        onClick={() => fileInputRef.current?.click()}
-                        className="size-7"
+                >
+                    <div
+                        ref={deckRef}
+                        // The field's column may not shrink below 8rem and the
+                        // controls' may shrink to nothing, so a narrow box
+                        // truncates the model name rather than the field — and
+                        // once the rest no longer fits, `measure` goes two rows.
+                        className="relative grid shrink-0 grid-cols-[auto_minmax(8rem,1fr)_minmax(0,auto)] items-end gap-x-1 group-data-tall/composer:gap-y-1"
                     >
-                        <PaperclipIcon className="size-4" />
-                    </IconButton>
-                    <AccessPicker config={config} onChange={onConfigChange} />
-                    {/* The model's name truncates before the access mode's or the buttons do. */}
-                    <div className="ml-auto flex min-w-0 items-center justify-end gap-0.5">
-                        <ModelPicker config={config} onChange={onConfigChange} handoff={handoff} />
-                        {busy && onStop && mode === "send" && <StopButton onStop={onStop} />}
-                        <SendButton mode={mode} disabled={disabled} busyCopy={busy ? busyCopy : undefined} />
+                        <span
+                            ref={measureRef}
+                            aria-hidden="true"
+                            className="invisible absolute text-sm leading-6 whitespace-pre"
+                        >
+                            {/* An empty field shows the placeholder, which has to
+                                fit on the one row too. */}
+                            {draft === ""
+                                ? suggestion !== null
+                                    ? suggestion + HINT_ROOM
+                                    : placeholder
+                                : tagPieces(draft, tags).map((piece, i) =>
+                                      "tag" in piece ? <TagFace key={i} tag={piece.tag} /> : piece.text
+                                  )}
+                        </span>
+
+                        {/* Left of the field on one row; the toolbar's start on two. */}
+                        <div className="col-start-1 row-start-1 flex h-8 items-center gap-0.5 group-data-tall/composer:row-start-2">
+                            <Tooltip>
+                                <Tooltip.Trigger
+                                    render={
+                                        <button
+                                            type="button"
+                                            aria-label="Attach files"
+                                            onClick={() => fileInputRef.current?.click()}
+                                            className={cn(pickerTriggerClassName, "size-7 shrink-0 justify-center px-0")}
+                                        >
+                                            <PaperclipIcon className="size-4" />
+                                        </button>
+                                    }
+                                />
+                                <Tooltip.Content side="top">Attach files (or paste, or drop them here)</Tooltip.Content>
+                            </Tooltip>
+                        </div>
+
+                        <PromptField
+                            ref={fieldRef}
+                            value={draft}
+                            resetKey={chatId ?? ""}
+                            onTags={setTags}
+                            carriesFiles={carriesFiles}
+                            placeholder={suggestion !== null ? suggestion + HINT_ROOM : placeholder}
+                            onChange={(text) => {
+                                setDraft(text);
+                                if (dismissedAt !== undefined && text !== dismissedAt) setDismissedAt(undefined);
+                            }}
+                            onCaretChange={setCaret}
+                            onKeyDown={onKeyDown}
+                            onPaste={onPaste}
+                            className={cn(
+                                "col-start-2 row-start-1 block w-full min-w-0 px-2 text-sm leading-6 text-text",
+                                // On two rows the text lines up with the paperclip under it.
+                                "group-data-tall/composer:col-span-3 group-data-tall/composer:col-start-1 group-data-tall/composer:px-1.5",
+                                suggestion !== null && "[&_.cm-placeholder]:text-transparent!"
+                            )}
+                        />
+
+                        {suggestion !== null && (
+                            <SuggestionHint
+                                suggestion={suggestion}
+                                onUse={() => {
+                                    fill(suggestion);
+                                    fieldRef.current?.focus();
+                                }}
+                            />
+                        )}
+
+                        {/* Right of the field on one row; the toolbar's end on two. On
+                            one row nothing here truncates (`measure` goes two rows). */}
+                        <div
+                            ref={controlsRef}
+                            className="col-start-3 row-start-1 flex h-8 min-w-0 items-center justify-end gap-0.5 group-data-tall/composer:col-span-2 group-data-tall/composer:col-start-2 group-data-tall/composer:row-start-2"
+                        >
+                            <AccessPicker config={config} onChange={onConfigChange} />
+                            <ModelPicker config={config} onChange={onConfigChange} handoff={handoff} />
+                            {busy && onStop && mode === "send" && <StopButton onStop={onStop} />}
+                            <SendButton mode={mode} disabled={disabled} busyCopy={busy ? busyCopy : undefined} />
+                        </div>
                     </div>
                 </div>
             </form>
