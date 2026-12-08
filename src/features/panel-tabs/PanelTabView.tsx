@@ -1,11 +1,19 @@
-import { useEffect, useRef } from "react";
+import { lazy, Suspense, useEffect, useRef } from "react";
 import { BrowserView } from "@/features/browser";
-import { ChangesTab } from "@/features/changes";
-import { FileTab, focusWhenShown } from "@/features/editor";
-import { CommitTab, HistoryTab } from "@/features/history";
-import { TaskOutputView, TerminalView } from "@/features/terminal";
+import { focusWhenShown, loadFileTab } from "@/features/editor";
+import { loadTerminalView } from "@/features/terminal";
 import { OpenTabChoices } from "./OpenTabChoices";
 import { usePanelTabsStore, type PanelTab } from "./store";
+
+// Each kind's code (CodeMirror, xterm, the diff views) loads the first time one is shown.
+const FileTab = lazy(() => loadFileTab().then((m) => ({ default: m.FileTab })));
+const TerminalView = lazy(() => loadTerminalView().then((m) => ({ default: m.TerminalView })));
+const TaskOutputView = lazy(() =>
+    import("@/features/terminal/TaskOutputView").then((m) => ({ default: m.TaskOutputView }))
+);
+const ChangesTab = lazy(() => import("@/features/changes/ChangesTab").then((m) => ({ default: m.ChangesTab })));
+const HistoryTab = lazy(() => import("@/features/history/HistoryTab").then((m) => ({ default: m.HistoryTab })));
+const CommitTab = lazy(() => import("@/features/history/CommitTab").then((m) => ({ default: m.CommitTab })));
 
 /** The shown tab's content, or what can be opened when there's none. */
 export function PanelTabView() {
@@ -14,7 +22,9 @@ export function PanelTabView() {
     if (!tab) return <Empty />;
     return (
         <div ref={panel} role="tabpanel" className="flex min-h-0 flex-1 flex-col">
-            <Content tab={tab} />
+            <Suspense>
+                <Content tab={tab} />
+            </Suspense>
         </div>
     );
 }

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Virtualizer } from "@pierre/diffs/react";
 import { ClockCounterClockwiseIcon, GitCommitIcon, WarningIcon } from "@phosphor-icons/react";
-import { diffListClassName, DiffSkeleton, FileSection, LineCounts, Notice } from "@/features/changes/DiffFiles";
+import { diffListClassName, DiffSkeleton, FileSection, Notice } from "@/features/changes/DiffFiles";
+import { LineCounts } from "@/features/changes/LineCounts";
 import { lineTotals, parsePatch, useCollapsedFiles, type Changed } from "@/features/changes/patchFiles";
 import { closeTabOnShortcut } from "@/features/panel-tabs/keys";
 import { panelTabs } from "@/features/panel-tabs/store";

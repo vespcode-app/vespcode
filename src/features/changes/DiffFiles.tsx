@@ -8,6 +8,7 @@ import { useSettingsStore } from "@/features/settings/store";
 import { cn } from "@/lib/cn";
 import { splitPath } from "@/lib/paths";
 import { FileIcon, IconButton, Skeleton, Tooltip } from "@/ui";
+import { LineCounts } from "./LineCounts";
 import type { Changed } from "./patchFiles";
 
 /*
@@ -20,15 +21,6 @@ export const diffListClassName = "flex flex-col gap-3 p-3";
 
 /** A file's frame. `overflow-clip` rounds its diff without breaking the sticky header. */
 const frameClassName = "overflow-clip rounded-lg border border-border/80";
-
-export function LineCounts({ additions, deletions }: { additions: number; deletions: number }) {
-    return (
-        <span className="flex shrink-0 items-center gap-1.5 text-[11px] tabular-nums">
-            {additions > 0 && <span className="text-success">+{additions}</span>}
-            {deletions > 0 && <span className="text-danger">−{deletions}</span>}
-        </span>
-    );
-}
 
 const STATUS: Partial<Record<FileDiffMetadata["type"], { label: string; className: string }>> = {
     new: { label: "Added", className: "text-success" },

@@ -1,7 +1,10 @@
 import { panelTabs, usePanelTabsStore } from "@/features/panel-tabs/store";
 import { showPanel } from "@/layout/store";
 import { baseName } from "@/lib/paths";
-import { focusWhenShown, openDoc, revealLine, type LinePosition } from "./documents";
+import type { LinePosition } from "./documents";
+import { loadDocuments } from "./lazy";
+
+const isOpen = (id: string) => usePanelTabsStore.getState().tabs.some((t) => t.id === id);
 
 /**
  * Opens `path` (relative to `cwd`) in a file tab, the one it's already in if
@@ -18,10 +21,14 @@ export function openFileTab(cwd: string, path: string, at?: LinePosition): strin
         panelTabs.select(id);
     } else {
         id = panelTabs.open({ kind: "file", title: baseName(path), detail: path, file: { cwd, path } });
-        void openDoc(id, cwd, path);
     }
     showPanel("tabs");
-    if (at) revealLine(id, at);
-    focusWhenShown(id);
+    void loadDocuments().then((docs) => {
+        // Closed while the editor loaded.
+        if (!isOpen(id)) return;
+        if (!open) void docs.openDoc(id, cwd, path);
+        if (at) docs.revealLine(id, at);
+        docs.focusWhenShown(id);
+    });
     return id;
 }

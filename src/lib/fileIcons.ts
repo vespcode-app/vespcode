@@ -1,13 +1,4 @@
-import {
-    file as defaultFile,
-    fileExtensions,
-    fileNames,
-    folder as defaultFolder,
-    folderExpanded as defaultFolderExpanded,
-    folderNames,
-    folderNamesExpanded,
-    iconDefinitions
-} from "material-icon-theme/dist/material-icons.json";
+import * as icons from "virtual:file-icons";
 import { baseName } from "./paths";
 
 /**
@@ -16,52 +7,53 @@ import { baseName } from "./paths";
  * first, then the longest matching extension — `d.ts` before `ts` — and
  * otherwise the generic icon.
  *
- * Every SVG is emitted as its own asset and only its URL is bundled, so an
- * icon costs a request the first time it is drawn and nothing before. The
- * light and high-contrast variants are ignored; the app is always dark.
+ * The tables come packed from `virtual:file-icons` (`scripts/fileIconsPlugin.ts`),
+ * unpacked on first use. Every SVG is its own asset and only its URL is
+ * bundled, so an icon costs a request the first time it is drawn and nothing
+ * before. The light and high-contrast variants are left out; the app is
+ * always dark.
  */
 
-// `exhaustive`, or the glob skips anything under `node_modules` and finds nothing.
-const urls = import.meta.glob<string>("/node_modules/material-icon-theme/icons/*.svg", {
-    eager: true,
-    query: "?url",
-    import: "default",
-    exhaustive: true
-});
+type Table = Map<string, number>;
+let tables: { fileNames: Table; fileExtensions: Table; folderNames: Table } | undefined;
 
-const definitions: Record<string, { iconPath: string }> = iconDefinitions;
-
-function urlOf(icon: string): string {
-    const path = definitions[icon]?.iconPath ?? "";
-    const file = path.slice(path.lastIndexOf("/") + 1);
-    return urls[`/node_modules/material-icon-theme/icons/${file}`] ?? "";
+function unpack(packed: string[]): Table {
+    const table: Table = new Map();
+    packed.forEach((names, icon) => {
+        if (names) for (const name of names.split(icons.separator)) table.set(name, icon);
+    });
+    return table;
 }
 
-function lookup(table: Record<string, string>, key: string): string | undefined {
-    return Object.hasOwn(table, key) ? table[key] : undefined;
+function getTables() {
+    tables ??= {
+        fileNames: unpack(icons.fileNames),
+        fileExtensions: unpack(icons.fileExtensions),
+        folderNames: unpack(icons.folderNames)
+    };
+    return tables;
 }
 
 /** The last segment of a name or path, lowercased as the manifest's keys are. */
 const keyOf = (name: string) => baseName(name).toLowerCase();
 
-/** The icon's name in the theme for a file. */
-function fileIcon(name: string): string {
+/** The icon for a file. */
+function fileIcon(name: string): number {
+    const { fileNames, fileExtensions } = getTables();
     const base = keyOf(name);
-    const exact = lookup(fileNames, base);
-    if (exact) return exact;
+    const exact = fileNames.get(base);
+    if (exact !== undefined) return exact;
     // `a.test.ts` tries `test.ts`, then `ts`: longest extension first.
     for (let dot = base.indexOf("."); dot !== -1; dot = base.indexOf(".", dot + 1)) {
-        const icon = lookup(fileExtensions, base.slice(dot + 1));
-        if (icon) return icon;
+        const icon = fileExtensions.get(base.slice(dot + 1));
+        if (icon !== undefined) return icon;
     }
-    return defaultFile;
+    return icons.file;
 }
 
-function folderIcon(name: string, open: boolean): string {
-    return (
-        lookup(open ? folderNamesExpanded : folderNames, keyOf(name)) ??
-        (open ? defaultFolderExpanded : defaultFolder)
-    );
+function folderIcon(name: string, open: boolean): number {
+    const closed = getTables().folderNames.get(keyOf(name)) ?? icons.folder;
+    return open ? icons.openOf[closed] : closed;
 }
 
 export type FileIconOptions = {
@@ -73,5 +65,5 @@ export type FileIconOptions = {
 
 /** URL of the icon for a file or folder name (or path). */
 export function fileIconUrl(name: string, { folder, open = false }: FileIconOptions = {}): string {
-    return urlOf(folder ? folderIcon(name, open) : fileIcon(name));
+    return icons.urls[folder ? folderIcon(name, open) : fileIcon(name)] ?? "";
 }

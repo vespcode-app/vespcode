@@ -4,7 +4,9 @@ import { panelTabs, usePanelTabsStore } from "@/features/panel-tabs/store";
 import { settings } from "@/features/settings/store";
 import { showPanel } from "@/layout/store";
 import { tildifyHome } from "@/lib/home";
-import { createSession, typeInto } from "./sessions";
+import { loadedSessions, loadSessions } from "./lazy";
+
+type Sessions = NonNullable<ReturnType<typeof loadedSessions>>;
 
 /** Where `terminal.startIn` says a new terminal starts: the open chat's folder (or the new-chat view's pick), or home. */
 function startDir(): string | null {
@@ -22,22 +24,31 @@ export function openTerminal(cwd: string | null = startDir(), input?: string) {
         detail: cwd ? tildifyHome(cwd) : "~",
         terminal: { cwd }
     });
-    makeSession(id, cwd);
-    if (input) typeInto(id, input);
+    void loadSessions().then((sessions) => {
+        // Closed while xterm loaded.
+        if (!usePanelTabsStore.getState().tabs.some((t) => t.id === id)) return;
+        makeSession(sessions, id, cwd);
+        if (input) sessions.typeInto(id, input);
+    });
     showPanel("tabs");
     return id;
 }
 
-const makeSession = (id: string, cwd: string | null) =>
-    createSession(id, cwd, {
+const makeSession = (sessions: Sessions, id: string, cwd: string | null) =>
+    sessions.createSession(id, cwd, {
         onTitle: (title) => panelTabs.update(id, { title }),
         onClose: () => panelTabs.close(id)
     });
 
-/** Makes the terminal of a tab that came back after a restart, in the folder it had; a no-op for one that has its own. */
+/**
+ * Makes the terminal of a tab that came back after a restart, in the folder
+ * it had; a no-op for one that has its own, or before the sessions have
+ * loaded (its view loads them first).
+ */
 export function reviveTerminal(id: string) {
+    const sessions = loadedSessions();
     const tab = usePanelTabsStore.getState().tabs.find((t) => t.id === id);
-    if (tab?.kind === "terminal") makeSession(id, tab.terminal?.cwd ?? null);
+    if (sessions && tab?.kind === "terminal") makeSession(sessions, id, tab.terminal?.cwd ?? null);
 }
 
 /**

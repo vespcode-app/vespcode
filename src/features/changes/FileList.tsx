@@ -1,5 +1,5 @@
 import { FileIcon } from "@/ui";
-import { LineCounts } from "./DiffFiles";
+import { LineCounts } from "./LineCounts";
 import type { Changed } from "./patchFiles";
 
 const LISTED = 8;

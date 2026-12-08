@@ -1,3 +1,2 @@
-export { FileTab } from "./FileTab";
-export { checkAllOnDisk, focusWhenShown } from "./documents";
+export { checkAllOnDisk, focusWhenShown, loadFileTab, moveDocs } from "./lazy";
 export { useEditorRuntime } from "./useEditorRuntime";

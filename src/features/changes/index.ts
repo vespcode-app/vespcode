@@ -1,5 +1,4 @@
-export { ChangesTab } from "./ChangesTab";
-export { LineCounts } from "./DiffFiles";
+export { LineCounts } from "./LineCounts";
 export { openChangesTab, openTurnChangesTab, useCurrentFolder } from "./open";
 export { parsePatch } from "./patchFiles";
 export { RestoreDialog, type RestoreRequest } from "./RestoreDialog";

@@ -2,7 +2,7 @@ import type { WorkspaceEntry } from "@/proto";
 import { useChatsStore } from "@/features/chats";
 import { fileMention } from "@/features/composer/files";
 import { composer } from "@/features/composer/store";
-import { moveDocs } from "@/features/editor/documents";
+import { moveDocs } from "@/features/editor/lazy";
 import { refreshGitStatus } from "@/features/git/status";
 import { panelTabs, usePanelTabsStore } from "@/features/panel-tabs/store";
 import { openTerminal } from "@/features/terminal/open";
