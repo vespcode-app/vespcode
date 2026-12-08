@@ -12,7 +12,7 @@ import {
     XIcon
 } from "@phosphor-icons/react";
 import { BrowserTabIcon } from "@/features/browser";
-import { tabCloseClassName, tabPressProps, useRevealActive, useSidewaysWheel, useTabDrag } from "@/features/tabs";
+import { tabClassName, tabCloseClassName, tabPressProps, useRevealActive, useSidewaysWheel, useTabDrag } from "@/features/tabs";
 import { useLayoutStore, usePanelLayout } from "@/layout/store";
 import { cn } from "@/lib/cn";
 import { ContextMenu, FileIcon, IconButton, iconButtonClassName, Menu, Tooltip } from "@/ui";
@@ -99,20 +99,6 @@ function MaximizeButton() {
     );
 }
 
-/**
- * A panel tab: muted, the shown one on `bg-hover`; as wide as its title, up to
- * 200px, never squeezed (the strip scrolls). Its own recipe: the top bar's
- * tabs sit on the chrome.
- */
-const panelTabClassName = (active: boolean) =>
-    cn(
-        "group/tab relative flex h-7 max-w-50 shrink-0 cursor-default items-center gap-1.5 rounded-md pr-1 pl-2",
-        "text-[13px] outline-none transition-colors duration-150 focus-visible:ring-1 focus-visible:ring-muted/50",
-        active
-            ? "bg-hover text-text"
-            : "text-muted hover:bg-hover/60 hover:text-text data-[popup-open]:bg-hover/60 data-[popup-open]:text-text"
-    );
-
 const GLYPHS = {
     browser: GlobeIcon,
     diff: GitDiffIcon,
@@ -162,7 +148,8 @@ function PanelTabItem({
                         close: () => panelTabs.close(tab.id),
                         onPointerDown
                     })}
-                    className={panelTabClassName(active)}
+                    // As wide as its title, up to 200px, never squeezed (the strip scrolls).
+                    className={cn(tabClassName(active), "max-w-50 shrink-0 gap-1.5 text-[13px]")}
                 >
                     <PanelTabIcon tab={tab} />
                     <span className="min-w-0 flex-1 truncate">{tab.title}</span>
@@ -190,8 +177,7 @@ function CloseButton({ tab, active }: { tab: PanelTab; active: boolean }) {
             aria-label={`Close ${tab.title}`}
             tabIndex={-1}
             onClick={() => panelTabs.close(tab.id)}
-            // On the shown tab's `bg-hover`, the ×'s own hover needs a step more.
-            className={cn(tabCloseClassName(active || !!tab.dirty), "relative", active && "hover:bg-border/70")}
+            className={cn(tabCloseClassName(active || !!tab.dirty), "relative")}
         >
             <XIcon className={cn("size-3", tab.dirty && "opacity-0 group-hover/tab:opacity-100")} />
             {tab.dirty && (

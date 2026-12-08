@@ -48,9 +48,8 @@ export function TopBar() {
 
     return (
         // 34px, mirrored by a modal's drag strip (`ui/Modal`) and macOS's
-        // traffic lights (`FakeTrafficLights`). Above the inset box, as the
-        // tab strip reaches into it (`TabStrip`).
-        <header data-tauri-drag-region className="relative z-10 flex h-[34px] shrink-0 select-none items-center">
+        // traffic lights (`FakeTrafficLights`).
+        <header data-tauri-drag-region className="relative flex h-[34px] shrink-0 select-none items-center">
             <div
                 data-tauri-drag-region
                 // Past the traffic lights, or centred over the dock's buttons.

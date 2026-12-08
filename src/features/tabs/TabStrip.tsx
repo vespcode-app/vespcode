@@ -17,8 +17,8 @@ import { tabClassName, tabCloseClassName, tabPressProps, useRevealActive, useSid
  * dragging reorders, middle-click or × closes, right-click for more. A chat
  * picked elsewhere (the sidebar, a link) shows in the shown tab; a new tab is
  * asked for (`tabs.open`, "+"). Back and forward go across tabs. Tabs
- * side by side carry a mark, and those on screen with the shown one are lit;
- * the shown one joins the inset box below (`tabClassName`). Past
+ * side by side carry a mark, and those on screen with the shown one are lit
+ * and outlined; they look like the tabs panel's (`tabClassName`). Past
  * its room the strip scrolls (the wheel scrolls it sideways) and a menu after
  * it lists the tabs out of view; then "+" opens the new-chat view and an
  * empty strip still drags the window.
@@ -62,11 +62,8 @@ export function TabStrip() {
                 ref={scroller}
                 role="tablist"
                 aria-label="Open chats"
-                // 3px taller than the bar, over the inset box's top, for the shown tab
-                // to cover the box's edge (`tabClassName`); the pointer goes through
-                // to what's under it but the tabs. Padded so the shown tab's feet
-                // aren't cut off at either end.
-                className="hide-scrollbar pointer-events-none flex h-[37px] min-w-0 items-end gap-[9px] self-start overflow-x-auto px-2"
+                // The pointer goes through the gaps to the bar under it, to drag the window.
+                className="hide-scrollbar pointer-events-none flex h-full min-w-0 items-center gap-0.5 overflow-x-auto px-1.5"
             >
                 {list.map((tab, index) => (
                     <TabItem
@@ -87,31 +84,6 @@ export function TabStrip() {
             <div data-tauri-drag-region className="h-full min-w-10 flex-1" />
         </div>
     );
-}
-
-/**
- * The shown tab's feet: each side curves out into the box's top edge
- * (Chrome's tab shape). A 9px square in the tab's colour past its side, with
- * a corner in the bar's colour whose rounded border draws the curve.
- */
-function TabFeet() {
-    return (["left", "right"] as const).map((side) => (
-        <span
-            key={side}
-            aria-hidden
-            className={cn(
-                "pointer-events-none absolute bottom-0.5 size-[9px] bg-bg",
-                side === "left" ? "-left-2" : "-right-2"
-            )}
-        >
-            <span
-                className={cn(
-                    "absolute inset-0 border-b border-border bg-surface",
-                    side === "left" ? "rounded-br-[8px] border-r" : "rounded-bl-[8px] border-l"
-                )}
-            />
-        </span>
-    ));
 }
 
 /** The tabs not wholly in the strip's view, in strip order. */
@@ -252,11 +224,10 @@ function TabItem({
                     className={cn(
                         tabClassName(active),
                         // As wide as its title, up to a cap; past the strip's room, down to a floor.
-                        "max-w-[200px] min-w-24 gap-2",
-                        onScreen && !active && "text-text"
+                        "pointer-events-auto max-w-[200px] min-w-24 shrink gap-2 text-xs",
+                        onScreen && !active && "text-text inset-ring inset-ring-border"
                     )}
                 >
-                    {active && <TabFeet />}
                     <TabMark tab={tab} harness={chat?.config.harness} working={working} asking={asking} />
                     <TabTitle title={title} asking={asking} />
                     {split && (
