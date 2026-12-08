@@ -589,7 +589,7 @@ function feed(chatId: string, replyId: string, event: AgentEvent) {
     const reply = list.find((m) => m.id === replyId);
     if (!reply) return;
     reply.parts = stampEvent(foldEvent(reply.parts, event), event, Date.now());
-    emitMessages(chatId, { kind: "event", messageId: replyId, event });
+    emitMessages(chatId, { kind: "events", messageId: replyId, events: [event] });
     if (event.type !== "done") return;
     reply.status = event.status === "interrupted" ? "aborted" : "complete";
     reply.durationMs = Date.now() - reply.createdAt;

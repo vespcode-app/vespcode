@@ -247,11 +247,18 @@ struct Live {
     stale: bool,
 }
 
+/// How long a chat's streamed events gather before going to its watchers
+/// together: a token at a time would be a message (and a render) each.
+const EVENT_BATCH: Duration = Duration::from_millis(24);
+
 #[derive(Default)]
 struct Watchers {
     next: WatchId,
     chats: Vec<(WatchId, ChatsSink)>,
     messages: Vec<(WatchId, String, MessagesSink)>,
+    /// Chats' events held back ([`Watchers::event`]), oldest first; they go
+    /// once [`EVENT_BATCH`] has passed, or ahead of the chat's next other update.
+    pending: HashMap<String, Vec<MessagesUpdate>>,
 }
 
 impl Watchers {
@@ -265,7 +272,48 @@ impl Watchers {
         self.chats.retain(|(_, sink)| sink(update.clone()));
     }
 
+    /// Sends to the chat's watchers, after the events held back for them.
     fn messages(&mut self, chat_id: &str, update: MessagesUpdate) {
+        self.flush(chat_id);
+        self.send(chat_id, update);
+    }
+
+    /// Holds back an event of the chat's reply `message_id`, to go with the
+    /// ones after it; back-to-back text merges into one. True when it's the
+    /// first held, so a flush is due in [`EVENT_BATCH`].
+    fn event(&mut self, chat_id: &str, message_id: String, event: AgentEvent) -> bool {
+        if !self.messages.iter().any(|(_, chat, _)| chat == chat_id) {
+            return false;
+        }
+        let pending = self.pending.entry(chat_id.to_owned()).or_default();
+        let first = pending.is_empty();
+        match pending.last_mut() {
+            Some(MessagesUpdate::Events { message_id: id, events }) if *id == message_id => {
+                match (events.last_mut(), event) {
+                    (Some(AgentEvent::TextDelta { text }), AgentEvent::TextDelta { text: more })
+                    | (Some(AgentEvent::ReasoningDelta { text }), AgentEvent::ReasoningDelta { text: more }) => {
+                        text.push_str(&more);
+                    }
+                    (_, event) => events.push(event),
+                }
+            }
+            _ => pending.push(MessagesUpdate::Events {
+                message_id,
+                events: vec![event],
+            }),
+        }
+        first
+    }
+
+    /// Sends the chat's held-back events.
+    fn flush(&mut self, chat_id: &str) {
+        for update in self.pending.remove(chat_id).unwrap_or_default() {
+            self.send(chat_id, update);
+        }
+    }
+
+    /// Sends to the chat's watchers, dropping the ones whose receiver is gone.
+    fn send(&mut self, chat_id: &str, update: MessagesUpdate) {
         self.messages
             .retain(|(_, chat, sink)| chat != chat_id || sink(update.clone()));
     }
@@ -767,13 +815,28 @@ impl Engine {
             _ => None,
         };
         let message_id = turn.assistant.id.clone();
-        watchers.messages(&chat_id, MessagesUpdate::Event { message_id, event });
+        if watchers.event(&chat_id, message_id, event) {
+            self.flush_later(watchers, chat_id.clone());
+        }
         if let Some(status) = done {
             let message = turn.assistant.clone();
             watchers.messages(&chat_id, MessagesUpdate::Upsert { message });
             watchers.chats(ChatsUpdate::TurnEnded { chat_id, status });
         }
         done.is_some()
+    }
+
+    /// Sends the chat's held-back events once [`EVENT_BATCH`] has passed;
+    /// right away off the runtime, with no timer to wait on.
+    fn flush_later(&self, watchers: &mut Watchers, chat_id: String) {
+        let Ok(runtime) = tokio::runtime::Handle::try_current() else {
+            return watchers.flush(&chat_id);
+        };
+        let engine = self.clone();
+        runtime.spawn(async move {
+            tokio::time::sleep(EVENT_BATCH).await;
+            engine.state().watchers.flush(&chat_id);
+        });
     }
 
     /// Ends `turn` with the error `message`.
@@ -1054,6 +1117,9 @@ impl Engine {
         sink: impl Fn(MessagesUpdate) -> bool + Send + 'static,
     ) -> Result<WatchId> {
         let mut state = self.state();
+        // The snapshot holds the events held back so far: those go to the
+        // watchers before it, not to it again.
+        state.watchers.flush(chat_id);
         let mut messages = self.store().messages(chat_id)?;
         // The saved replies may lag the live ones by up to a second of deltas.
         if let Some(live) = state.runs.get(chat_id) {

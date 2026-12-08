@@ -43,15 +43,15 @@ function applyTo(transcript: Transcript, update: MessagesUpdate): Transcript {
             const at = messages.findIndex((m) => m.id === message.id);
             return { ...transcript, messages: at < 0 ? [...messages, message] : messages.with(at, message) };
         }
-        case "event":
-            return {
-                ...transcript,
-                messages: messages.map((m) =>
-                    m.id === update.messageId
-                        ? { ...m, parts: stampEvent(foldEvent(m.parts, update.event), update.event, Date.now()) }
-                        : m
-                )
-            };
+        case "events": {
+            const at = messages.findIndex((m) => m.id === update.messageId);
+            if (at < 0) return transcript;
+            const message = messages[at]!;
+            const now = Date.now();
+            let parts = message.parts;
+            for (const event of update.events) parts = stampEvent(foldEvent(parts, event), event, now);
+            return { ...transcript, messages: messages.with(at, { ...message, parts }) };
+        }
         case "removed": {
             const gone = new Set(update.messageIds);
             return {
@@ -63,6 +63,39 @@ function applyTo(transcript: Transcript, update: MessagesUpdate): Transcript {
         case "checkpoints":
             return { ...transcript, checkpoints: update.checkpoints };
     }
+}
+
+/**
+ * Updates that came since the last frame, by chat: they go into the store
+ * together, once a frame, so a streaming reply renders once a frame rather
+ * than once a token.
+ */
+const queued = new Map<string, MessagesUpdate[]>();
+let frame: number | undefined;
+let fallback: ReturnType<typeof setTimeout> | undefined;
+
+function enqueue(chatId: string, update: MessagesUpdate) {
+    const updates = queued.get(chatId);
+    if (updates) updates.push(update);
+    else queued.set(chatId, [update]);
+    if (frame !== undefined) return;
+    frame = requestAnimationFrame(applyQueued);
+    // A hidden window gets no frames; its updates mustn't pile up meanwhile.
+    fallback = setTimeout(applyQueued, 250);
+}
+
+function applyQueued() {
+    if (frame !== undefined) cancelAnimationFrame(frame);
+    clearTimeout(fallback);
+    frame = fallback = undefined;
+    if (queued.size === 0) return;
+    const batch = [...queued];
+    queued.clear();
+    useChatStore.setState((s) => {
+        const byChat = { ...s.byChat };
+        for (const [chatId, updates] of batch) byChat[chatId] = updates.reduce(applyTo, byChat[chatId] ?? UNREAD);
+        return { byChat };
+    });
 }
 
 /** An open watch: how many want it, and a promise settled once it's registered. */
@@ -84,10 +117,7 @@ export function watchChat(chatId: string): { ready: Promise<void>; release: () =
         useChatStore.setState((s) => ({ byChat: { ...s.byChat, [chatId]: UNREAD } }));
         opened.ready = chatsApi
             .watchMessages(chatId, (update) => {
-                if (watches.get(chatId) !== opened) return;
-                useChatStore.setState((s) => ({
-                    byChat: { ...s.byChat, [chatId]: applyTo(s.byChat[chatId] ?? UNREAD, update) }
-                }));
+                if (watches.get(chatId) === opened) enqueue(chatId, update);
             })
             .then((stop) => {
                 // Let go of meanwhile: this one's no longer wanted.
@@ -104,6 +134,7 @@ export function watchChat(chatId: string): { ready: Promise<void>; release: () =
         released = true;
         if (--held.users > 0) return;
         watches.delete(chatId);
+        queued.delete(chatId);
         held.stop?.();
         useChatStore.setState((s) => {
             const { [chatId]: _, ...byChat } = s.byChat;

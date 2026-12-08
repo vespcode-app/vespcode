@@ -127,7 +127,8 @@ async fn turns_stream_to_watchers_and_share_one_run() {
     assert!(matches!(&updates[0], MessagesUpdate::Snapshot { messages } if messages.is_empty()));
     assert!(updates.iter().any(|u| matches!(
         u,
-        MessagesUpdate::Event { event: AgentEvent::TextDelta { text }, .. } if text == "echo: one"
+        MessagesUpdate::Events { events, .. }
+            if events.iter().any(|e| matches!(e, AgentEvent::TextDelta { text } if text == "echo: one"))
     )));
     let chats = chats.lock().unwrap();
     let working = |w: bool| {
@@ -1374,4 +1375,39 @@ async fn checkpoints_outlive_a_restart() {
     files.engine.restore_checkpoint(&id, &one).await.unwrap();
     assert_eq!(files.read("a.txt").as_deref(), Some("before\n"));
     assert_eq!(files.read("b.txt"), None);
+}
+
+#[test]
+fn watchers_batch_a_chats_events_until_its_next_update() {
+    let mut watchers = Watchers::default();
+    let (updates, sink) = collect();
+    let id = watchers.id();
+    watchers.messages.push((id, "c".into(), Box::new(sink)));
+    let text = |text: &str| AgentEvent::TextDelta { text: text.into() };
+
+    assert!(watchers.event("c", "m".into(), text("a")), "the first is held, and a flush is due");
+    assert!(!watchers.event("c", "m".into(), text("b")));
+    assert!(!watchers.event("c", "m".into(), AgentEvent::ReasoningDelta { text: "r".into() }));
+    assert!(!watchers.event("c", "m2".into(), text("c")));
+    // Nobody watches this one: nothing's held for it.
+    assert!(!watchers.event("other", "m".into(), text("x")));
+    assert!(updates.lock().unwrap().is_empty());
+
+    watchers.messages("c", MessagesUpdate::Removed { message_ids: Vec::new() });
+    let updates = updates.lock().unwrap();
+    assert_eq!(
+        *updates,
+        [
+            MessagesUpdate::Events {
+                message_id: "m".into(),
+                events: vec![text("ab"), AgentEvent::ReasoningDelta { text: "r".into() }],
+            },
+            MessagesUpdate::Events {
+                message_id: "m2".into(),
+                events: vec![text("c")],
+            },
+            MessagesUpdate::Removed { message_ids: Vec::new() },
+        ]
+    );
+    assert!(watchers.pending.is_empty());
 }

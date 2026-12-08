@@ -339,8 +339,9 @@ pub enum MessagesUpdate {
     Snapshot { messages: Vec<Message> },
     /// A message added, or a reply settled (its status and duration set).
     Upsert { message: Message },
-    /// An event the streaming reply `message_id` folds in (`fold_event`).
-    Event { message_id: String, event: AgentEvent },
+    /// Events the streaming reply `message_id` folds in (`fold_event`), in
+    /// order: a few milliseconds' worth, sent together.
+    Events { message_id: String, events: Vec<AgentEvent> },
     /// A turn taken back (its prompt and reply): stopped before it was answered.
     Removed { message_ids: Vec<String> },
     /// The chat's checkpoints: every turn's, oldest first, sent whole as they change.
