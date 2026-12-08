@@ -10,6 +10,7 @@ import {
     FileIcon as FileGlyph,
     MagnifyingGlassIcon,
     PencilSimpleIcon,
+    TerminalWindowIcon,
     TerminalIcon
 } from "@phosphor-icons/react";
 import type { JsonValue } from "@/proto/serde_json/JsonValue";
@@ -47,12 +48,14 @@ import {
 } from "./line";
 import {
     chatIdOf,
+    commandCounts,
     editedFiles,
     exploredSummary,
     failureOf,
     foundIn,
     iconOf,
     isDenied,
+    isFold,
     isRun,
     isRunning,
     isSecretRequest,
@@ -69,7 +72,8 @@ import {
     skillOf,
     thoughtPreview,
     toolSearch,
-    withExplored,
+    withFolds,
+    type FoldItem,
     type GroupItem,
     type ToolIcon,
     type ToolPart
@@ -87,10 +91,10 @@ const MAX_LINES = 24;
 export function ToolGroup({ items, streaming }: { items: GroupItem[]; streaming: boolean }) {
     return (
         <div className="flex flex-col">
-            {withExplored(items).map((item) =>
+            {withFolds(items).map((item) =>
                 // A run keeps its first call's key, so the row stays put (and keeps its fold) as it grows.
-                item.kind === "explored" ? (
-                    <Explored key={itemKey(item)} items={item.items} streaming={streaming} />
+                isFold(item) ? (
+                    <Fold key={itemKey(item)} fold={item} streaming={streaming} />
                 ) : (
                     <Item key={itemKey(item)} item={item} streaming={streaming} />
                 )
@@ -100,19 +104,39 @@ export function ToolGroup({ items, streaming }: { items: GroupItem[]; streaming:
 }
 
 /**
- * Back-to-back lines that only looked around (reads, searches, the web) as
- * one: "Explored 4 files, 2 searches". It opens onto those lines.
+ * Back-to-back lines of a kind as one, opening onto them: those that only
+ * looked around ("Explored 4 files, 2 searches"), or commands ("Ran 3
+ * commands", with how many failed or were turned down at its end).
  */
-function Explored({ items, streaming }: { items: GroupItem[]; streaming: boolean }) {
+function Fold({ fold, streaming }: { fold: FoldItem; streaming: boolean }) {
+    const { kind, items } = fold;
     const startOpen = useSettingsStore((s) => s.settings.chat.toolOutputExpanded);
     const [open, setOpen] = useState(startOpen);
     const running = items.some((item) => partsOf(item).some((p) => isRunning(p, streaming)));
+    let label: string;
+    let summary: string;
+    let end: ReactNode = null;
+    if (kind === "explored") {
+        label = running ? "Exploring" : "Explored";
+        summary = exploredSummary(items);
+    } else {
+        const { ran, failed, denied } = commandCounts(items);
+        label = running ? "Running" : "Ran";
+        summary = `${ran} commands`;
+        end = (
+            <span className={lineEndClassName}>
+                {failed > 0 && <span className="shrink-0 text-xs text-danger">{failed} failed</span>}
+                {denied > 0 && <span className={noteClassName}>{denied} denied</span>}
+            </span>
+        );
+    }
     return (
         <Collapsible.Root open={open} onOpenChange={setOpen}>
             <Collapsible.Trigger className={cn(lineClassName, "cursor-pointer")}>
-                <LineIcon icon={BinocularsIcon} open={open} />
-                <span className={cn(verbClassName, running && "shimmer")}>{running ? "Exploring" : "Explored"}</span>
-                <span className={softTargetClassName}>{exploredSummary(items)}</span>
+                <LineIcon icon={kind === "explored" ? BinocularsIcon : TerminalWindowIcon} open={open} />
+                <span className={cn(verbClassName, running && "shimmer")}>{label}</span>
+                <span className={softTargetClassName}>{summary}</span>
+                {end}
             </Collapsible.Trigger>
             <Collapsible.Panel className={panelTransition}>
                 <div className={cn(lineBodyClassName, "flex flex-col pb-1")}>

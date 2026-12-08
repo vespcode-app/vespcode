@@ -57,15 +57,20 @@ export const isRun = (item: GroupItem): item is RunItem =>
     item.kind === "edits" || item.kind === "reads" || item.kind === "searches";
 
 /**
- * A line as a group draws it: an item, or two or more back-to-back lines
- * that only looked around (reads, searches, listings, the web) folded into
- * one "Explored" line.
+ * Two or more back-to-back lines of a kind, folded into one: lines that
+ * only looked around (reads, searches, listings, the web) into "Explored",
+ * commands into "Ran 3 commands".
  */
-export type LineItem = GroupItem | { kind: "explored"; items: GroupItem[] };
+export type FoldItem = { kind: "explored" | "commands"; items: GroupItem[] };
+
+/** A line as a group draws it: an item, or a fold of them. */
+export type LineItem = GroupItem | FoldItem;
+
+export const isFold = (item: LineItem): item is FoldItem => "items" in item;
 
 /** The first part of a line: what keys its row, so the row stays put as it grows. */
 export function itemKey(item: LineItem): string {
-    if (item.kind === "explored") return itemKey(item.items[0]!);
+    if (isFold(item)) return itemKey(item.items[0]!);
     return isRun(item) ? item.parts[0]!.id : item.part.id;
 }
 
@@ -79,24 +84,42 @@ function isLooking(item: GroupItem): boolean {
     return !part.isError && LOOKING.has(part.call.kind);
 }
 
-/** A group's items with each stretch of two or more looking lines folded into one. */
-export function withExplored(items: GroupItem[]): LineItem[] {
+/** A command, failed or not: a failure shows on its own line inside the fold. */
+const isCommand = (item: GroupItem) => item.kind === "call" && item.part.call.kind === "exec";
+
+/** Which fold an item goes in, if any. */
+function foldOf(item: GroupItem): FoldItem["kind"] | undefined {
+    if (isLooking(item)) return "explored";
+    if (isCommand(item)) return "commands";
+    return undefined;
+}
+
+/** A group's items with each stretch of two or more looking lines, or commands, folded into one. */
+export function withFolds(items: GroupItem[]): LineItem[] {
     const out: LineItem[] = [];
     let run: GroupItem[] = [];
+    let kind: FoldItem["kind"] | undefined;
     const flush = () => {
-        if (run.length >= 2) out.push({ kind: "explored", items: run });
+        if (kind && run.length >= 2) out.push({ kind, items: run });
         else out.push(...run);
         run = [];
     };
     for (const item of items) {
-        if (isLooking(item)) run.push(item);
-        else {
-            flush();
-            out.push(item);
-        }
+        const fold = foldOf(item);
+        if (!fold || fold !== kind) flush();
+        kind = fold;
+        if (fold) run.push(item);
+        else out.push(item);
     }
     flush();
     return out;
+}
+
+/** How a "commands" fold's commands went: how many ran, failed and were turned down. */
+export function commandCounts(items: GroupItem[]): { ran: number; failed: number; denied: number } {
+    const shown = items.flatMap((item) => (item.kind === "call" ? [latestOf(item)] : []));
+    const denied = shown.filter(isDenied).length;
+    return { ran: shown.length, failed: shown.filter((p) => p.isError).length - denied, denied };
 }
 
 /** Every call under an item, repeats included. */
