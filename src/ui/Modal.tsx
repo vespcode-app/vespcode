@@ -69,7 +69,7 @@ function ModalContent({
                     data-slot="modal"
                     className={withBase(
                         cn(
-                            "relative flex max-h-full w-full flex-col gap-4 rounded-lg border border-border bg-surface p-4 text-text shadow-xl shadow-shadow/30 outline-none",
+                            "relative flex max-h-full w-full flex-col gap-4 rounded-lg border border-border bg-surface p-4 text-text shadow-lg shadow-shadow/25 outline-none",
                             "transition-[opacity,scale] duration-150 ease-out",
                             "data-starting-style:scale-98 data-starting-style:opacity-0",
                             "data-ending-style:scale-98 data-ending-style:opacity-0",

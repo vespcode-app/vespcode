@@ -135,7 +135,7 @@ function TooltipContent({
                 <TooltipPrimitive.Popup
                     className={withBase(
                         cn(
-                            "relative max-w-xs rounded-md border wrap-anywhere border-border bg-surface px-2 py-1 text-xs text-text shadow-md shadow-shadow/20",
+                            "relative max-w-xs rounded-md border wrap-anywhere border-border bg-surface px-2 py-1 text-xs text-text shadow-lg shadow-shadow/25",
                             "origin-(--transform-origin) transition-[opacity,scale] duration-150 ease-out",
                             "data-starting-style:scale-98 data-starting-style:opacity-0",
                             "data-ending-style:scale-98 data-ending-style:opacity-0",
