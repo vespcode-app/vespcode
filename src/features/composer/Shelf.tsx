@@ -4,7 +4,7 @@ import { cn } from "@/lib/cn";
 /**
  * The tray behind the composer's top edge, which its foot is tucked under:
  * what the chat has to say before the next prompt (what the agent waits on, a
- * usage limit, the queue), as rows. Goes right before the `Composer`; hidden
+ * usage limit, a compaction due, the queue), as rows. Goes right before the `Composer`; hidden
  * while nothing is in it.
  *
  * Its sides are inset by the composer's corner radius (`--composer-radius`:

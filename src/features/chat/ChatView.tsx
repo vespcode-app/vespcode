@@ -164,15 +164,6 @@ export function ChatView() {
                     <WorktreeDivider setup={failedSetup} />
                 </div>
             )}
-            {stale && chat?.lastMessageAt != null && (
-                <IdleCompactNotice
-                    tokens={chat.context?.tokens ?? 0}
-                    idleSince={chat.lastMessageAt}
-                    now={now}
-                    compactFirst={compactFirst}
-                    onChange={(on) => setKeepFull(on ? null : staleKey)}
-                />
-            )}
             <Shelf>
                 {chat && (
                     <ChatCwd value={cwd || undefined}>
@@ -185,6 +176,15 @@ export function ChatView() {
                     </ChatCwd>
                 )}
                 <UsageWarning config={config} />
+                {stale && chat?.lastMessageAt != null && (
+                    <IdleCompactNotice
+                        tokens={chat.context?.tokens ?? 0}
+                        idleSince={chat.lastMessageAt}
+                        now={now}
+                        compactFirst={compactFirst}
+                        onChange={(on) => setKeepFull(on ? null : staleKey)}
+                    />
+                )}
                 {chat && todos && <TodoShelf key={`todos:${chat.id}`} todos={todos} working={busy} />}
                 {session && (
                     <QueueShelf
