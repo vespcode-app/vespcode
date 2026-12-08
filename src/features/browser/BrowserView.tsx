@@ -21,7 +21,7 @@ import { IconButton, iconButtonClassName, Menu, Tooltip } from "@/ui";
 import { attachScreenshot, navigate, pickElement } from "./actions";
 import { browserApi, type BrowserTab, type Viewport } from "./api";
 import { openExternally } from "./open";
-import { trackFrame, type Still } from "./placement";
+import { trackFrame, type FrameTracker, type Still } from "./placement";
 import { reviveBrowser } from "./restore";
 import { isBlank, useBrowserStore, useBrowserTab } from "./store";
 
@@ -48,9 +48,11 @@ export function BrowserView({ id }: { id: string }) {
     const [still, setStill] = useState<Still | null>(null);
     const viewport = tab?.viewport ?? null;
     const latestViewport = useRef(viewport);
+    const tracker = useRef<FrameTracker | null>(null);
     useLayoutEffect(() => {
         latestViewport.current = viewport;
-    });
+        tracker.current?.refresh();
+    }, [viewport]);
 
     const driven = useLinger(tab?.agent ?? null, 1500) !== null;
     // A blank tab has no page to show: the frame says so itself, and the webview stays away.
@@ -65,7 +67,12 @@ export function BrowserView({ id }: { id: string }) {
 
     useEffect(() => {
         if (!frame.current || blank) return;
-        return trackFrame(id, frame.current, () => latestViewport.current, setStill);
+        const tracking = trackFrame(id, frame.current, () => latestViewport.current, setStill);
+        tracker.current = tracking;
+        return () => {
+            tracker.current = null;
+            tracking.stop();
+        };
     }, [id, blank]);
 
     return (

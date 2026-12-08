@@ -1,4 +1,5 @@
-import { useLayoutStore } from "@/layout/store";
+import { useSettingsStore } from "@/features/settings/store";
+import { getPanelLayout, useLayoutStore } from "@/layout/store";
 import { browserApi, type Viewport } from "./api";
 
 /**
@@ -112,17 +113,44 @@ function overlapsAny(element: HTMLElement, box: Box, depth: number): boolean {
     return false;
 }
 
+/** Whether a finite animation or transition runs outside the app's root: a menu opening, a toast sliding in. */
+function layersAnimating(root: Element | null): boolean {
+    for (const animation of document.getAnimations()) {
+        if (animation.playState !== "running") continue;
+        const effect = animation.effect as KeyframeEffect | null;
+        if (!effect?.target || root?.contains(effect.target)) continue;
+        if (effect.getComputedTiming().endTime === Infinity) continue;
+        return true;
+    }
+    return false;
+}
+
+/** Frames the frame's placement must hold still before the loop sleeps. */
+const SETTLE_FRAMES = 6;
+
+export type FrameTracker = {
+    /** Something the placement reads changed (the page size): look again. */
+    refresh: () => void;
+    stop: () => void;
+};
+
 /**
- * Keeps tab `id`'s webview over `frame` until the returned function is
- * called. `viewport` gives the page size it's shown at (null: the frame's),
- * `onStill` the picture to draw in the frame while the webview is away.
+ * Keeps tab `id`'s webview over `frame` until stopped. `viewport` gives the
+ * page size it's shown at (null: the frame's), `onStill` the picture to
+ * draw in the frame while the webview is away.
+ *
+ * It looks every frame only while something may be moving: the layout or a
+ * setting changed, the frame or a clipping ancestor resized, a layer outside
+ * the app's root changed or is animating, an edge is being dragged. Once the
+ * placement holds still it sleeps until the next of those, and while the
+ * tabs panel is away it doesn't look at the page at all.
  */
 export function trackFrame(
     id: string,
     frame: HTMLElement,
     viewport: () => Viewport | null,
     onStill: (still: Still | null) => void
-): () => void {
+): FrameTracker {
     const root = document.getElementById("root");
     const clips = clippers(frame);
     let want: Want = { mode: "hidden" };
@@ -133,6 +161,8 @@ export function trackFrame(
     let stopped = false;
     let stillUrl: string | null = null;
     let raf = 0;
+    /** Frames in a row `want` has held. */
+    let settled = 0;
 
     const setStill = (still: Still | null) => {
         if (stillUrl && stillUrl !== still?.url) URL.revokeObjectURL(stillUrl);
@@ -185,38 +215,84 @@ export function trackFrame(
         }
     };
 
-    const tick = () => {
-        raf = requestAnimationFrame(tick);
+    /** What the frame calls for, read off the layout. */
+    const measure = (): Want => {
         const rect = frame.getBoundingClientRect();
         const frameBox: Box = { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
         const shown = shownPart(frameBox, clips);
-        if (shown.width < 1 || shown.height < 1) {
-            want = { mode: "hidden" };
-        } else {
-            const { resizing } = useLayoutStore.getState();
-            const clipped = shown.width < frameBox.width - 1 || shown.height < frameBox.height - 1;
-            if (clipped || resizing || covered(frameBox, root)) {
-                want = { mode: "still" };
-            } else {
-                const { box, pageWidth } = boxIn(frameBox, viewport());
-                const key = [box.left, box.top, box.width, box.height, pageWidth, window.devicePixelRatio]
-                    .map((n) => (typeof n === "number" ? Math.round(n * 100) : n))
-                    .join(",");
-                want = { mode: "live", key, box, pageWidth };
-            }
-        }
+        if (shown.width < 1 || shown.height < 1) return { mode: "hidden" };
+        const { resizing } = useLayoutStore.getState();
+        const clipped = shown.width < frameBox.width - 1 || shown.height < frameBox.height - 1;
+        if (clipped || resizing || covered(frameBox, root)) return { mode: "still" };
+        const { box, pageWidth } = boxIn(frameBox, viewport());
+        const key = [box.left, box.top, box.width, box.height, pageWidth, window.devicePixelRatio]
+            .map((n) => (typeof n === "number" ? Math.round(n * 100) : n))
+            .join(",");
+        return { mode: "live", key, box, pageWidth };
+    };
+
+    const tick = () => {
+        raf = 0;
+        // The panel is away: nothing to read, and nothing to look again for until it's back.
+        const panelShown = getPanelLayout().visible.tabs;
+        const next = panelShown ? measure() : ({ mode: "hidden" } as const);
+        settled = same(next, want) ? settled + 1 : 0;
+        want = next;
         if (!running && !same(applied, want)) {
             running = reconcile().finally(() => {
                 running = null;
+                if (!same(applied, want)) wake();
             });
         }
+        if (!panelShown) return;
+        if (settled < SETTLE_FRAMES || useLayoutStore.getState().resizing || layersAnimating(root)) {
+            raf = requestAnimationFrame(tick);
+        }
     };
-    raf = requestAnimationFrame(tick);
 
-    return () => {
-        stopped = true;
-        cancelAnimationFrame(raf);
-        if (stillUrl) URL.revokeObjectURL(stillUrl);
-        void inOrder(id, () => browserApi.hide(id)).catch(() => {});
+    function wake() {
+        if (stopped) return;
+        settled = 0;
+        if (!raf) raf = requestAnimationFrame(tick);
+    }
+
+    // The layout moving the frame: panels opening, closing, resizing, swapping sides; the window.
+    const unsubscribeLayout = useLayoutStore.subscribe(wake);
+    const unsubscribeSettings = useSettingsStore.subscribe(wake);
+    window.addEventListener("resize", wake);
+    const resized = new ResizeObserver(wake);
+    for (const element of [frame, ...clips]) resized.observe(element);
+
+    // Menus, dialogs, tooltips and toasts coming, going and moving in their layers beside the root.
+    const inLayers = new MutationObserver(wake);
+    const watchLayers = () => {
+        inLayers.disconnect();
+        for (const layer of Array.from(document.body.children)) {
+            if (layer !== root) inLayers.observe(layer, { subtree: true, childList: true, attributes: true });
+        }
+    };
+    const layers = new MutationObserver(() => {
+        watchLayers();
+        wake();
+    });
+    layers.observe(document.body, { childList: true });
+    watchLayers();
+
+    wake();
+
+    return {
+        refresh: wake,
+        stop: () => {
+            stopped = true;
+            cancelAnimationFrame(raf);
+            unsubscribeLayout();
+            unsubscribeSettings();
+            window.removeEventListener("resize", wake);
+            resized.disconnect();
+            inLayers.disconnect();
+            layers.disconnect();
+            if (stillUrl) URL.revokeObjectURL(stillUrl);
+            void inOrder(id, () => browserApi.hide(id)).catch(() => {});
+        }
     };
 }
