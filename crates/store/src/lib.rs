@@ -83,7 +83,11 @@ const MIGRATIONS: &[&str] = &[r#"
 "#];
 
 pub struct Store {
+    /// Every write goes through this one.
     db: Mutex<Connection>,
+    /// Reads, on a connection of their own: WAL lets them run beside a write
+    /// rather than queue behind the replies being saved.
+    reader: Mutex<Connection>,
     journal: Journal,
     dir: PathBuf,
 }
@@ -173,10 +177,17 @@ impl Store {
         std::fs::create_dir_all(dir)?;
         let db = Connection::open(dir.join(DB))?;
         db.pragma_update(None, "journal_mode", "WAL")?;
+        // Synced at checkpoints, not every commit: in WAL a crash can only
+        // lose the last writes, never corrupt the file, and the journals
+        // have those writes.
+        db.pragma_update(None, "synchronous", "NORMAL")?;
         db.pragma_update(None, "foreign_keys", true)?;
         migrate(&db)?;
+        let reader = Connection::open(dir.join(DB))?;
+        reader.pragma_update(None, "query_only", true)?;
         Ok(Self {
             db: Mutex::new(db),
+            reader: Mutex::new(reader),
             journal: Journal::open(dir.join("journals"))?,
             dir: dir.to_owned(),
         })
@@ -184,6 +195,10 @@ impl Store {
 
     fn db(&self) -> MutexGuard<'_, Connection> {
         lock(&self.db)
+    }
+
+    fn reader(&self) -> MutexGuard<'_, Connection> {
+        lock(&self.reader)
     }
 
     // Chats
@@ -218,12 +233,12 @@ impl Store {
     }
 
     pub fn chat(&self, id: &str) -> Result<Option<Chat>> {
-        query_one(&self.db(), "SELECT data FROM chats WHERE id = ?1", id)
+        query_one(&self.reader(), "SELECT data FROM chats WHERE id = ?1", id)
     }
 
     /// Most recently active first.
     pub fn chats(&self) -> Result<Vec<Chat>> {
-        let mut chats: Vec<Chat> = query_json(&self.db(), "SELECT data FROM chats", [])?;
+        let mut chats: Vec<Chat> = query_json(&self.reader(), "SELECT data FROM chats", [])?;
         chats.sort_by_key(|c| std::cmp::Reverse(c.last_message_at.unwrap_or(c.created_at)));
         Ok(chats)
     }
@@ -254,7 +269,7 @@ impl Store {
     /// Oldest first.
     pub fn messages(&self, chat_id: &str) -> Result<Vec<Message>> {
         query_json(
-            &self.db(),
+            &self.reader(),
             "SELECT data FROM messages WHERE chat_id = ?1 ORDER BY rowid",
             [chat_id],
         )
@@ -361,7 +376,7 @@ impl Store {
 
     /// The chat's, with the replies they're of, oldest first.
     pub fn checkpoints<T: serde::de::DeserializeOwned>(&self, chat_id: &str) -> Result<Vec<(String, T)>> {
-        let db = self.db();
+        let db = self.reader();
         let mut statement = db.prepare("SELECT message_id, data FROM checkpoints WHERE chat_id = ?1 ORDER BY rowid")?;
         let rows = statement.query_map([chat_id], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)))?;
         rows.map(|row| {
@@ -384,7 +399,7 @@ impl Store {
 
     /// Every chat's.
     pub fn all_checkpoints<T: serde::de::DeserializeOwned>(&self) -> Result<Vec<T>> {
-        query_json(&self.db(), "SELECT data FROM checkpoints", [])
+        query_json(&self.reader(), "SELECT data FROM checkpoints", [])
     }
 
     // Attachments

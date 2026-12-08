@@ -109,7 +109,7 @@ fn default_worktrees_dir(data_dir: &Path) -> PathBuf {
 }
 
 /// Where worktrees go while `worktrees.location` is empty.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn worktrees_default_dir(dir: State<'_, DataDir>) -> String {
     default_worktrees_dir(&dir.0).to_string_lossy().into_owned()
 }
@@ -169,7 +169,7 @@ pub async fn chat_create(
 }
 
 /// Sets what the chat runs on; a live run picks it up from the next prompt.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn chat_set_config(
     engine: State<'_, Engine>,
     chat_id: String,
@@ -282,7 +282,7 @@ pub async fn chat_interrupt(
 }
 
 /// Answers a question or approval the chat's turn waits on.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn chat_answer(
     engine: State<'_, Engine>,
     chat_id: String,
@@ -293,24 +293,24 @@ pub fn chat_answer(
 }
 
 /// Stops one of the chat's background tasks.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn chat_stop_task(engine: State<'_, Engine>, chat_id: String, task_id: String) -> Result<(), String> {
     engine.stop_task(&chat_id, &task_id).map_err(err)
 }
 
 /// Drops the queued prompt `id`; false if it was sent already.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn chat_queue_cancel(engine: State<'_, Engine>, chat_id: String, id: String) -> bool {
     engine.cancel_queued(&chat_id, &id)
 }
 
 /// Stops the running turn and sends the queued prompt `id` next.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn chat_queue_send_now(engine: State<'_, Engine>, chat_id: String, id: String) -> Result<(), String> {
     engine.send_queued_now(&chat_id, &id).map_err(err)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn chat_queue_reorder(engine: State<'_, Engine>, chat_id: String, ids: Vec<String>) {
     engine.reorder_queued(&chat_id, &ids);
 }
@@ -365,7 +365,7 @@ pub async fn attachment_data_url(engine: State<'_, Engine>, path: String, mime_t
 }
 
 /// A blank title clears it.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn chat_rename(
     engine: State<'_, Engine>,
     chat_id: String,
@@ -374,7 +374,7 @@ pub fn chat_rename(
     engine.rename(&chat_id, title).map_err(err)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn chat_set_pinned(
     engine: State<'_, Engine>,
     chat_id: String,
@@ -383,7 +383,7 @@ pub fn chat_set_pinned(
     engine.set_pinned(&chat_id, pinned).map_err(err)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn chat_set_archived(
     engine: State<'_, Engine>,
     chat_id: String,
@@ -433,7 +433,7 @@ pub async fn chat_watch_messages(
     Ok(id)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn chat_unwatch(engine: State<'_, Engine>, watches: State<'_, Watches>, id: WatchId) {
     engine.unwatch(id);
     watches.remove(id);
