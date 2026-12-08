@@ -14,8 +14,8 @@ import {
 /**
  * A column beside the main one, on whichever side `appearance.layout` puts it,
  * as wide as the layout gives it (see `panelLayout`). It closes, or hides for
- * room, by sliding its width to 0; the content keeps its last width meanwhile,
- * so it's uncovered rather than reflowed. Dragging its inner edge resizes it;
+ * room, at width 0; the content keeps its last width, so it isn't reflowed
+ * while hidden. Dragging its inner edge resizes it;
  * a double-click there resets it. Maximized (the tabs panel), it also takes
  * the main column's room. It shares the inset box's colour, set apart
  * by its border.
@@ -32,12 +32,9 @@ export function SidePanel({
     const layout = usePanelLayout();
     const open = layout.visible[panel];
     const width = layout.widths[panel];
-    const resizing = useLayoutStore((s) => s.resizing);
     const maximized = layout.maximized && panel === "tabs";
-    // Sliding to or from maximized, the content follows the edge instead.
-    const sliding = useLayoutStore((s) => s.sliding) && panel === "tabs";
     const side = sideOf(usePlacement(), panel);
-    // The last shown width, kept while it slides closed.
+    // The last shown width, kept while closed.
     const [contentWidth, setContentWidth] = useState(width);
     if (width > 0 && width !== contentWidth) setContentWidth(width);
 
@@ -48,12 +45,11 @@ export function SidePanel({
             style={{ width }}
             className={cn(
                 "relative flex h-full shrink-0 overflow-hidden",
-                side === "right" && "justify-end",
-                !resizing && "transition-[width] duration-200 ease-out"
+                side === "right" && "justify-end"
             )}
         >
             <div
-                style={{ width: sliding ? "100%" : contentWidth }}
+                style={{ width: contentWidth }}
                 className={cn(
                     "flex h-full shrink-0 flex-col border-border",
                     // Maximized, the panel beyond the (empty) main column has the border.

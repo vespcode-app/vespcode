@@ -36,9 +36,6 @@ const clampWidth = (panel: Panel, width: number) => {
     return Math.round(clamp(Number.isFinite(width) ? width : PANEL_WIDTHS[panel].default, min, max));
 };
 
-/** How long a panel takes to slide open, closed or to a new width; `SidePanel`'s transition. */
-const SLIDE_MS = 200;
-
 const perPanel = <T,>(value: (panel: Panel) => T) =>
     Object.fromEntries(PANELS.map((p) => [p, value(p)])) as Record<Panel, T>;
 
@@ -55,16 +52,10 @@ type LayoutState = {
     panes: number;
     /** When chats were last put side by side, or the line between them moved: they give way as panels do. */
     splitUsedAt: number;
-    /** An edge is being dragged: widths follow the pointer, unanimated. */
+    /** An edge is being dragged. */
     resizing: boolean;
     /** The tabs panel takes the main column's room too; the other panels stay. Not persisted. */
     maximized: boolean;
-    /**
-     * The tabs panel is sliding to or from maximized: its content follows its
-     * edge (terminals fit once it's over), while the main column's keeps its
-     * width, to be covered or uncovered rather than reflowed.
-     */
-    sliding: boolean;
     /** Opens or closes a panel; one open but hidden for room is brought back instead. */
     toggle: (panel: Panel) => void;
     /** Clamped to the panel's min and max. */
@@ -190,18 +181,10 @@ const migrateV0 = (saved: SavedV0): Partial<SavedLayout> => ({
     }
 });
 
-let slideTimer: ReturnType<typeof setTimeout> | undefined;
-
 /** Which panels are open and how wide; persisted per device. Where they sit is a setting (`placement.ts`). */
 export const useLayoutStore = create<LayoutState>()(
     persist(
         (set, get) => {
-            /** Maximizes or restores; `sliding` until the slide is over. */
-            const slide = (maximized: boolean) => {
-                clearTimeout(slideTimer);
-                slideTimer = setTimeout(() => set({ sliding: false }), SLIDE_MS + 50);
-                return { maximized, sliding: true };
-            };
             const shownNow = (panel: Panel) => {
                 const state = get();
                 return state.open[panel] && fitPanels(roomWidth(), state).visible[panel];
@@ -214,7 +197,6 @@ export const useLayoutStore = create<LayoutState>()(
                 splitUsedAt: 0,
                 resizing: false,
                 maximized: false,
-                sliding: false,
                 toggle: (panel) => {
                     const state = get();
                     const shown = shownNow(panel);
@@ -230,7 +212,7 @@ export const useLayoutStore = create<LayoutState>()(
                     const shown = shownNow("tabs");
                     const maximize = !(state.maximized && shown);
                     set({
-                        ...slide(maximize),
+                        maximized: maximize,
                         ...(maximize && {
                             open: { ...state.open, tabs: true },
                             usedAt: { ...state.usedAt, tabs: Date.now() }

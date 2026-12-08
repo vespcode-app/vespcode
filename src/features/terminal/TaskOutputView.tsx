@@ -8,7 +8,6 @@ import { chatsApi } from "@/features/chats/api";
 import { taskStartedAt, useChatsStore } from "@/features/chats/store";
 import { panelTabs } from "@/features/panel-tabs/store";
 import { isAppShortcut, isShortcutOf } from "@/keybindings";
-import { useLayoutStore } from "@/layout/store";
 import { copyText } from "@/lib/clipboard";
 import { errorMessage } from "@/lib/errors";
 import { isMac } from "@/lib/platform";
@@ -83,23 +82,18 @@ export function TaskOutputView({
         fitNow();
         let frame = 0;
         const observer = new ResizeObserver(() => {
-            // Not while the tabs panel slides to or from maximized.
-            if (frame || useLayoutStore.getState().sliding) return;
+            if (frame) return;
             frame = requestAnimationFrame(() => {
                 frame = 0;
                 fitNow();
             });
         });
         observer.observe(el);
-        const unsubscribe = useLayoutStore.subscribe((state, prev) => {
-            if (!state.sliding && prev.sliding) fitNow();
-        });
         const unwatch = watchTaskOutput(path, (bytes) => term.write(bytes));
         term.focus();
 
         return () => {
             unwatch();
-            unsubscribe();
             observer.disconnect();
             cancelAnimationFrame(frame);
             shown.current = null;

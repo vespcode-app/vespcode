@@ -6,7 +6,7 @@ import { browserApi, type Viewport } from "./api";
  * keeps it over its frame: it follows the frame as the layout moves, and
  * gives way whenever the page needs the room. A native view draws above
  * everything the page draws and isn't clipped by it, so while a menu or a
- * dialog overlaps the frame, or a panel is sliding or being resized, the
+ * dialog overlaps the frame, or a panel is being resized, the
  * webview hides and a still picture of it stands in.
  */
 
@@ -193,9 +193,9 @@ export function trackFrame(
         if (shown.width < 1 || shown.height < 1) {
             want = { mode: "hidden" };
         } else {
-            const { resizing, sliding } = useLayoutStore.getState();
+            const { resizing } = useLayoutStore.getState();
             const clipped = shown.width < frameBox.width - 1 || shown.height < frameBox.height - 1;
-            if (clipped || resizing || sliding || covered(frameBox, root)) {
+            if (clipped || resizing || covered(frameBox, root)) {
                 want = { mode: "still" };
             } else {
                 const { box, pageWidth } = boxIn(frameBox, viewport());

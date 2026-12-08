@@ -23,7 +23,6 @@ import {
     RightSidebar,
     Sidebar,
     TopBar,
-    useLayoutStore,
     usePanelLayout,
     usePlacement,
     type Panel
@@ -92,11 +91,10 @@ export function App() {
 /**
  * The chat, or several side by side: whatever room the panels leave. While the tabs panel is maximized
  * it has none; its content keeps its width meanwhile, anchored away from the
- * tabs panel, so it's covered and uncovered rather than reflowed.
+ * tabs panel, so it isn't reflowed.
  */
 function Main() {
     const { maximized, mainWidth } = usePanelLayout();
-    const sliding = useLayoutStore((s) => s.sliding);
     const tabsLeft = usePlacement().left.includes("tabs");
 
     return (
@@ -105,7 +103,7 @@ function Main() {
             className={cn("flex min-w-0 flex-1 overflow-hidden", tabsLeft && "justify-end")}
         >
             <div
-                style={{ minWidth: maximized || sliding ? mainWidth : undefined }}
+                style={{ minWidth: maximized ? mainWidth : undefined }}
                 className="flex min-w-0 flex-1"
             >
                 <ChatPanes />
