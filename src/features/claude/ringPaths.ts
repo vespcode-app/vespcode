@@ -4,9 +4,9 @@ function at(cx: number, cy: number, r: number, degrees: number) {
     return `${cx + r * Math.cos(rad)} ${cy + r * Math.sin(rad)}`;
 }
 
-/** An arc clockwise from `from` to `to` degrees (under a half turn). */
-export function arc(cx: number, cy: number, r: number, from: number, to: number) {
-    return `M${at(cx, cy, r, from)}A${r} ${r} 0 0 1 ${at(cx, cy, r, to)}`;
+/** An arc from `from` to `to` degrees (under a half turn), clockwise unless `clockwise` is false. */
+export function arc(cx: number, cy: number, r: number, from: number, to: number, clockwise = true) {
+    return `M${at(cx, cy, r, from)}A${r} ${r} 0 0 ${clockwise ? 1 : 0} ${at(cx, cy, r, to)}`;
 }
 
 /** A full circle, clockwise from 12 o'clock. */

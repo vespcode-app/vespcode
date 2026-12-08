@@ -99,21 +99,19 @@ impl Default for AppearanceSettings {
 
 /// How the dock shows a plan's usage. All but `Single` show the short window
 /// (the 5h session) and the long one (the week) apart, and fall back to
-/// `Single` when a plan doesn't have both.
+/// `Single` when a plan doesn't have both. The `twin` and `badge` styles of
+/// before no longer read, so `Settings::sanitize` turns them into the default.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum DockUsageStyle {
     /// One ring for the most-used window.
     Single,
-    /// One ring in halves: session on the left, week on the right.
+    /// One ring in halves, each filling from the bottom: session on the
+    /// left, week on the right.
     #[default]
     Split,
     /// Session as the outer ring, week inside it.
     Concentric,
-    /// Two small rings under the mark.
-    Twin,
-    /// Session around the mark, week as a small badge at its corner.
-    Badge,
 }
 
 /// A column of the window: the dock, a side panel, or the main chat column.

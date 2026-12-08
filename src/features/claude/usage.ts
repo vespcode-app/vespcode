@@ -20,6 +20,11 @@ export function isShortWindow(window: UsageWindow): boolean {
     return span === "Session" || span === "Hour" || / (hours|minutes)$/.test(span);
 }
 
+/** A stored style as one there is: the dropped `twin` and `badge` (or anything else) read as the default. */
+export function knownRingStyle(style: string): DockUsageStyle {
+    return style === "single" || style === "concentric" ? style : "split";
+}
+
 /**
  * The windows the dock's two-window styles draw: the short one (the session)
  * and the long one (the week). None for one ring, or a plan with one kind.
@@ -32,6 +37,20 @@ export function ringPair(
     const short = tightestWindow(windows?.filter(isShortWindow));
     const long = tightestWindow(windows?.filter((w) => !isShortWindow(w)));
     return short && long && [short, long];
+}
+
+/**
+ * What a style draws for `windows`: the two-window styles need a short and a
+ * long window, so a plan with one kind gets one ring, for the most-used.
+ */
+export function shownWindows(
+    windows: UsageWindow[] | null | undefined,
+    style: DockUsageStyle
+): { style: DockUsageStyle; shown: readonly UsageWindow[] } {
+    const pair = ringPair(windows, style);
+    if (pair) return { style: knownRingStyle(style), shown: pair };
+    const top = tightestWindow(windows);
+    return { style: "single", shown: top ? [top] : [] };
 }
 
 const MINUTE = 60_000;

@@ -38,7 +38,7 @@ export function SettingsSection({
     action,
     children
 }: {
-    title?: string;
+    title?: ReactNode;
     /** Beside the title, on the right. */
     action?: ReactNode;
     children: ReactNode;

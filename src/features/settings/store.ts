@@ -17,6 +17,7 @@ export type SettingsPageId =
     | "chats"
     | "worktrees"
     | "providers"
+    | "usage"
     | "about";
 
 type SettingsState = {

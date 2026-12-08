@@ -1,17 +1,11 @@
-import { useEffect, useState } from "react";
-import { ArrowClockwiseIcon, ArrowSquareOutIcon } from "@phosphor-icons/react";
+import { useState } from "react";
+import { ArrowSquareOutIcon } from "@phosphor-icons/react";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import type { HarnessId } from "@/proto";
-import { PLAN_LABELS, resetsIn, USAGE_FRESH_MS } from "@/features/claude/usage";
-import { UsageBar } from "@/features/claude/UsageBar";
+import { PLAN_LABELS } from "@/features/claude/usage";
 import { availableUpdate, type Provider } from "@/features/providers/makeProvider";
-import { cn } from "@/lib/cn";
-import { holdLoading } from "@/lib/devLoading";
 import { isTauri } from "@/lib/platform";
-import { useMinuteClock } from "@/lib/time";
-import { Button, IconButton, Input, Skeleton } from "@/ui";
-import { SettingRow, SettingsSection, SwitchRow } from "../SettingsSection";
-import { useSetting } from "../store";
+import { Button, Input } from "@/ui";
+import { SettingRow, SettingsSection } from "../SettingsSection";
 
 /**
  * Who is signed in, with sign in / sign out. Signing in opens the browser;
@@ -133,115 +127,3 @@ export function LocationRow({ provider }: { provider: Provider }) {
     );
 }
 
-/**
- * How much of the plan's limits is used: one bar per window, and whether
- * the dock shows it (`dock`: whose setting that is).
- */
-export function UsageSection({
-    provider,
-    signedOutHint,
-    dock
-}: {
-    provider: Provider;
-    signedOutHint: string;
-    dock: HarnessId;
-}) {
-    const read = provider.useUsage((s) => s.windows);
-    const failed = provider.useUsage((s) => s.error);
-    const usage = holdLoading("usage") ? undefined : read;
-    const error = holdLoading("usage") ? undefined : failed;
-    const loading = provider.useUsage((s) => s.loading);
-    const { refreshUsage } = provider;
-    const now = useMinuteClock();
-    useEffect(() => {
-        void refreshUsage({ maxAge: USAGE_FRESH_MS });
-    }, [refreshUsage]);
-    const load = () => refreshUsage();
-
-    return (
-        <SettingsSection
-            title="Plan usage"
-            action={
-                <IconButton
-                    label="Refresh usage"
-                    tooltip="Refresh"
-                    side="top"
-                    disabled={loading}
-                    aria-busy={loading || undefined}
-                    onClick={() => void load()}
-                >
-                    <ArrowClockwiseIcon className={cn("size-3.5", loading && "animate-spin")} />
-                </IconButton>
-            }
-        >
-            {error || usage === null ? (
-                <SettingRow
-                    label="Usage"
-                    keywords="usage limits rate plan session weekly"
-                    description={error ?? signedOutHint}
-                    control={null}
-                />
-            ) : usage === undefined ? (
-                // The windows to come, a row each.
-                [96, 72].map((width) => (
-                    <SettingRow
-                        key={width}
-                        label="Usage"
-                        keywords="usage limits rate plan session weekly"
-                        labelContent={
-                            <span role="status" aria-label="Checking usage" className="flex h-5 items-center">
-                                <Skeleton className="h-3 rounded-sm" style={{ width }} />
-                            </span>
-                        }
-                        description={
-                            <span className="flex h-4 items-center">
-                                <Skeleton className="h-2.5 w-28 rounded-sm" />
-                            </span>
-                        }
-                        controlClassName="w-56 gap-2.5"
-                        control={
-                            <>
-                                <Skeleton className="h-1.5 flex-1 rounded-full" />
-                                <span className="flex w-9 justify-end">
-                                    <Skeleton className="h-3 w-6 rounded-sm" />
-                                </span>
-                            </>
-                        }
-                    />
-                ))
-            ) : (
-                usage.map((window) => {
-                    const percent = Math.round(window.used * 100);
-                    return (
-                        <SettingRow
-                            key={window.label}
-                            label={window.label}
-                            keywords="usage limits rate plan session weekly"
-                            description={resetsIn(window.resetsAt, now)}
-                            controlClassName="w-56 gap-2.5"
-                            control={
-                                <>
-                                    <UsageBar window={window} now={now} className="flex-1" />
-                                    <span className="w-9 text-right text-xs text-muted tabular-nums">{percent}%</span>
-                                </>
-                            }
-                        />
-                    );
-                })
-            )}
-            <DockRow section={dock} />
-        </SettingsSection>
-    );
-}
-
-function DockRow({ section }: { section: HarnessId }) {
-    const inDock = useSetting(section, "showUsageInDock");
-    return (
-        <SwitchRow
-            label="Show in dock"
-            description="A ring above Settings; rest on it for every limit"
-            keywords="usage dock ring sidebar limits plan show"
-            setting={inDock}
-        />
-    );
-}

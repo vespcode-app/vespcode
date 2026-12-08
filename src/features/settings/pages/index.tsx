@@ -1,6 +1,7 @@
 import type { ComponentType } from "react";
 import {
     BellIcon,
+    ChartDonutIcon,
     ChatsCircleIcon,
     GitForkIcon,
     InfoIcon,
@@ -20,6 +21,7 @@ import { GeneralPage } from "./GeneralPage";
 import { KeyboardPage } from "./KeyboardPage";
 import { NotificationsPage } from "./NotificationsPage";
 import { TerminalPage } from "./TerminalPage";
+import { UsagePage } from "./UsagePage";
 import { WorktreesPage } from "./WorktreesPage";
 
 type SettingsCategoryId = "interface" | "agents" | "app";
@@ -61,7 +63,8 @@ export const SETTINGS_CATEGORIES: readonly SettingsCategory[] = [
                 label: "Providers",
                 icon: PlugsConnectedIcon,
                 Component: ProvidersPage
-            }
+            },
+            { id: "usage", label: "Usage", icon: ChartDonutIcon, Component: UsagePage }
         ]
     },
     {

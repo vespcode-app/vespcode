@@ -72,7 +72,7 @@ function Warning({ provider, model }: { provider: Provider; model: Model | undef
                 <Ring fraction={top.used} className={TONE_TEXT[usageTone(top, now)]} />
                 <button
                     type="button"
-                    onClick={() => settings.open("providers")}
+                    onClick={() => settings.open("usage")}
                     className="group/limit flex min-w-0 flex-1 items-baseline justify-between gap-3 rounded-sm text-left outline-none"
                 >
                     <span className="truncate text-text tabular-nums group-hover/limit:underline group-focus-visible/limit:underline">

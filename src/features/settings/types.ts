@@ -19,10 +19,10 @@ export type AppearanceSettings = {
 
 /**
  * The dock's usage ring: one for the most-used window, or the session (5h) and
- * week apart — a ring in halves, two rings in one, two small rings, a ring and
- * a badge. Those fall back to one ring when a plan doesn't have both.
+ * week apart — a ring in halves, or two rings in one. Those fall back to one
+ * ring when a plan doesn't have both.
  */
-export type DockUsageStyle = "single" | "split" | "concentric" | "twin" | "badge";
+export type DockUsageStyle = "single" | "split" | "concentric";
 
 /** A column of the window: the dock, a side panel (chats, tabs, files), or the main chat column. */
 export type LayoutColumn = "dock" | "chats" | "main" | "tabs" | "files";

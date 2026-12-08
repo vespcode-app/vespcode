@@ -9,18 +9,17 @@ import { OptionSelect, type Option } from "../OptionControls";
 import { SettingRow, SettingsSection } from "../SettingsSection";
 import { useSetting } from "../store";
 import type { IdleCompaction } from "../types";
-import { AccountSection, LocationRow, UsageSection } from "./ProviderSections";
+import { AccountSection, LocationRow } from "./ProviderSections";
 
 /**
  * Claude Code's settings under its header in Settings › Providers: its
- * account and plan usage, permissions, sessions, where its CLI is, and the
- * extras every `claude` gets.
+ * account, permissions, sessions, where its CLI is, and the extras every
+ * `claude` gets. Its plan's usage is on Settings › Usage.
  */
 export function ClaudeSettings() {
     return (
         <>
             <AccountSection provider={claude} label="Claude account" />
-            <UsageSection provider={claude} signedOutHint="Shown for a Claude subscription login" dock="claude" />
             <AccessSection />
             <SessionsSection />
             <ContextSection />
