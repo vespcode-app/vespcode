@@ -1,4 +1,4 @@
-import { Fragment, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, memo, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type {
     Attachment,
     BackgroundTask,
@@ -7,7 +7,8 @@ import type {
     HandoffMode,
     Message,
     SecretRequest,
-    TurnCheckpoint
+    TurnCheckpoint,
+    Worktree
 } from "@/proto";
 import { cn } from "@/lib/cn";
 import { holdLoading } from "@/lib/devLoading";
@@ -117,6 +118,29 @@ export function ChatView() {
             : undefined;
     const handoffs = chat?.handoffs ?? NO_HANDOFFS;
     const topHandoff = handoffs.find((h) => !h.afterMessageId);
+    const handoffsAfter = useMemo(() => {
+        const after = new Map<string, Handoff[]>();
+        for (const h of handoffs) {
+            if (h.afterMessageId) after.set(h.afterMessageId, [...(after.get(h.afterMessageId) ?? []), h]);
+        }
+        return after;
+    }, [handoffs]);
+
+    // The rows' actions, by message id: the same functions while a reply
+    // streams (and as the chat's context fills), so the rows that aren't
+    // streaming skip rendering.
+    const chatId = chat?.id;
+    const onFork = useMemo(() => {
+        if (chatId === undefined) return undefined;
+        return (messageId: string) => {
+            const current = useChatsStore.getState().chats.find((c) => c.id === chatId);
+            return current && forkChat(current, messageId);
+        };
+    }, [chatId]);
+    const onRestore = useMemo(() => {
+        if (chatId === undefined) return undefined;
+        return (promptId: string) => setRestore({ chatId, cwd, promptId });
+    }, [chatId, cwd]);
 
     // The context meter's Compact: a started chat whose agent has `/compact`.
     const commands = useCommands(chat?.id ?? null, harnessOf(config), cwd);
@@ -335,28 +359,18 @@ export function ChatView() {
                                 {/* A new chat's, continuing another, on top. */}
                                 {topHandoff && from === 0 && <HandoffDivider handoff={topHandoff} />}
                                 {messages.map((message, at) => at >= from && (
-                                    <Fragment key={message.id}>
-                                        <MessageView
-                                            message={message}
-                                            onFork={chat ? () => forkChat(chat, message.id) : undefined}
-                                            turn={turns.byReply.get(message.id)}
-                                            onRestore={
-                                                chat && turns.prompts.has(message.id)
-                                                    ? () => setRestore({ chatId: chat.id, cwd, promptId: message.id })
-                                                    : undefined
-                                            }
-                                            restoreBlocked={busy}
-                                        />
-                                        {/* The chat's worktree, under its first prompt. */}
-                                        {at === 0 && chat?.worktree && (
-                                            <WorktreeDivider setup={chatSetup} worktree={chat.worktree} />
-                                        )}
-                                        {handoffs
-                                            .filter((h) => h.afterMessageId === message.id)
-                                            .map((h) => (
-                                                <HandoffDivider key={h.id} handoff={h} />
-                                            ))}
-                                    </Fragment>
+                                    <TranscriptRow
+                                        key={message.id}
+                                        message={message}
+                                        onFork={onFork}
+                                        turn={turns.byReply.get(message.id)}
+                                        onRestore={turns.prompts.has(message.id) ? onRestore : undefined}
+                                        restoreBlocked={busy}
+                                        // The chat's worktree, under its first prompt.
+                                        worktree={at === 0 ? chat?.worktree : undefined}
+                                        setup={at === 0 ? chatSetup : undefined}
+                                        handoffs={handoffsAfter.get(message.id)}
+                                    />
                                 ))}
                                 {chat && <ContinuedDividers chatId={chat.id} />}
                             </TranscriptScroller>
@@ -489,6 +503,46 @@ function knownFiles(messages: Message[], cwd: string): Set<string> {
     }
     return known;
 }
+
+/**
+ * One message of the transcript, with the dividers under it. Memoized: while
+ * a reply streams only its row changes, so the rest skip rendering.
+ */
+const TranscriptRow = memo(function TranscriptRow({
+    message,
+    onFork,
+    turn,
+    onRestore,
+    restoreBlocked,
+    worktree,
+    setup,
+    handoffs
+}: {
+    message: Message;
+    onFork?: (messageId: string) => unknown;
+    turn?: ReplyTurn;
+    onRestore?: (promptId: string) => void;
+    restoreBlocked: boolean;
+    /** The chat's, under its first prompt. */
+    worktree?: Worktree;
+    setup?: WorktreeSetup | null;
+    /** Those that came after this message. */
+    handoffs?: readonly Handoff[];
+}) {
+    return (
+        <>
+            <MessageView
+                message={message}
+                onFork={onFork && (() => onFork(message.id))}
+                turn={turn}
+                onRestore={onRestore && (() => onRestore(message.id))}
+                restoreBlocked={restoreBlocked}
+            />
+            {worktree && <WorktreeDivider setup={setup} worktree={worktree} />}
+            {handoffs?.map((h) => <HandoffDivider key={h.id} handoff={h} />)}
+        </>
+    );
+});
 
 function MessageView({
     message,
