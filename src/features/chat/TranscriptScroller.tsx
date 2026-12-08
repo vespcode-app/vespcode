@@ -9,15 +9,11 @@ import { laneClassName } from "./Lane";
 import { FindNeedle } from "./transcript/context";
 import { Minimap } from "./transcript/Minimap";
 import { minimapItems, type MinimapItem } from "./transcript/minimapItems";
+import { places, type Place } from "./places";
 
 /** How close to the end counts as following it, in px. */
 const FOLLOW_SLACK = 48;
 
-/** A place in a transcript: the block at the top of the view, and how far (px) the view's top is below its own. */
-type Place = { block: number; offset: number };
-
-/** Where transcripts were left, by `id`; one left following its end has none. Gone on restart. */
-const places = new Map<string, Place>();
 
 function placeIn(scroller: HTMLElement, content: HTMLElement): Place | null {
     const top = scroller.getBoundingClientRect().top;
@@ -47,17 +43,24 @@ export function TranscriptScroller({
     id,
     follow,
     minimap,
+    partial = false,
     children
 }: {
     /** The thread shown; a scroller keeps the one it mounted with (key it by this). */
     id?: string;
     follow?: unknown;
     minimap?: Message[];
+    /** Its older blocks are still to come: a place among them wouldn't hold once they do, so none is kept. */
+    partial?: boolean;
     children?: ReactNode;
 }) {
     const scrollerRef = useRef<HTMLDivElement>(null);
     const contentRef = useRef<HTMLDivElement>(null);
     const pinnedRef = useRef(true);
+    const partialRef = useRef(partial);
+    useLayoutEffect(() => {
+        partialRef.current = partial;
+    }, [partial]);
     // The place come back to and the scroll position that put it there, held
     // until something scrolls or it's at the end: blocks above can still change height (prompts
     // collapse, images load).
@@ -82,7 +85,7 @@ export function TranscriptScroller({
             holdPlace(left);
         }
         return () => {
-            if (pinnedRef.current) {
+            if (pinnedRef.current || partialRef.current) {
                 places.delete(id);
                 return;
             }

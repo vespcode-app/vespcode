@@ -384,9 +384,10 @@ pub async fn chat_delete(engine: State<'_, Engine>, chat_id: String) -> Result<(
     engine.delete_chat(&chat_id).map_err(err)
 }
 
-/// Every chat, then each change.
+/// Every chat, then each change. Async, like `chat_watch_messages`: off the
+/// main thread, which a long snapshot would otherwise hold up.
 #[tauri::command]
-pub fn chat_watch(
+pub async fn chat_watch(
     webview: Webview,
     engine: State<'_, Engine>,
     watches: State<'_, Watches>,
@@ -399,9 +400,11 @@ pub fn chat_watch(
     Ok(id)
 }
 
-/// A chat's messages, then each change.
+/// A chat's messages, then each change. Async so the snapshot (read, parsed
+/// and sent whole) isn't taken on the main thread: that froze the window
+/// while a long chat opened.
 #[tauri::command]
-pub fn chat_watch_messages(
+pub async fn chat_watch_messages(
     webview: Webview,
     engine: State<'_, Engine>,
     watches: State<'_, Watches>,

@@ -34,6 +34,7 @@ import { useChatConfig } from "./config";
 import { AgentUpdates } from "./AgentUpdates";
 import { laneClassName, LaneFooter } from "./Lane";
 import { TranscriptScroller } from "./TranscriptScroller";
+import { useTranscriptTail } from "./useTranscriptTail";
 import { AssistantMessage } from "./transcript/AssistantMessage";
 import { ChatCwd, KnownFiles, LiveTasks } from "./transcript/context";
 import { foldPath, fullPath, parseFileRef, resolveFileRef } from "./transcript/filePaths";
@@ -92,6 +93,8 @@ export function ChatView() {
     const making = !chat && !!draftSetup && !draftSetup.error;
     const failedSetup = !chat ? draftSetup?.error && draftSetup : undefined;
     const known = useMemo(() => knownFiles(messages, cwd), [messages, cwd]);
+    // The first message drawn: a long chat's older ones come in after it opens.
+    const from = useTranscriptTail(chat?.id, messages.length);
     const turns = useMemo(() => turnsOf(chat?.id, checkpoints), [chat?.id, checkpoints]);
     const [restore, setRestore] = useState<RestoreRequest | null>(null);
     const [config, setConfig] = useChatConfig();
@@ -323,12 +326,13 @@ export function ChatView() {
                             <TranscriptScroller
                                 key={chat?.id}
                                 id={chat?.id}
-                                follow={[messages, handoffs]}
+                                follow={[messages, handoffs, from]}
                                 minimap={messages}
+                                partial={from > 0}
                             >
                                 {/* A new chat's, continuing another, on top. */}
-                                {topHandoff && <HandoffDivider handoff={topHandoff} />}
-                                {messages.map((message, at) => (
+                                {topHandoff && from === 0 && <HandoffDivider handoff={topHandoff} />}
+                                {messages.map((message, at) => at >= from && (
                                     <Fragment key={message.id}>
                                         <MessageView
                                             message={message}
