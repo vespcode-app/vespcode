@@ -136,7 +136,7 @@ function Palette({ onClose }: { onClose: () => void }) {
                         })}
                     </div>
                 ))}
-                {items.length === 0 && <p className="py-8 text-center text-[13px] text-muted">Nothing matches</p>}
+                {items.length === 0 && <p className="py-8 text-center text-[13px] text-muted">No results</p>}
             </div>
 
             <div

@@ -106,7 +106,7 @@ export function ChatList() {
     if (!narrowed && !loading && empty && !loose.length) {
         return (
             <p className="px-3 py-6 text-center text-[13px] text-muted">
-                No chats yet. Pick a folder and send a prompt to start one.
+                No chats yet. Pick a folder and send a prompt to start one
             </p>
         );
     }
@@ -133,7 +133,7 @@ export function ChatList() {
         <Tooltip.Provider delay={CARD_DWELL} timeout={400}>
             {narrowed && empty ? (
                 <p className="px-3 py-6 text-center text-[13px] text-muted">
-                    {query.trim() ? `No chats match “${query.trim()}”.` : "No chats."}
+                    {query.trim() ? `No chats match “${query.trim()}”` : "No chats"}
                 </p>
             ) : (
                 // At least the panel's height, so Archived sits at its bottom.

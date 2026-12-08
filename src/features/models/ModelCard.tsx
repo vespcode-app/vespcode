@@ -202,7 +202,7 @@ export function ModelCard({
                 className="hide-scrollbar flex flex-col gap-0.5 overflow-y-auto overscroll-contain"
             >
                 {shown.length === 0 && (
-                    <p className="px-2 py-3 text-center text-[13px] text-muted">No models match.</p>
+                    <p className="px-2 py-3 text-center text-[13px] text-muted">No models match</p>
                 )}
                 {shown.map((row, index) => (
                     <ModelRow

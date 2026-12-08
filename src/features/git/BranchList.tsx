@@ -111,7 +111,7 @@ export function BranchList({
 
             {!keys.length && (
                 <p className="px-2 py-3 text-center text-[13px] text-muted">
-                    {repo.branches.length ? "No branches match." : "No branches yet."}
+                    {repo.branches.length ? "No branches match" : "No branches yet"}
                 </p>
             )}
 

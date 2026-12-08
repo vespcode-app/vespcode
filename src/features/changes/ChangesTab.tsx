@@ -36,7 +36,7 @@ export function ChangesTab({
 }
 
 function UncommittedTab({ id, cwd }: { id: string; cwd: string }) {
-    return <ChangesView id={id} state={useChanges(cwd)} empty="No uncommitted changes." />;
+    return <ChangesView id={id} state={useChanges(cwd)} empty="No uncommitted changes" />;
 }
 
 function EarlierTurnTab({ id, chatId, messageId }: { id: string; chatId: string; messageId: string }) {
@@ -44,8 +44,8 @@ function EarlierTurnTab({ id, chatId, messageId }: { id: string; chatId: string;
         <ChangesView
             id={id}
             state={useTurnChanges(chatId, messageId)}
-            unrecorded="There's no checkpoint of this turn any more."
-            empty="This turn changed no files."
+            unrecorded="There's no checkpoint of this turn any more"
+            empty="This turn changed no files"
         />
     );
 }
@@ -61,8 +61,8 @@ function LastTurnTab({ id, cwd, chatId }: { id: string; cwd: string; chatId: str
                 id={id}
                 state={state}
                 turn
-                unrecorded="No turn recorded. What this chat's next prompt changes shows here."
-                empty={working ? "This turn hasn't changed any files yet." : "The last turn changed no files."}
+                unrecorded="No turn recorded. What this chat's next prompt changes shows here"
+                empty={working ? "This turn hasn't changed any files yet" : "The last turn changed no files"}
                 // The agent's edits would land on top of a half-undone turn.
                 onRevert={working || undone ? undefined : (files, whole) => setRevert({ chatId, cwd, files, whole })}
             />
@@ -120,7 +120,7 @@ function ChangesView({
                 {!!changes?.skipped && (
                     <p className="px-1 text-xs text-muted">
                         {changes.skipped} untracked {changes.skipped === 1 ? "file isn't" : "files aren't"} shown
-                        (too many, or too big).
+                        (too many, or too big)
                     </p>
                 )}
             </Virtualizer>

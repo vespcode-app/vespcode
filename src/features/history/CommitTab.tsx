@@ -78,7 +78,7 @@ export function CommitTab({ id, cwd, sha }: { id: string; cwd: string; sha: stri
             </DiffSkeleton>
         );
     } else if (detail === null) {
-        body = <Notice icon={<GitCommitIcon className="size-5" />}>Not in a git repository any more.</Notice>;
+        body = <Notice icon={<GitCommitIcon className="size-5" />}>Not in a git repository any more</Notice>;
     } else {
         body = (
             <Virtualizer className="min-h-0 flex-1 overflow-y-auto" contentClassName={diffListClassName}>
@@ -93,11 +93,11 @@ export function CommitTab({ id, cwd, sha }: { id: string; cwd: string; sha: stri
                     />
                 ))}
                 {files.length === 0 && !detail.truncated && (
-                    <p className="px-1 text-xs text-muted">This commit changes no files.</p>
+                    <p className="px-1 text-xs text-muted">This commit changes no files</p>
                 )}
                 {detail.truncated && (
                     <p className="px-1 text-xs text-muted">
-                        {files.length === 0 ? "This commit is" : "The rest of this commit is"} too big to show.
+                        {files.length === 0 ? "This commit is" : "The rest of this commit is"} too big to show
                     </p>
                 )}
             </Virtualizer>

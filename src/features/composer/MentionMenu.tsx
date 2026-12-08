@@ -23,7 +23,7 @@ export function MentionMenu({ menu }: { menu: MentionMenuState }) {
                 </Skeleton.Group>
             ) : (
                 matches.length === 0 && (
-                    <div className="flex h-7 items-center px-2 text-[13px] text-muted">No matching files</div>
+                    <div className="flex h-7 items-center px-2 text-[13px] text-muted">No files match</div>
                 )
             )}
             {matches.map((entry, index) => {

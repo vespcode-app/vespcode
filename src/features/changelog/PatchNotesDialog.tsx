@@ -75,7 +75,7 @@ function PatchNotes() {
                 </Modal.Body>
             ) : (
                 <Modal.Body className="mx-0 flex items-center justify-center px-6 text-[13px] text-muted">
-                    No patch notes yet.
+                    No patch notes yet
                 </Modal.Body>
             )}
         </div>

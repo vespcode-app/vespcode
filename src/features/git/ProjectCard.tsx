@@ -99,7 +99,7 @@ export function ProjectCard({
 
             {!keys.length && (
                 <p className="px-2 py-3 text-center text-[13px] text-muted">
-                    {folders.length ? "No projects match." : "No projects yet."}
+                    {folders.length ? "No projects match" : "No projects yet"}
                 </p>
             )}
 

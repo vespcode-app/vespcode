@@ -198,7 +198,7 @@ export function HistoryTab({ id, cwd }: { id: string; cwd: string }) {
     if (holdLoading("history")) {
         body = skeleton("Reading history");
     } else if (repo === null || data === null) {
-        body = <Notice icon={<ClockCounterClockwiseIcon className="size-5" />}>Not in a git repository.</Notice>;
+        body = <Notice icon={<ClockCounterClockwiseIcon className="size-5" />}>Not in a git repository</Notice>;
     } else if (data === undefined) {
         body = entry.error ? (
             <Notice icon={<WarningIcon className="size-5 text-warning" />}>{entry.error}</Notice>
@@ -221,7 +221,7 @@ export function HistoryTab({ id, cwd }: { id: string; cwd: string }) {
                         )
                     }
                 >
-                    {error ?? (searching ? "No commits match." : tipsOnly ? "No branches yet." : "No commits yet.")}
+                    {error ?? (searching ? "No commits match" : tipsOnly ? "No branches yet" : "No commits yet")}
                 </Notice>
             );
     } else {

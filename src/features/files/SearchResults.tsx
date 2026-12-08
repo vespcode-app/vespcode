@@ -35,7 +35,7 @@ export function SearchResults({
     onDelete: (entry: WorkspaceEntry) => void;
 }) {
     const selected = useFilesStore((s) => s.selected[root]);
-    if (results.length === 0) return <Note>No matching files</Note>;
+    if (results.length === 0) return <Note>No files match</Note>;
     return (
         <div
             ref={listRef}

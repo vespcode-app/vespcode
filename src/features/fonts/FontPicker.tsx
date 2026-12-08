@@ -86,7 +86,7 @@ export function FontPicker({
                             />
                         </label>
                         <Combobox.Empty className="px-3 py-2 text-[13px] text-muted empty:hidden">
-                            {loading ? null : "No fonts found"}
+                            {loading ? null : "No fonts match"}
                         </Combobox.Empty>
                         <Combobox.List className="min-h-0 flex-1 scroll-py-1 overflow-y-auto overscroll-contain p-1 empty:hidden">
                             {(name: string) => (

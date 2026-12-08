@@ -129,8 +129,8 @@ export function FileSection({
                 (empty ? (
                     <p className="px-3 py-2.5 text-[13px] text-muted">
                         {diff.type === "rename-pure"
-                            ? `Renamed from ${diff.prevName ?? "another path"}, unchanged.`
-                            : "A binary file, or only its mode changed."}
+                            ? `Renamed from ${diff.prevName ?? "another path"}, unchanged`
+                            : "A binary file, or only its mode changed"}
                     </p>
                 ) : (
                     <FileDiff fileDiff={diff} options={options} />
