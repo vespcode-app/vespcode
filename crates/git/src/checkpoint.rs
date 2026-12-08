@@ -35,7 +35,7 @@ use serde::{Deserialize, Serialize};
 use tokio::io::AsyncWriteExt as _;
 use vespcode_proto::GitChanges;
 
-use super::{GitError, Output, command, current_branch, diff_args, git, git_blocking, killable, spawn_error, toplevel};
+use super::{GitError, Output, branch_at, command, diff_args, git, git_blocking, killable, spawn_error, toplevel};
 
 /// Largest untracked file a checkpoint carries; leaves room for ordinary
 /// binary assets (screenshots, fonts).
@@ -141,6 +141,7 @@ struct Change {
 }
 
 /// A repository's store: where its checkpoints' objects go.
+#[derive(Clone)]
 struct CheckpointStore {
     name: String,
     dir: PathBuf,
@@ -190,6 +191,10 @@ pub struct Checkpoints {
     /// Held while a store is made, or an index is used: one checkpoint of a
     /// checkout at a time.
     locks: Mutex<HashMap<PathBuf, Arc<tokio::sync::Mutex<()>>>>,
+    /// The top folder of each checkout a checkpoint was taken in, by folder.
+    roots: Mutex<HashMap<PathBuf, String>>,
+    /// The store of each checkout's repository, by its top folder.
+    stores: Mutex<HashMap<String, CheckpointStore>>,
 }
 
 impl Checkpoints {
@@ -198,15 +203,35 @@ impl Checkpoints {
             // Absolute: git resolves it against the checkout, not this process.
             dir: std::path::absolute(&dir).unwrap_or(dir),
             locks: Mutex::default(),
+            roots: Mutex::default(),
+            stores: Mutex::default(),
         }
     }
 
     /// The checkout `cwd` is in, as it is now; `None` outside a checkout.
     pub async fn take(&self, cwd: &Path) -> Result<Option<Checkpoint>, GitError> {
-        let Some(root) = toplevel(cwd).await? else {
+        let Some(root) = self.root_of(cwd).await? else {
             return Ok(None);
         };
         self.write(root, None).await.map(Some)
+    }
+
+    /// [`toplevel`], remembered while the checkout is still there.
+    async fn root_of(&self, cwd: &Path) -> Result<Option<String>, GitError> {
+        let known = self.roots.lock().unwrap_or_else(PoisonError::into_inner).get(cwd).cloned();
+        if let Some(root) = known
+            && cwd.is_dir()
+            && Path::new(&root).join(".git").exists()
+        {
+            return Ok(Some(root));
+        }
+        let root = toplevel(cwd).await?;
+        let mut roots = self.roots.lock().unwrap_or_else(PoisonError::into_inner);
+        match &root {
+            Some(root) => roots.insert(cwd.to_path_buf(), root.clone()),
+            None => roots.remove(cwd),
+        };
+        Ok(root)
     }
 
     /// The checkout `base` is of, as it is now. What either leaves out stays
@@ -273,7 +298,7 @@ impl Checkpoints {
 
     /// The branch checked out now where `checkpoint` was taken.
     pub async fn branch_now(&self, checkpoint: &Checkpoint) -> Result<Option<String>, GitError> {
-        current_branch(Path::new(&checkpoint.root)).await
+        branch_at(Path::new(&checkpoint.root)).await
     }
 
     /// Puts the checkout's files back as they were at `to`: every path that
@@ -387,8 +412,24 @@ impl Checkpoints {
         })
     }
 
-    /// The store for the checkout at `root`, made if it's new.
-    async fn store(&self, root: &Path) -> Result<CheckpointStore, GitError> {
+    /// The store for the checkout at `root`, made if it's new; remembered
+    /// while it's there.
+    async fn store(&self, root: &str) -> Result<CheckpointStore, GitError> {
+        let known = self.stores.lock().unwrap_or_else(PoisonError::into_inner).get(root).cloned();
+        if let Some(store) = known
+            && store.dir.join("objects").join("info").join("alternates").is_file()
+        {
+            return Ok(store);
+        }
+        let store = self.open_store(Path::new(root)).await?;
+        self.stores
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(root.to_owned(), store.clone());
+        Ok(store)
+    }
+
+    async fn open_store(&self, root: &Path) -> Result<CheckpointStore, GitError> {
         // `--git-path` resolves a linked worktree to the shared database.
         let listed = git(
             root,
@@ -431,7 +472,7 @@ impl Checkpoints {
     async fn write(&self, root: String, base: Option<&Checkpoint>) -> Result<Checkpoint, GitError> {
         let store = match base {
             Some(base) => self.store_of(base)?,
-            None => self.store(Path::new(&root)).await?,
+            None => self.store(&root).await?,
         };
         let index = store.index(&root);
         let lock = self.lock(&index);
@@ -448,7 +489,7 @@ impl Checkpoints {
             }
         };
         Ok(Checkpoint {
-            branch: current_branch(Path::new(&root)).await?,
+            branch: branch_at(Path::new(&root)).await?,
             store: store.name,
             root,
             tree,
@@ -640,7 +681,7 @@ async fn index_git(
     run_with(cmd, stdin).await
 }
 
-async fn run_with(mut cmd: std::process::Command, stdin: Option<Vec<u8>>) -> Result<Output, GitError> {
+pub(crate) async fn run_with(mut cmd: std::process::Command, stdin: Option<Vec<u8>>) -> Result<Output, GitError> {
     if stdin.is_some() {
         cmd.stdin(Stdio::piped());
     }

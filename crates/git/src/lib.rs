@@ -160,48 +160,71 @@ async fn current_branch(cwd: &Path) -> Result<Option<String>, GitError> {
     Ok(git(cwd, &["symbolic-ref", "-q", "--short", "HEAD"]).await?.line())
 }
 
+/// The branch checked out in the checkout at `root` (its top folder), as its
+/// HEAD file says: `Some(None)` when detached; `None` when the file doesn't
+/// say plainly (a reftable repository, anything unusual), for git to answer.
+fn head_file_branch(root: &Path) -> Option<Option<String>> {
+    let dot_git = root.join(".git");
+    let git_dir = if dot_git.is_dir() {
+        dot_git
+    } else {
+        // A linked worktree or submodule: `gitdir: <path>`, maybe relative.
+        let link = std::fs::read_to_string(&dot_git).ok()?;
+        root.join(link.strip_prefix("gitdir:")?.trim())
+    };
+    let head = std::fs::read_to_string(git_dir.join("HEAD")).ok()?;
+    let head = head.trim_end();
+    match head.strip_prefix("ref:") {
+        Some(target) => {
+            let name = target.trim().strip_prefix("refs/heads/")?;
+            // Reftable keeps a stub HEAD naming `.invalid`.
+            (!name.is_empty() && name != ".invalid").then(|| Some(name.to_owned()))
+        }
+        None => (matches!(head.len(), 40 | 64) && head.bytes().all(|b| b.is_ascii_hexdigit())).then_some(None),
+    }
+}
+
+/// [`current_branch`] of the checkout whose top folder is `root`, without a
+/// process when its HEAD file says.
+async fn branch_at(root: &Path) -> Result<Option<String>, GitError> {
+    match head_file_branch(root) {
+        Some(branch) => Ok(branch),
+        None => current_branch(root).await,
+    }
+}
+
 /// The checkout `cwd` is in; `None` when it isn't in one (or doesn't exist).
 pub async fn repo(cwd: &Path) -> Result<Option<GitRepo>, GitError> {
     let Some(root) = toplevel(cwd).await? else {
         return Ok(None);
     };
-    // Exit 1: detached.
-    let head = git(cwd, &["symbolic-ref", "-q", "HEAD"]).await?;
-    let branch = match head.code {
-        Some(0) => {
-            let full = head.stdout.trim();
-            Some(full.strip_prefix("refs/heads/").unwrap_or(full).to_owned())
-        }
-        Some(1) => None,
-        _ => return Err(head.error()),
-    };
-    // Fails before the first commit.
-    let commit = git(cwd, &["rev-parse", "--short", "HEAD"]).await?.line();
-
-    let list = git(
-        cwd,
-        &[
-            "for-each-ref",
-            "--sort=-committerdate",
-            "--format=%(refname)%00%(committerdate:unix)%00%(worktreepath)",
-            "refs/heads",
-        ],
-    )
-    .await?
-    .checked()?;
+    let (branch, commit, list, merged, status) = tokio::join!(
+        branch_at(Path::new(&root)),
+        // Fails before the first commit.
+        git(cwd, &["rev-parse", "--short", "HEAD"]),
+        git(
+            cwd,
+            &[
+                "for-each-ref",
+                "--sort=-committerdate",
+                "--format=%(refname)%00%(committerdate:unix)%00%(worktreepath)",
+                "refs/heads",
+            ],
+        ),
+        // Fails before the first commit too.
+        git(cwd, &["for-each-ref", "--merged=HEAD", "--format=%(refname)", "refs/heads"]),
+        git(cwd, &["status", "--porcelain"]),
+    );
+    let branch = branch?;
+    let commit = commit?.line();
+    let list = list?.checked()?;
     let merged = if commit.is_some() {
-        git(cwd, &["for-each-ref", "--merged=HEAD", "--format=%(refname)", "refs/heads"])
-            .await?
-            .checked()
-            .unwrap_or_default()
+        merged?.checked().unwrap_or_default()
     } else {
         String::new()
     };
     let merged: Vec<&str> = merged.lines().collect();
-    let changes = git(cwd, &["status", "--porcelain"])
-        .await?
-        .checked()
-        .map_or(0, |out| out.lines().count() as u32);
+    let changes = status?.checked().map_or(0, |out| out.lines().count() as u32);
 
     let branches = list
         .lines()
@@ -317,42 +340,81 @@ pub async fn changes(cwd: &Path) -> Result<Option<GitChanges>, GitError> {
         return Ok(None);
     };
     let top = Path::new(&root);
-    let has_head = git(top, &["rev-parse", "--verify", "--quiet", "HEAD"]).await?.ok();
-    let base = if has_head { "HEAD" } else { EMPTY_TREE };
-    let mut patch = git(top, &diff_args(&[base, "--"])).await?.checked()?;
+    let (head, listed, index) = tokio::join!(
+        git(top, &["rev-parse", "--verify", "--quiet", "HEAD"]),
+        git(top, &["ls-files", "--others", "--exclude-standard", "-z"]),
+        git(top, &["rev-parse", "--path-format=absolute", "--git-path", "index"]),
+    );
+    let base = if head?.ok() { "HEAD" } else { EMPTY_TREE };
+    let diff = diff_args(&[base, "--"]);
+    let listed = listed?.checked()?;
+    let index = index?.checked()?;
 
-    let listed = git(top, &["ls-files", "--others", "--exclude-standard", "-z"])
-        .await?
-        .checked()?;
     let untracked: Vec<&str> = listed.split('\0').filter(|p| !p.is_empty()).collect();
     let mut skipped = untracked.len().saturating_sub(MAX_UNTRACKED) as u32;
-    let mut diffs = tokio::task::JoinSet::new();
-    for (at, path) in untracked.into_iter().take(MAX_UNTRACKED).enumerate() {
-        let small = std::fs::metadata(top.join(path)).is_ok_and(|m| m.len() <= MAX_UNTRACKED_BYTES);
-        if !small {
+    let mut wanted: Vec<&str> = Vec::new();
+    for path in untracked.into_iter().take(MAX_UNTRACKED) {
+        // A folder here is a repository of its own.
+        let small = std::fs::symlink_metadata(top.join(path))
+            .is_ok_and(|m| !m.is_dir() && m.len() <= MAX_UNTRACKED_BYTES);
+        if small {
+            wanted.push(path);
+        } else {
             skipped += 1;
-            continue;
-        }
-        let (top, path) = (top.to_path_buf(), path.to_owned());
-        diffs.spawn(async move {
-            let args = diff_args(&["--no-index", "--", "/dev/null", &path]);
-            // Exit 1: they differ, as they always do here.
-            let out = git(&top, &args).await.ok().filter(|o| matches!(o.code, Some(0 | 1)));
-            (at, out.map(|o| o.stdout))
-        });
-    }
-    let mut added: Vec<(usize, String)> = Vec::new();
-    while let Some(done) = diffs.join_next().await {
-        match done {
-            Ok((at, Some(text))) => added.push((at, text)),
-            _ => skipped += 1,
         }
     }
-    added.sort_by_key(|(at, _)| *at);
-    for (_, text) in added {
-        patch.push_str(&text);
+    if wanted.is_empty() {
+        let patch = git(top, &diff).await?.checked()?;
+        return Ok(Some(GitChanges { root, patch, skipped }));
+    }
+
+    // Untracked files go in a copy of the index as intent-to-add, so one diff
+    // shows them as new files; the checkout's own index is never written.
+    let temp = std::env::temp_dir().join(format!("vespcode-index-{}", uuid::Uuid::new_v4()));
+    let diffed = diff_with_intents(top, Path::new(index.trim()), &temp, &wanted, &diff).await;
+    let _ = tokio::fs::remove_file(&temp).await;
+    let _ = tokio::fs::remove_file(temp.with_extension("lock")).await;
+    let (patch, added) = diffed?;
+    if !added {
+        skipped += wanted.len() as u32;
     }
     Ok(Some(GitChanges { root, patch, skipped }))
+}
+
+/// `git diff <diff>` in `top` over a copy (`temp`) of its index with `paths`
+/// added as intent-to-add, and whether they went in (one gone since it was
+/// listed fails them all).
+async fn diff_with_intents(
+    top: &Path,
+    index: &Path,
+    temp: &Path,
+    paths: &[&str],
+    diff: &[&str],
+) -> Result<(String, bool), GitError> {
+    match tokio::fs::copy(index, temp).await {
+        Ok(_) => {}
+        // None yet: git starts one.
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => return Err(io_error(e)),
+    }
+    let with_index = |args: &[&str]| {
+        // A split index would put a shared index in the repository.
+        let mut full = vec!["-c", "core.splitIndex=false"];
+        full.extend(args);
+        let mut cmd = command(top, &full);
+        cmd.env("GIT_INDEX_FILE", temp);
+        cmd
+    };
+    let mut specs = Vec::new();
+    for path in paths {
+        specs.extend_from_slice(b":(top,literal)");
+        specs.extend_from_slice(path.as_bytes());
+        specs.push(0);
+    }
+    let add = ["add", "--intent-to-add", "--pathspec-from-file=-", "--pathspec-file-nul"];
+    let added = checkpoint::run_with(with_index(&add), Some(specs)).await?.ok();
+    let patch = checkpoint::run_with(with_index(diff), None).await?.checked()?;
+    Ok((patch, added))
 }
 
 /// Past this a committed file isn't compared with.
@@ -832,6 +894,60 @@ mod tests {
 
         let plain = tempfile::tempdir().unwrap();
         assert_eq!(changes(plain.path()).await.unwrap(), None);
+    }
+
+    #[tokio::test]
+    async fn changes_leave_the_index_alone() {
+        let Some(dir) = fixture().await else { return };
+        let path = dir.path();
+        std::fs::write(path.join("staged.txt"), "staged\n").unwrap();
+        git(path, &["add", "staged.txt"]).await.unwrap().checked().unwrap();
+        std::fs::write(path.join("loose.txt"), "loose\n").unwrap();
+        std::fs::create_dir(path.join("nested")).unwrap();
+        assert!(git(&path.join("nested"), &["init", "-q"]).await.unwrap().ok());
+        let index = std::fs::read(path.join(".git/index")).unwrap();
+
+        let c = changes(path).await.unwrap().unwrap();
+        assert!(c.patch.contains("+++ b/staged.txt\n@@ -0,0 +1 @@\n+staged\n"));
+        assert!(c.patch.contains("new file mode 100644\n"));
+        assert!(c.patch.contains("+++ b/loose.txt\n@@ -0,0 +1 @@\n+loose\n"));
+        // The nested repository is skipped.
+        assert_eq!(c.skipped, 1);
+        assert_eq!(std::fs::read(path.join(".git/index")).unwrap(), index);
+        let status = git(path, &["status", "--porcelain"]).await.unwrap().stdout;
+        assert!(status.contains("?? loose.txt"));
+    }
+
+    #[tokio::test]
+    async fn changes_before_the_first_commit() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path();
+        if !git(path, &["init", "-q"]).await.is_ok_and(|o| o.ok()) {
+            return;
+        }
+        std::fs::write(path.join("a.txt"), "a\n").unwrap();
+        let c = changes(path).await.unwrap().unwrap();
+        assert!(c.patch.contains("+++ b/a.txt\n@@ -0,0 +1 @@\n+a\n"));
+        assert!(!path.join(".git/index").exists());
+    }
+
+    #[tokio::test]
+    async fn the_branch_is_read_from_head() {
+        let Some(dir) = fixture().await else { return };
+        let path = dir.path();
+        assert_eq!(head_file_branch(path), Some(Some("main".into())));
+        create(path, "feat/x", "main").await.unwrap();
+        assert_eq!(head_file_branch(path), Some(Some("feat/x".into())));
+        git(path, &["switch", "-q", "--detach"]).await.unwrap().checked().unwrap();
+        assert_eq!(head_file_branch(path), Some(None));
+        assert_eq!(branch_at(path).await.unwrap(), None);
+
+        // A linked worktree's `.git` is a file pointing at its own HEAD.
+        let store = tempfile::tempdir().unwrap();
+        let wt = add_worktree(path, &store.path().join("w"), Some("main"), "", "side").await.unwrap();
+        assert_eq!(head_file_branch(Path::new(&wt.root)), Some(Some("side".into())));
+        assert_eq!(current_branch(Path::new(&wt.root)).await.unwrap().as_deref(), Some("side"));
+        remove_worktree(path, &wt).await.unwrap();
     }
 
     #[tokio::test]
