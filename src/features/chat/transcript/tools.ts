@@ -56,9 +56,64 @@ export type RunItem = Extract<GroupItem, { kind: "edits" | "reads" | "searches" 
 export const isRun = (item: GroupItem): item is RunItem =>
     item.kind === "edits" || item.kind === "reads" || item.kind === "searches";
 
-/** The first part of an item: what keys its row, so the row stays put as it grows. */
-export function itemKey(item: GroupItem): string {
+/**
+ * A line as a group draws it: an item, or two or more back-to-back lines
+ * that only looked around (reads, searches, listings, the web) folded into
+ * one "Explored" line.
+ */
+export type LineItem = GroupItem | { kind: "explored"; items: GroupItem[] };
+
+/** The first part of a line: what keys its row, so the row stays put as it grows. */
+export function itemKey(item: LineItem): string {
+    if (item.kind === "explored") return itemKey(item.items[0]!);
     return isRun(item) ? item.parts[0]!.id : item.part.id;
+}
+
+/** Calls that only look: what an "Explored" line gathers. */
+const LOOKING: ReadonlySet<ToolCall["kind"]> = new Set(["readFile", "search", "glob", "webFetch", "webSearch"]);
+
+function isLooking(item: GroupItem): boolean {
+    if (item.kind === "reads" || item.kind === "searches") return true;
+    if (item.kind !== "call") return false;
+    const part = latestOf(item);
+    return !part.isError && LOOKING.has(part.call.kind);
+}
+
+/** A group's items with each stretch of two or more looking lines folded into one. */
+export function withExplored(items: GroupItem[]): LineItem[] {
+    const out: LineItem[] = [];
+    let run: GroupItem[] = [];
+    const flush = () => {
+        if (run.length >= 2) out.push({ kind: "explored", items: run });
+        else out.push(...run);
+        run = [];
+    };
+    for (const item of items) {
+        if (isLooking(item)) run.push(item);
+        else {
+            flush();
+            out.push(item);
+        }
+    }
+    flush();
+    return out;
+}
+
+/** Every call under an item, repeats included. */
+export function partsOf(item: GroupItem): ToolPart[] {
+    if (isRun(item)) return item.parts;
+    return item.kind === "call" ? [item.part, ...(item.repeats ?? [])] : [];
+}
+
+/** What an "Explored" line looked at: "4 files, 2 searches, 1 page". */
+export function exploredSummary(items: GroupItem[]): string {
+    const parts = items.flatMap(partsOf);
+    const files = new Set(parts.flatMap((p) => (p.call.kind === "readFile" ? [pathKey(p.call.path)] : []))).size;
+    const searches = parts.filter((p) => ["search", "glob", "webSearch"].includes(p.call.kind)).length;
+    const pages = parts.filter((p) => p.call.kind === "webFetch").length;
+    return [plural(files, "file", "files"), plural(searches, "search", "searches"), plural(pages, "page", "pages")]
+        .filter((said) => !said.startsWith("0 "))
+        .join(", ");
 }
 
 /** A call item's latest run: what its line shows. */
@@ -542,6 +597,53 @@ export function runHits(parts: ToolPart[]): string | undefined {
     return [...totals].map(([unit, n]) => sayHits(n, unit)).join(" · ");
 }
 
+/** A line a search matched (or, `context`, one shown around a match). */
+export type FoundLine = { line: number; text: string; context?: boolean };
+
+/** What a search or listing came back with: files, or files with their matching lines. */
+export type Found = { files: string[] } | { matches: [path: string, lines: FoundLine[]][] };
+
+/**
+ * A search's or listing's output as files (`Found 3 files` then a path a
+ * line; a listing's paths) or as matches (`path:12:text`, context lines
+ * `path-12-text`). Undefined for anything else (counts, lines without
+ * numbers), which shows as it came.
+ */
+export function foundIn(call: ToolCall, output: string | undefined): Found | undefined {
+    if (!output || (call.kind !== "search" && call.kind !== "glob")) return undefined;
+    const lines = output
+        .split("\n")
+        .map((l) => l.replace(/\r$/, ""))
+        .filter((l) => l.trim() && l !== "--" && !l.startsWith("(") && !/^No (?:files|matches) found/.test(l));
+    if (call.kind === "glob" || /^Found \d+ files?\b/.test(lines[0] ?? "")) {
+        const files = lines.filter((l) => !/^Found \d+ /.test(l));
+        return files.length ? { files } : undefined;
+    }
+    const body = lines.filter((l) => !/^Found \d+ /.test(l));
+    // Match lines name the files first, so a context line's path (which may hold `-12-` itself) is one of theirs.
+    const hit = (l: string) => /^(.+?):(\d+):(.*)$/.exec(l);
+    const paths = [...new Set(body.flatMap((l) => hit(l)?.[1] ?? []))].sort((a, b) => b.length - a.length);
+    if (!paths.length) return undefined;
+    const byFile = new Map<string, FoundLine[]>();
+    for (const l of body) {
+        const m = hit(l);
+        let path: string;
+        let found: FoundLine;
+        if (m) {
+            path = m[1]!;
+            found = { line: Number(m[2]), text: m[3]! };
+        } else {
+            const known = paths.find((p) => l.startsWith(`${p}-`));
+            const c = known && /^(\d+)-(.*)$/.exec(l.slice(known.length + 1));
+            if (!known || !c) return undefined;
+            path = known;
+            found = { line: Number(c[1]), text: c[2]!, context: true };
+        }
+        byFile.set(path, [...(byFile.get(path) ?? []), found]);
+    }
+    return { matches: [...byFile] };
+}
+
 /** What a search or listing looked for, as its line says it: a pattern in quotes, a glob as is. */
 export function searchTarget(call: ToolCall): string | undefined {
     if (call.kind === "search") return singleLine(`“${call.pattern}”`);
@@ -570,25 +672,24 @@ export function lineContent(
     running: boolean,
     cwd?: string,
     chatName?: string
-): { label: string; detail: string; code?: boolean; described?: boolean; note?: string } {
+): { label: string; detail: string; described?: boolean; note?: string } {
     const { call, output } = part;
     if (call.kind === "exec") {
         const command = singleLine(commandShown(call.command));
         const description = call.description?.trim();
-        if (description) return { label: sentenceCase(singleLine(description)), detail: command, code: true, described: true };
-        return { label: lineLabel("Run", running), detail: command, code: true };
+        if (description) return { label: sentenceCase(singleLine(description)), detail: command, described: true };
+        return { label: lineLabel("Run", running), detail: command };
     }
     if (call.kind === "search") {
         const where = call.path && shortPath(call.path, cwd);
         const inCwd = !!cwd && !!call.path && pathKey(call.path).replace(/\/+$/, "") === pathKey(cwd).replace(/\/+$/, "");
         const detail = singleLine(`“${call.pattern}”${where && !inCwd ? ` in ${where}` : ""}`);
-        return { label: lineLabel("Search", running), detail, code: true, note: part.isError ? undefined : hitsOf(call, output) };
+        return { label: lineLabel("Search", running), detail, note: part.isError ? undefined : hitsOf(call, output) };
     }
     if (call.kind === "glob") {
         return {
             label: lineLabel("Glob", running),
             detail: call.pattern,
-            code: true,
             note: part.isError ? undefined : hitsOf(call, output)
         };
     }

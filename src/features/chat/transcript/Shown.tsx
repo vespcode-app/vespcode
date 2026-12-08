@@ -26,7 +26,7 @@ export function Shown({ part }: { part: ToolPart }) {
         const Icon = html ? BrowserIcon : ImageIcon;
         return (
             <div className="flex h-6.5 items-center gap-2.5 text-[13px] text-muted compact:h-5.5">
-                <Icon className="size-3.5 shrink-0" />
+                <Icon className="size-4 shrink-0" />
                 {part.isError ? (
                     <span className="text-danger">Couldn&apos;t show it{part.output ? `: ${part.output}` : ""}</span>
                 ) : (

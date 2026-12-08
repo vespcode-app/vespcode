@@ -3,6 +3,7 @@ import { Collapsible } from "@base-ui/react/collapsible";
 import { parseDiffFromFile } from "@pierre/diffs";
 import {
     ArrowSquareOutIcon,
+    BinocularsIcon,
     CaretRightIcon,
     CheckIcon,
     CopyIcon,
@@ -21,18 +22,18 @@ import { useChatsStore } from "@/features/chats/store";
 import { openFileTab } from "@/features/editor/open";
 import { useSettingsStore } from "@/features/settings";
 import { openTerminal } from "@/features/terminal";
-import { IconButton } from "@/ui";
+import { FileIcon, IconButton } from "@/ui";
 import { ChatCwd } from "./context";
 import { DiffView, FileView, type FileChange, type FileRead } from "./DiffView";
 import { toFileRead } from "./fileRead";
 import { fullPath, resolveFileRef } from "./filePaths";
 import { Markdown } from "./Markdown";
+import { SearchResults } from "./SearchResults";
 import { Shown } from "./Shown";
 import { ThoughtIcon } from "./ThoughtIcon";
 import { TodoList } from "./TodoList";
 import {
     blockClassName,
-    codeTargetClassName,
     describedTargetClassName,
     descriptionClassName,
     lineBodyClassName,
@@ -47,7 +48,9 @@ import {
 import {
     chatIdOf,
     editedFiles,
+    exploredSummary,
     failureOf,
+    foundIn,
     iconOf,
     isDenied,
     isRun,
@@ -57,6 +60,7 @@ import {
     itemKey,
     latestOf,
     lineContent,
+    partsOf,
     pathOf,
     readRange,
     runHits,
@@ -65,6 +69,7 @@ import {
     skillOf,
     thoughtPreview,
     toolSearch,
+    withExplored,
     type GroupItem,
     type ToolIcon,
     type ToolPart
@@ -82,11 +87,41 @@ const MAX_LINES = 24;
 export function ToolGroup({ items, streaming }: { items: GroupItem[]; streaming: boolean }) {
     return (
         <div className="flex flex-col">
-            {items.map((item) => (
+            {withExplored(items).map((item) =>
                 // A run keeps its first call's key, so the row stays put (and keeps its fold) as it grows.
-                <Item key={itemKey(item)} item={item} streaming={streaming} />
-            ))}
+                item.kind === "explored" ? (
+                    <Explored key={itemKey(item)} items={item.items} streaming={streaming} />
+                ) : (
+                    <Item key={itemKey(item)} item={item} streaming={streaming} />
+                )
+            )}
         </div>
+    );
+}
+
+/**
+ * Back-to-back lines that only looked around (reads, searches, the web) as
+ * one: "Explored 4 files, 2 searches". It opens onto those lines.
+ */
+function Explored({ items, streaming }: { items: GroupItem[]; streaming: boolean }) {
+    const startOpen = useSettingsStore((s) => s.settings.chat.toolOutputExpanded);
+    const [open, setOpen] = useState(startOpen);
+    const running = items.some((item) => partsOf(item).some((p) => isRunning(p, streaming)));
+    return (
+        <Collapsible.Root open={open} onOpenChange={setOpen}>
+            <Collapsible.Trigger className={cn(lineClassName, "cursor-pointer")}>
+                <LineIcon icon={BinocularsIcon} open={open} />
+                <span className={cn(verbClassName, running && "shimmer")}>{running ? "Exploring" : "Explored"}</span>
+                <span className={softTargetClassName}>{exploredSummary(items)}</span>
+            </Collapsible.Trigger>
+            <Collapsible.Panel className={panelTransition}>
+                <div className={cn(lineBodyClassName, "flex flex-col pb-1")}>
+                    {items.map((item) => (
+                        <Item key={itemKey(item)} item={item} streaming={streaming} />
+                    ))}
+                </div>
+            </Collapsible.Panel>
+        </Collapsible.Root>
     );
 }
 
@@ -97,18 +132,18 @@ export function ToolGroup({ items, streaming }: { items: GroupItem[]; streaming:
  * always in the same spot, however long the line.
  */
 function LineIcon({ icon: Icon, open }: { icon: ToolIcon; open?: boolean }) {
-    if (open === undefined) return <Icon className="size-3.5 shrink-0 text-muted" />;
+    if (open === undefined) return <Icon className="size-4 shrink-0 text-muted" />;
     return (
-        <span className="relative size-3.5 shrink-0">
+        <span className="relative size-4 shrink-0">
             <Icon
                 className={cn(
-                    "size-3.5 text-muted transition-opacity duration-150 group-hover/item:opacity-0",
+                    "size-4 text-muted transition-opacity duration-150 group-hover/item:opacity-0",
                     open && "opacity-0"
                 )}
             />
             <CaretRightIcon
                 className={cn(
-                    "absolute inset-0 m-auto size-3 text-muted opacity-0 transition-[opacity,transform] duration-150 group-hover/item:opacity-100",
+                    "absolute inset-0 m-auto size-3.5 text-muted opacity-0 transition-[opacity,transform] duration-150 group-hover/item:opacity-100",
                     open && "rotate-90 opacity-100"
                 )}
             />
@@ -123,8 +158,11 @@ function LineIcon({ icon: Icon, open }: { icon: ToolIcon; open?: boolean }) {
 function FileName({ path, full = false }: { path: string; full?: boolean }) {
     const cwd = use(ChatCwd);
     return (
-        <span className={cn(codeTargetClassName, "min-w-0")}>
-            {full ? shortPath(path, cwd).replace(/\\/g, "/") : baseName(path)}
+        <span className="flex min-w-0 items-center gap-1.5">
+            <FileIcon name={path} className="size-4" />
+            <span className={targetClassName}>
+                {full ? shortPath(path, cwd).replace(/\\/g, "/") : baseName(path)}
+            </span>
         </span>
     );
 }
@@ -436,7 +474,7 @@ function Item({ item, streaming }: { item: GroupItem; streaming: boolean }) {
     } else if (item.kind === "searches") {
         label = running ? "Searching" : "Searched";
         const patterns = [...new Set(item.parts.flatMap((p) => searchTarget(p.call) ?? []))];
-        target = <span className={codeTargetClassName}>{patterns.join(", ")}</span>;
+        target = <span className={targetClassName}>{patterns.join(", ")}</span>;
         const hits = runHits(item.parts);
         if (hits) notes.push(hits);
     } else {
@@ -452,8 +490,7 @@ function Item({ item, streaming }: { item: GroupItem; streaming: boolean }) {
             const range = readRange(call!);
             if (range) notes.push(range);
         } else if (content.detail) {
-            const className = described ? describedTargetClassName : content.code ? codeTargetClassName : targetClassName;
-            target = <span className={className}>{content.detail}</span>;
+            target = <span className={described ? describedTargetClassName : targetClassName}>{content.detail}</span>;
         }
         if (content.note) notes.push(content.note);
         if (item.repeats) notes.push(`×${item.repeats.length + 1}`);
@@ -573,14 +610,22 @@ function viewOf(part: ToolPart): FileRead | undefined {
     return view ?? undefined;
 }
 
-/** Verbatim mono lines, the tail past `MAX_LINES` counted rather than shown. */
-function Lines({ text, className }: { text: string; className?: string }) {
+/** A command's output line by how it reads: a pass in green, a failure or error in red. */
+function toneOf(line: string): string | undefined {
+    if (/^\s*(?:✓|√|✔)|^\s*(?:PASS|ok)\b|^\s*\d+ pass(?:ed|ing)?\b/.test(line)) return "text-success";
+    if (/^\s*(?:✗|×|✘)|^\s*(?:FAIL|FAILED)\b|\berror\b|^\s*\d+ fail(?:ed|ing|ures?)?\b|\bpanicked\b/i.test(line))
+        return "text-danger";
+    return undefined;
+}
+
+/** Verbatim mono lines, the tail past `MAX_LINES` counted rather than shown; `toned`, passes and failures coloured. */
+function Lines({ text, toned, className }: { text: string; toned?: boolean; className?: string }) {
     const lines = text.replace(/\n+$/, "").split("\n");
     const hidden = Math.max(0, lines.length - MAX_LINES);
     return (
         <div className={className}>
             {lines.slice(0, MAX_LINES).map((line, i) => (
-                <div key={i} className="min-h-[18px] whitespace-pre">
+                <div key={i} className={cn("min-h-[18px] whitespace-pre", toned && toneOf(line))}>
                     {line}
                 </div>
             ))}
@@ -656,6 +701,10 @@ function CallBody({ part }: { part: ToolPart }): ReactNode {
         );
     }
 
+    // What a search or listing found, as files to open; anything unreadable shows as it came.
+    const found = !part.isError ? foundIn(call, part.output) : undefined;
+    if (found) return <SearchResults found={found} pattern={call.kind === "search" ? call.pattern : undefined} />;
+
     const invocation = invocationOf(part, cwd);
     const output = part.output?.trim() ? part.output : "";
     if (!invocation && !output) return null;
@@ -670,7 +719,7 @@ function CallBody({ part }: { part: ToolPart }): ReactNode {
             <div className="mt-0.5 mb-2 overflow-hidden rounded-lg border border-border/80 bg-surface">
                 <div className="flex flex-col gap-1.5 overflow-x-auto px-3 py-2 font-mono text-xs leading-[18px]">
                     <Lines text={invocation} className="text-text" />
-                    {output && <Lines text={output} className={part.isError ? "text-danger" : "text-muted"} />}
+                    {output && <Lines text={output} toned={!part.isError} className={part.isError ? "text-danger" : "text-muted"} />}
                 </div>
                 {(failure || took) && (
                     <div className="flex h-7 items-center gap-2.5 border-t border-border/80 px-3 text-xs text-muted tabular-nums">

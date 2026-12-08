@@ -30,7 +30,8 @@ import { DEV_COMPACT_SOON_MS, devCompact, type DevCompact } from "./devCompactio
  * (seeded with a few, so the sidebar has something to show), turns
  * scripted. A prompt asking for a plan, a question or (outside full access)
  * a command waits on it, as does one for a secret ("everything" asks for
- * those at once); one for subagents starts several. `?compact=<state>` adds a chat in
+ * those at once); one for subagents starts several; one with "tools" makes
+ * every kind of tool call. `?compact=<state>` adds a chat in
  * that state of compaction (`devCompaction.ts`).
  */
 
@@ -44,7 +45,10 @@ const unrestored = new Map<string, TurnCheckpoint[]>();
 const sessions = new Map<string, Session>();
 const timers = new Map<string, number>();
 /** What each running turn still has to play, and what it waits on. */
-const scripts = new Map<string, { reply: string; events: AgentEvent[]; waiting: string[]; hold?: number }>();
+const scripts = new Map<string, { reply: string; events: Step[]; waiting: string[]; hold?: number }>();
+
+/** A script's step: an event, or a wait of some ticks (so a call runs long enough to say how long it took). */
+type Step = AgentEvent | { type: "pause"; ticks: number };
 const chatSinks = new Set<Sink<ChatsUpdate>>();
 const messageSinks = new Map<string, Set<Sink<MessagesUpdate>>>();
 const urls = new Map<string, string>();
@@ -276,9 +280,10 @@ const ask = (requestId: string, request: InputRequest): AgentEvent => ({ type: "
  * a subagent, then a reply with links and the prompt echoed. Asking for a
  * plan, a question, a secret or (outside full access) a command waits on it.
  */
-function script(prompt: string, chat: Chat): AgentEvent[] {
+function script(prompt: string, chat: Chat): Step[] {
     const { config, context } = chat;
     const lower = prompt.toLowerCase();
+    if (/\btools\b/.test(lower)) return toolsScript(chat);
     if (lower.startsWith("/compact")) {
         const running: AgentEvent = { type: "compaction", status: "running", auto: false };
         if (devCompact === "failed") {
@@ -442,6 +447,125 @@ function script(prompt: string, chat: Chat): AgentEvent[] {
     return events;
 }
 
+/**
+ * A prompt with "tools" in it: one turn making every kind of call the
+ * transcript draws, each the way it folds and fails, with no questions asked.
+ */
+function toolsScript(chat: Chat): Step[] {
+    const sep = chat.cwd.includes("\\") ? "\\" : "/";
+    const at = (rel: string) => `${chat.cwd.replace(/[\\/]+$/, "")}${sep}${rel.replace(/\//g, sep)}`;
+    const numbered = (from: number, lines: string[]) =>
+        lines.map((line, i) => `${String(from + i).padStart(6)}→${line}`).join("\n");
+    const ran = (id: string, c: Call, output?: string, isError = false): Step[] => [call(id, c), result(id, output, isError)];
+    const slow = (ticks: number): Step => ({ type: "pause", ticks });
+    const think = (text: string) => words("reasoningDelta", text);
+    const say = (text: string) => words("textDelta", text);
+    const DENIED = "The user doesn't want to proceed with this tool use. The tool use was rejected.";
+    const steps = ["Look around", "Change the files", "Check the change"];
+    const todo = (id: string, done: number) =>
+        ran(id, {
+            kind: "todo",
+            items: steps.map((text, i) => ({ text, status: i < done ? "completed" : i === done ? "inProgress" : "pending" }) as const)
+        }, "Updated.");
+
+    return [
+        ...think("**Planning the tour**\n\nEvery kind of call, once, so each line and body can be checked. "),
+        ...todo("td0", 0),
+
+        // Explored: reads, searches, a listing and the web back to back fold into one line.
+        ...ran("r1", { kind: "readFile", path: at("src/main.tsx") }, numbered(1, [
+            'import { createRoot } from "react-dom/client";',
+            'import { App } from "./App";',
+            "",
+            'createRoot(document.getElementById("root")!).render(<App />);'
+        ])),
+        ...ran("r2", { kind: "readFile", path: at("src/features/chat/transcript/ToolGroup.tsx"), offset: 82, limit: 4 }, numbered(82, [
+            "export function ToolGroup({ items, streaming }) {",
+            "    return (",
+            '        <div className="flex flex-col">',
+            "            {withExplored(items).map((item) =>"
+        ])),
+        ...ran("g1", { kind: "search", pattern: "useCopy", path: chat.cwd }, [
+            `${at("src/lib/clipboard.ts")}:12:export function useCopy() {`,
+            `${at("src/features/chat/transcript/ToolGroup.tsx")}:208:    const [copied, copy] = useCopy();`,
+            `${at("src/features/chat/transcript/ToolGroup.tsx")}-209-    return (`,
+            `${at("src/features/chat/transcript/ReplyAction.tsx")}:9:    const [copied, copy] = useCopy();`
+        ].join("\n")),
+        ...ran("g2", { kind: "search", pattern: "openFileTab", path: at("src") }, [
+            "Found 3 files",
+            at("src/features/editor/open.ts"),
+            at("src/features/chat/transcript/ToolGroup.tsx"),
+            at("src/features/chat/transcript/SearchResults.tsx")
+        ].join("\n")),
+        ...ran("l1", { kind: "glob", pattern: "src/features/chat/**/*.tsx" }, [
+            at("src/features/chat/ChatView.tsx"),
+            at("src/features/chat/transcript/ToolGroup.tsx"),
+            at("src/features/chat/transcript/SearchResults.tsx"),
+            at("src/features/chat/transcript/Subagent.tsx")
+        ].join("\n")),
+        ...ran("w1", { kind: "webFetch", url: "https://react.dev/reference/react/use", prompt: "How does use() read context?" },
+            "use() reads a context like useContext, but may be called in conditionals and loops."),
+        ...ran("w2", { kind: "webSearch", query: "base ui collapsible panel height transition" },
+            "1. Collapsible – Base UI\nhttps://base-ui.com/react/components/collapsible"),
+
+        // A search that came back empty, alone.
+        ...ran("g3", { kind: "search", pattern: "TODO\\(vespcode\\)" }, "No matches found"),
+        ...think("Found what I need. "),
+        ...todo("td1", 1),
+
+        // Edits: a run (an edit and a new file), then one that failed.
+        ...ran("e1", {
+            kind: "editFile",
+            path: at("src/features/chat/transcript/line.ts"),
+            oldString: 'export const lineBodyClassName = "pl-6";\n',
+            newString: '/** Past the icon and its gap. */\nexport const lineBodyClassName = "pl-6";\n'
+        }, "ok"),
+        ...ran("e2", {
+            kind: "writeFile",
+            path: at("src/features/chat/transcript/Explored.tsx"),
+            content: 'import { BinocularsIcon } from "@phosphor-icons/react";\n\nexport function Explored() {\n    return <BinocularsIcon />;\n}\n'
+        }, "File created."),
+        ...ran("e3", { kind: "editFile", path: at("src/App.tsx"), oldString: "const missing = 1;", newString: "const missing = 2;" },
+            "String to replace not found in file.", true),
+        ...todo("td2", 2),
+
+        // Commands: described and slow, toned output, a failure, a denial, a repeat.
+        call("x1", { kind: "exec", command: `cd ${chat.cwd} && bun test src/features/chat`, description: "Run the transcript tests" }),
+        slow(110),
+        result("x1", "bun test v1.2.0\n\nsrc/features/chat/tools.test.ts:\n✓ folds runs [0.4ms]\n✓ parses search output [0.2ms]\n✗ highlights matches [1.1ms]\n\n 2 pass\n 1 fail\nRan 3 tests across 1 file. [48ms]"),
+        ...ran("x2", { kind: "exec", command: "cargo build -p vespcode-engine" },
+            "Exit code 101\n   Compiling vespcode-engine v0.3.0\nerror[E0308]: mismatched types\n  --> crates/engine/src/warm.rs:41:9\nerror: could not compile `vespcode-engine`", true),
+        ...ran("x3", { kind: "exec", command: "git push --force" }, DENIED, true),
+        ...ran("x4", { kind: "exec", command: "git status --short" }, " M src/App.tsx"),
+        ...ran("x5", { kind: "exec", command: "git status --short" }, " M src/App.tsx"),
+
+        // The rest: MCP, VespCode's own tools, a skill, a task's output, a subagent.
+        ...ran("m1", { kind: "mcp", server: "github", tool: "search_issues", input: { query: "repo:vespcode-app/vespcode is:open label:ui" } },
+            '{"total_count": 2, "items": [{"number": 41, "title": "Tool lines wrap on narrow panes"}]}'),
+        ...ran("m2", { kind: "mcp", server: "claude_ai_Gmail", tool: "search_threads", input: { q: "release notes" } }, "[]"),
+        ...ran("v1", { kind: "mcp", server: "vespcode", tool: "browser_navigate", input: { url: "http://localhost:5173" } },
+            '{"did": "Went to localhost:5173"}'),
+        ...ran("v2", { kind: "mcp", server: "vespcode", tool: "browser_click", input: { target: "e12" } },
+            '{"did": "Clicked button “Send”"}'),
+        ...ran("v3", { kind: "mcp", server: "vespcode", tool: "list_chats", input: {} }, "[]"),
+        ...ran("u1", { kind: "unknown", name: "Skill", input: { skill: "simplify", args: "src/features/chat" } }, "Loaded."),
+        ...ran("u2", { kind: "unknown", name: "TaskOutput", input: { task_id: "b7k2" } }, "  VITE v8.0.0  ready in 312 ms"),
+        ...ran("u3", { kind: "unknown", name: "NotebookRead", input: { notebook_path: at("notes/explore.ipynb") } }, "3 cells"),
+        call("s1", { kind: "subagent", description: "Check the other panes", agent: "Explore", prompt: "Find where panes size their content." }),
+        { type: "subagent", parentToolId: "s1", event: { type: "textDelta", text: "Looking at `ChatPanes.tsx`.\n\n" } },
+        { type: "subagent", parentToolId: "s1", event: call("s1r", { kind: "readFile", path: at("src/features/chat/ChatPanes.tsx") }) },
+        { type: "subagent", parentToolId: "s1", event: result("s1r", numbered(1, ["export function ChatPanes() {}"])) },
+        slow(30),
+        { type: "subagent", parentToolId: "s1", event: { type: "textDelta", text: "Panes size by container queries." } },
+        { type: "subagent", parentToolId: "s1", event: { type: "done", status: "completed" } },
+        result("s1", "Panes size by container queries (`@lg/pane:`)."),
+        ...todo("td3", 3),
+
+        ...say("That's every kind of call: reads, searches, a listing and the web folded into **Explored**, edits, a failed edit, commands (slow, failing, denied, repeated), MCP and VespCode's own tools, a skill, a task's output and a subagent."),
+        { type: "usage", inputTokens: 1200, outputTokens: 300 }
+    ];
+}
+
 /** Applies `event` to the chat's streaming reply and passes it on. */
 function feed(chatId: string, replyId: string, event: AgentEvent) {
     if (event.type === "contextUsage") {
@@ -473,7 +597,7 @@ function feed(chatId: string, replyId: string, event: AgentEvent) {
 }
 
 /** The secret a `request_secret` call asks for. */
-function secretOf(event: AgentEvent): SecretRequest | undefined {
+function secretOf(event: Step): SecretRequest | undefined {
     if (event.type !== "toolCall" || event.call.kind !== "mcp" || event.call.tool !== "request_secret") return undefined;
     return { id: event.id, ...(event.call.input as { label: string; reason: string; placeholder?: string }) };
 }
@@ -489,6 +613,7 @@ function play(chatId: string) {
             if (turn.hold) return void turn.hold--;
             const event = turn.events.shift();
             if (!event) return finish(chatId, "completed");
+            if (event.type === "pause") return void (turn.hold = event.ticks);
             feed(chatId, turn.reply, event);
             if (event.type === "compaction" && event.status === "running") turn.hold = COMPACTION_TICKS;
             if (event.type === "inputRequested") {

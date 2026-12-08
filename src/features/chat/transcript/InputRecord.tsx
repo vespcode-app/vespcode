@@ -30,7 +30,7 @@ function RecordLine({
 }) {
     return (
         <div className={lineClassName}>
-            <Icon className="size-3.5 shrink-0 text-muted" />
+            <Icon className="size-4 shrink-0 text-muted" />
             <span className={cn(verbClassName, pending && "shimmer")}>{verb}</span>
             {children && <span className={targetClassName}>{children}</span>}
         </div>

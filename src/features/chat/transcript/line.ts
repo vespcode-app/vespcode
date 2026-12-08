@@ -1,7 +1,7 @@
 /**
  * The classes of a line in a tool group (`ToolGroup`): a small muted icon,
- * the verb in the text colour, what it acted on muted (code and paths in the
- * code font), and what came of it at the line's end.
+ * the verb in the text colour, what it acted on muted, and what came of it
+ * at the line's end.
  */
 
 export const panelTransition =
@@ -11,17 +11,14 @@ export const panelTransition =
 export const lineClassName =
     "group/item flex h-6.5 w-full min-w-0 items-center gap-2.5 text-left text-[13px] compact:h-5.5";
 
-/** What a line opens onto, under its words (past the 14px icon and its gap). */
-export const lineBodyClassName = "pl-6";
+/** What a line opens onto, under its words (past the 16px icon and its gap). */
+export const lineBodyClassName = "pl-6.5";
 
 /** A line's verb: the line's bright part. */
 export const verbClassName = "shrink-0 text-text";
 
 /** What the verb acted on: muted, brighter on hover. */
 export const targetClassName = "min-w-0 truncate text-muted transition-colors duration-150 group-hover/item:text-text";
-
-/** A target that is code (a command, a pattern, a path): in the code font. */
-export const codeTargetClassName = `${targetClassName} font-mono text-xs`;
 
 /** A thought's preview: words, not something acted on, so quieter than a verb. */
 export const softTargetClassName = "min-w-0 truncate text-muted transition-colors duration-150 group-hover/item:text-text";
@@ -30,7 +27,7 @@ export const softTargetClassName = "min-w-0 truncate text-muted transition-color
 export const descriptionClassName = "min-w-[3ch] shrink truncate text-text";
 
 /** What a description was carried out with (the command): the first to be cut short. */
-export const describedTargetClassName = `${codeTargetClassName} shrink-[4]`;
+export const describedTargetClassName = `${targetClassName} shrink-[4]`;
 
 /** A line's trailing aside: hits, a range, how long it took. */
 export const noteClassName = "shrink-0 text-xs text-muted tabular-nums";
