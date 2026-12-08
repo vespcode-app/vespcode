@@ -1,5 +1,6 @@
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
+import { persist } from "zustand/middleware";
+import { debouncedStorage } from "@/lib/debouncedStorage";
 import type { Attachment, ChatConfig } from "@/proto";
 
 /** New-chat drafts are keyed `new:<uuid>`; chat ids are UUIDs, so they can't collide. */
@@ -125,7 +126,8 @@ export const useComposerStore = create<ComposerState>()(
         }),
         {
             name: "vespcode.composer",
-            storage: createJSONStorage(() => localStorage),
+            // Not written on every keystroke: once typing pauses.
+            storage: debouncedStorage(),
             // The worktree's base is for the chat at hand.
             partialize: (s) => ({
                 drafts: s.drafts,

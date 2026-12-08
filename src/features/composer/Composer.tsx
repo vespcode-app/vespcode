@@ -170,15 +170,14 @@ export function Composer({
      * shape. At or below it the box stays two rows whatever is typed.
      */
     const crampedAtRef = useRef(0);
-    /**
-     * Where the field's text began, from the deck's bottom-left corner, as
-     * last laid out — what a shape change slides it from.
-     */
-    const slotRef = useRef<{ tall: boolean; x: number; y: number } | null>(null);
+    /** Where the field's text was as the shape changed — what the slide starts from. */
+    const slideFromRef = useRef<{ x: number; y: number } | null>(null);
 
     const [tall, setTall] = useState(false);
     const [morphing, setMorphing] = useState(false);
-    const [, setWidth] = useState(0);
+    const [width, setWidth] = useState(0);
+    /** The controls' width: a Stop button, a longer model name. Re-measures the one row's room. */
+    const [controlsWidth, setControlsWidth] = useState(0);
     /** The field's tags, so the one-row measure sizes them as drawn. */
     const [tags, setTags] = useState<FoundTag[]>([]);
 
@@ -209,84 +208,91 @@ export function Composer({
     });
     useEffect(() => takeCaret(), [focusToken, chatId]);
 
-    // Decides the shape. The text (or the placeholder, while there's none)
-    // is measured on one line in a hidden span and compared against the room
-    // the one-row shape leaves the field — only measurable while in that
-    // shape, so it's remembered from there, which also keeps the shapes from
-    // flipping back and forth at the edge.
-    const measure = () => {
+    /**
+     * Where the field's text begins, from the deck's bottom-left corner, as
+     * laid out now. Measured from the bottom, where the frame anchors the
+     * deck, so a slide tracks the frame's growing or shrinking top edge.
+     */
+    const fieldSlot = () => {
         const deck = deckRef.current;
         const field = fieldRef.current?.dom;
-        const span = measureRef.current;
-        const controls = controlsRef.current;
-        if (!deck || !field || !span || !controls) return;
+        if (!deck || !field) return null;
+        return {
+            x: field.offsetLeft + parseFloat(getComputedStyle(field).paddingLeft),
+            y: field.offsetTop - deck.offsetHeight
+        };
+    };
 
+    // Slides the field from where the last shape had it to where this one
+    // does (FLIP), rather than letting it jump.
+    useLayoutEffect(() => {
+        const from = slideFromRef.current;
+        slideFromRef.current = null;
+        const field = fieldRef.current?.dom;
+        const to = fieldSlot();
+        if (!from || !field || !to) return;
+        if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        field.animate([{ transform: `translate(${from.x - to.x}px, ${from.y - to.y}px)` }, { transform: "none" }], {
+            duration: MORPH_MS,
+            easing: MORPH_EASING
+        });
+    }, [tall]);
+
+    // What the controls leave the field on one row, and whether they fit
+    // there at all — only measurable while in that shape, so it's remembered
+    // from there, which also keeps the shapes from flipping back and forth at
+    // the edge. Only the box's width or what's in the controls changes it.
+    useLayoutEffect(() => {
+        const deck = deckRef.current;
+        const field = fieldRef.current?.dom;
+        const controls = controlsRef.current;
+        if (tall || !deck || !field || !controls) return;
         // Fractional widths: rounded `clientWidth`s can say the text fits
         // while it is already wrapping by a fraction of a pixel.
         const deckWidth = deck.getBoundingClientRect().width;
-        if (!tall) {
-            // Everything but the field's text box, its padding included: the
-            // two shapes pad the field differently, and reading the tall
-            // one's padding here would let text a few pixels too wide for
-            // one row flip the shape back and forth forever.
-            const style = getComputedStyle(field);
-            const padding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
-            chromeRef.current = deckWidth - field.getBoundingClientRect().width + padding;
-            // The picker spilling out of its column, or its label spilling
-            // out of its button once the model name has truncated away.
-            const buttons = controls.querySelectorAll(":scope > button");
-            const overflowing =
-                controls.scrollWidth > controls.clientWidth ||
-                Array.from(buttons).some((button) => button.scrollWidth > button.clientWidth);
-            if (overflowing) crampedAtRef.current = Math.max(crampedAtRef.current, deckWidth);
-            // Or the model's name (or its effort) cut short: the one row only
-            // holds them whole, so until the deck is wider by what they lack.
-            let lacks = 0;
-            for (const text of Array.from(controls.querySelectorAll(".truncate"))) {
-                lacks += text.scrollWidth - text.clientWidth;
-            }
-            if (lacks > 0) crampedAtRef.current = Math.max(crampedAtRef.current, deckWidth + lacks - 1);
+        // Everything but the field's text box, its padding included: the
+        // two shapes pad the field differently, and reading the tall
+        // one's padding here would let text a few pixels too wide for
+        // one row flip the shape back and forth forever.
+        const style = getComputedStyle(field);
+        const padding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+        chromeRef.current = deckWidth - field.getBoundingClientRect().width + padding;
+        // The picker spilling out of its column, or its label spilling
+        // out of its button once the model name has truncated away.
+        const buttons = controls.querySelectorAll(":scope > button");
+        const overflowing =
+            controls.scrollWidth > controls.clientWidth ||
+            Array.from(buttons).some((button) => button.scrollWidth > button.clientWidth);
+        if (overflowing) crampedAtRef.current = Math.max(crampedAtRef.current, deckWidth);
+        // Or the model's name (or its effort) cut short: the one row only
+        // holds them whole, so until the deck is wider by what they lack.
+        let lacks = 0;
+        for (const text of Array.from(controls.querySelectorAll(".truncate"))) {
+            lacks += text.scrollWidth - text.clientWidth;
         }
-        const room = deckWidth - chromeRef.current;
+        if (lacks > 0) crampedAtRef.current = Math.max(crampedAtRef.current, deckWidth + lacks - 1);
+    }, [tall, width, controlsWidth, config]);
+
+    // Decides the shape: the text (or the placeholder, while there's none)
+    // is measured on one line in a hidden span and compared against the room
+    // the one-row shape leaves the field.
+    useLayoutEffect(() => {
+        const deck = deckRef.current;
+        const span = measureRef.current;
+        if (!deck || !span) return;
+        const deckWidth = deck.getBoundingClientRect().width;
         const next =
             attachments.length > 0 ||
             uploading > 0 ||
             deckWidth <= crampedAtRef.current ||
             draft.includes("\n") ||
-            span.getBoundingClientRect().width > room;
-
+            span.getBoundingClientRect().width > deckWidth - chromeRef.current;
         if (next !== tall) {
+            slideFromRef.current = fieldSlot();
             setTall(next);
             setMorphing(true);
         }
-    };
-
-    // Slides the field from where the last shape had it to where this one
-    // does (FLIP), rather than letting it jump. Measured from the deck's
-    // bottom, where the frame anchors it, so the slide tracks the frame's
-    // growing or shrinking top edge.
-    useLayoutEffect(() => {
-        const deck = deckRef.current;
-        const field = fieldRef.current?.dom;
-        if (!deck || !field) return;
-        const slot = {
-            tall,
-            x: field.offsetLeft + parseFloat(getComputedStyle(field).paddingLeft),
-            y: field.offsetTop - deck.offsetHeight
-        };
-        const previous = slotRef.current;
-        slotRef.current = slot;
-        if (!previous || previous.tall === tall) return;
-        if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-        const dx = previous.x - slot.x;
-        const dy = previous.y - slot.y;
-        field.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], {
-            duration: MORPH_MS,
-            easing: MORPH_EASING
-        });
-    });
-
-    useLayoutEffect(measure);
+    }, [tall, width, controlsWidth, config, draft, tags, suggestion, placeholder, attachments.length, uploading]);
 
     useEffect(() => {
         if (!morphing) return;
@@ -299,13 +305,14 @@ export function Composer({
     // so line-by-line growth stays instant. Written straight to the element:
     // the observer runs before paint, whereas a state update would clip the
     // new line for a frame. Width goes through state so resizing the window
-    // re-renders and re-runs `measure` against the new room.
+    // re-runs the measuring against the new room.
     useResizeObserver(deckRef, (deck) => {
         const frame = frameRef.current;
         if (!frame) return;
         frame.style.height = `${deck.offsetHeight}px`;
         setWidth(deck.clientWidth);
     });
+    useResizeObserver(controlsRef, (controls) => setControlsWidth(controls.clientWidth));
 
     const prompt = draft.trim();
     const canSend = (!!prompt || attachments.length > 0) && uploading === 0;

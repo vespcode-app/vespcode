@@ -1,5 +1,6 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { backend } from "@/lib/backend";
+import { flushPersisted } from "@/lib/debouncedStorage";
 import { isTauri } from "@/lib/platform";
 import { useSettingsStore } from "@/features/settings/store";
 
@@ -44,6 +45,8 @@ export function installUpdate(onProgress: (progress: UpdateProgress) => void): P
     if (!isTauri) return fakeInstall(onProgress);
     const channel = new Channel<UpdateProgress>();
     channel.onmessage = onProgress;
+    // The restart may not give the page time to save on its way out.
+    flushPersisted();
     return invoke("update_install", { onProgress: channel });
 }
 
