@@ -1,4 +1,4 @@
-import { dev } from "@/features/chats/dev";
+import { withDev } from "@/features/chats/devStandIn";
 import { backend } from "@/lib/backend";
 import type { GitBranch, GitChanges, GitFileState, GitRepo, RestorePreview } from "@/proto";
 
@@ -86,7 +86,7 @@ export const gitApi = {
         })),
     /** Puts back what the chat's latest turn changed: every file, or only `paths` (from the checkout's top folder). Resolves to the paths put back. */
     revertTurn: (chatId: string, paths?: string[]) =>
-        backend<string[]>("git_revert_turn", { chatId, paths: paths ?? null }, () => paths ?? dev.restore(chatId)),
+        backend<string[]>("git_revert_turn", { chatId, paths: paths ?? null }, () => paths ?? withDev((dev) => dev.restore(chatId))),
     /** What `restoreCheckpoint` would do. */
     restorePreview: (chatId: string, promptId: string) =>
         backend<RestorePreview>("git_restore_preview", { chatId, promptId }, () => ({
@@ -96,10 +96,10 @@ export const gitApi = {
         })),
     /** Puts the chat's checkout back to how prompt `promptId` found it. Resolves to the paths put back. */
     restoreCheckpoint: (chatId: string, promptId: string) =>
-        backend<string[]>("git_restore_checkpoint", { chatId, promptId }, () => dev.restore(chatId, promptId)),
+        backend<string[]>("git_restore_checkpoint", { chatId, promptId }, () => withDev((dev) => dev.restore(chatId, promptId))),
     /** Takes the chat's latest restore or undo back, while no turn came since. Resolves to the paths put back. */
     undoRestore: (chatId: string) =>
-        backend<string[]>("git_undo_restore", { chatId }, () => dev.undoRestore(chatId)),
+        backend<string[]>("git_undo_restore", { chatId }, () => withDev((dev) => dev.undoRestore(chatId))),
     /** Each uncommitted file at or under `cwd`, by its path from it; null outside a checkout. */
     status: (cwd: string) =>
         backend<Record<string, GitFileState> | null>("git_status", { cwd }, () => ({

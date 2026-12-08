@@ -15,7 +15,7 @@ import type {
 } from "@/proto";
 import { backend } from "@/lib/backend";
 import { isTauri } from "@/lib/platform";
-import { dev } from "./dev";
+import { withDev } from "./devStandIn";
 
 /** Stops a watcher. */
 export type Unwatch = () => void;
@@ -28,7 +28,7 @@ async function watch<T>(
     command: string,
     args: Record<string, unknown>,
     onUpdate: (update: T) => void,
-    devWatch: (onUpdate: (update: T) => void) => Unwatch
+    devWatch: (onUpdate: (update: T) => void) => Promise<Unwatch>
 ): Promise<Unwatch> {
     // Its own sink even when `onUpdate` is one already watching.
     if (!isTauri) return devWatch((update) => onUpdate(update));
@@ -75,8 +75,9 @@ export const chatsApi = {
      */
     create: (cwd: string, config: ChatConfig, worktree?: NewWorktree, onProgress?: (step: WorktreeStep) => void) => {
         if (!isTauri) {
-            if (worktree) return dev.createInWorktree(cwd, config, worktree, onProgress);
-            return Promise.resolve(dev.create(cwd, config));
+            return withDev((dev) =>
+                worktree ? dev.createInWorktree(cwd, config, worktree, onProgress) : dev.create(cwd, config)
+            );
         }
         const channel = new Channel<WorktreeStep>((step) => onProgress?.(step));
         return backend<Chat>("chat_create", { cwd, config, worktree: worktree ?? null, onProgress: channel });
@@ -84,7 +85,7 @@ export const chatsApi = {
 
     /** What the chat runs on; its live run picks it up from the next prompt. */
     setConfig: (chatId: string, config: ChatConfig) =>
-        backend<Chat>("chat_set_config", { chatId, config }, () => dev.update(chatId, { config })),
+        backend<Chat>("chat_set_config", { chatId, config }, () => withDev((dev) => dev.update(chatId, { config }))),
 
     /**
      * Hands the chat to the agent `config` runs on, in the chat itself or a
@@ -92,7 +93,7 @@ export const chatsApi = {
      * a summary of what came before (prompts sent meanwhile wait for it).
      */
     handoff: (chatId: string, config: ChatConfig, mode: HandoffMode) =>
-        backend<Chat>("chat_handoff", { chatId, config, mode }, () => dev.handoff(chatId, config, mode)),
+        backend<Chat>("chat_handoff", { chatId, config, mode }, () => withDev((dev) => dev.handoff(chatId, config, mode))),
 
     /**
      * Forks the chat at `messageId`: a new chat on the same agent, folder
@@ -100,12 +101,12 @@ export const chatsApi = {
      * first prompt carries a summary of it, as a handoff's does.
      */
     fork: (chatId: string, messageId: string) =>
-        backend<Chat>("chat_fork", { chatId, messageId }, () => dev.fork(chatId, messageId)),
+        backend<Chat>("chat_fork", { chatId, messageId }, () => withDev((dev) => dev.fork(chatId, messageId))),
 
     /** The reply streams to the chat's message watchers; while a turn runs it's queued. */
     send: (chatId: string, prompt: string, attachments: Attachment[] = []) =>
         backend<void>("chat_send", { chatId, prompt, attachments }, () =>
-            dev.send(chatId, prompt, attachments)
+            withDev((dev) => dev.send(chatId, prompt, attachments))
         ),
 
     /** Starts the chat's agent ahead of its next prompt; unused, it closes after two minutes. */
@@ -121,39 +122,39 @@ export const chatsApi = {
      * chat instead, resolving to its prompt once it's over.
      */
     interrupt: (chatId: string, takeBack: boolean) =>
-        backend<QueuedPrompt | null>("chat_interrupt", { chatId, takeBack }, () => dev.interrupt(chatId, takeBack)),
+        backend<QueuedPrompt | null>("chat_interrupt", { chatId, takeBack }, () => withDev((dev) => dev.interrupt(chatId, takeBack))),
 
     /** Answers the question or approval the turn waits on. */
     answer: (chatId: string, requestId: string, response: InputResponse) =>
         backend<void>("chat_answer", { chatId, requestId, response }, () =>
-            dev.answer(chatId, requestId, response)
+            withDev((dev) => dev.answer(chatId, requestId, response))
         ),
 
     /** The user's answer to a secret request; null declines. Goes to a private file, never the chat. */
     answerSecret: (id: string, value: string | null) =>
-        backend<void>("secret_answer", { id, value }, () => dev.answerSecret(id, value)),
+        backend<void>("secret_answer", { id, value }, () => withDev((dev) => dev.answerSecret(id, value))),
 
     stopTask: (chatId: string, taskId: string) =>
-        backend<void>("chat_stop_task", { chatId, taskId }, () => dev.stopTask(chatId, taskId)),
+        backend<void>("chat_stop_task", { chatId, taskId }, () => withDev((dev) => dev.stopTask(chatId, taskId))),
 
     /** False if the prompt was sent already. */
     cancelQueued: (chatId: string, id: string) =>
-        backend<boolean>("chat_queue_cancel", { chatId, id }, () => dev.cancelQueued(chatId, id)),
+        backend<boolean>("chat_queue_cancel", { chatId, id }, () => withDev((dev) => dev.cancelQueued(chatId, id))),
 
     /** Stops the running turn and sends the queued prompt next. */
     sendQueuedNow: (chatId: string, id: string) =>
-        backend<void>("chat_queue_send_now", { chatId, id }, () => dev.sendQueuedNow(chatId, id)),
+        backend<void>("chat_queue_send_now", { chatId, id }, () => withDev((dev) => dev.sendQueuedNow(chatId, id))),
 
     reorderQueued: (chatId: string, ids: string[]) =>
-        backend<void>("chat_queue_reorder", { chatId, ids }, () => dev.reorderQueued(chatId, ids)),
+        backend<void>("chat_queue_reorder", { chatId, ids }, () => withDev((dev) => dev.reorderQueued(chatId, ids))),
 
     /** `harness`'s commands and skills in `cwd`, before a chat's run lists its own. */
     commands: (harness: HarnessId, cwd: string) =>
-        backend<SlashCommand[]>("harness_commands", { harness, cwd }, () => dev.commands()),
+        backend<SlashCommand[]>("harness_commands", { harness, cwd }, () => withDev((dev) => dev.commands())),
 
     /** Keeps a copy of a file to send; `data` is its base64. */
     saveAttachment: (name: string, data: string) =>
-        backend<Attachment>("attachment_save", { name, data }, () => dev.saveAttachment(name, data)),
+        backend<Attachment>("attachment_save", { name, data }, () => withDev((dev) => dev.saveAttachment(name, data))),
 
     /** Keeps a copy of a file on disk to send. */
     addAttachment: (path: string) => backend<Attachment>("attachment_add", { path }),
@@ -163,38 +164,38 @@ export const chatsApi = {
         backend<string>(
             "attachment_data_url",
             { path, mimeType },
-            () => dev.attachmentUrl(path)
+            () => withDev((dev) => dev.attachmentUrl(path))
         ),
 
     /** A blank title clears it. */
     rename: (chatId: string, title: string | null) =>
         backend<Chat>("chat_rename", { chatId, title }, () =>
-            dev.update(chatId, { title: title?.trim() || undefined })
+            withDev((dev) => dev.update(chatId, { title: title?.trim() || undefined }))
         ),
 
     setPinned: (chatId: string, pinned: boolean) =>
         backend<Chat>("chat_set_pinned", { chatId, pinned }, () =>
-            dev.update(chatId, { pinnedAt: pinned ? Date.now() : undefined })
+            withDev((dev) => dev.update(chatId, { pinnedAt: pinned ? Date.now() : undefined }))
         ),
 
     /** Archiving unpins. */
     setArchived: (chatId: string, archived: boolean) =>
         backend<Chat>("chat_set_archived", { chatId, archived }, () =>
-            dev.update(chatId, archived ? { archived, pinnedAt: undefined } : { archived })
+            withDev((dev) => dev.update(chatId, archived ? { archived, pinnedAt: undefined } : { archived }))
         ),
 
     /** Deletes the chat and its transcript, stopping its agent. */
     remove: (chatId: string) =>
-        backend<void>("chat_delete", { chatId }, () => dev.remove(chatId)),
+        backend<void>("chat_delete", { chatId }, () => withDev((dev) => dev.remove(chatId))),
 
     /** Every chat, then each change. */
     watchChats: (onUpdate: (update: ChatsUpdate) => void) =>
-        watch("chat_watch", {}, onUpdate, dev.watchChats),
+        watch("chat_watch", {}, onUpdate, (sink) => withDev((dev) => dev.watchChats(sink))),
 
     /** A chat's messages, then each change. */
     watchMessages: (chatId: string, onUpdate: (update: MessagesUpdate) => void) =>
         watch("chat_watch_messages", { chatId }, onUpdate, (sink) =>
-            dev.watchMessages(chatId, sink)
+            withDev((dev) => dev.watchMessages(chatId, sink))
         ),
 
     /** A folder's favicon or app icon as a data URL; null when it has none. */

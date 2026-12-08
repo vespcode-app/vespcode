@@ -16,13 +16,16 @@ const DEV_COMPACT_STATES = ["stale", "soon", "auto", "full", "running", "failed"
 export type DevCompact = (typeof DEV_COMPACT_STATES)[number];
 
 function read(): DevCompact | null {
-    if (!import.meta.env.DEV || typeof window === "undefined") return null;
+    if (typeof window === "undefined") return null;
     const value = new URLSearchParams(window.location.search).get("compact");
     return DEV_COMPACT_STATES.find((state) => state === value) ?? null;
 }
 
-/** The state asked for in the URL, if any; never in a release build. */
-export const devCompact: DevCompact | null = read();
+/**
+ * The state asked for in the URL, if any; never in a release build, where
+ * this folds to null and the module is left out.
+ */
+export const devCompact: DevCompact | null = import.meta.env.DEV ? read() : null;
 
 /** How long after loading `soon`'s chat compacts. */
 export const DEV_COMPACT_SOON_MS = 6_000;
