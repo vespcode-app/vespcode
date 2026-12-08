@@ -334,7 +334,7 @@ export function ChatView() {
         );
     } else if (pendingSetup) {
         top = (
-            <TranscriptScroller follow={pendingSetup}>
+            <TranscriptScroller>
                 <PendingPrompt setup={pendingSetup} />
                 <WorktreeDivider setup={pendingSetup} worktree={chat?.worktree} />
             </TranscriptScroller>
@@ -352,7 +352,6 @@ export function ChatView() {
                             <TranscriptScroller
                                 key={chat?.id}
                                 id={chat?.id}
-                                follow={[messages, handoffs, from]}
                                 minimap={messages}
                                 partial={from > 0}
                             >
@@ -556,7 +555,18 @@ const TranscriptRow = memo(function TranscriptRow({
     handoffs?: readonly Handoff[];
 }) {
     return (
-        <>
+        <div
+            // A turn starts here, for the minimap.
+            data-turn={message.role === "user" ? message.id : undefined}
+            className={cn(
+                "flex flex-col gap-5 compact:gap-3",
+                // Off screen, a finished message skips layout and paint. It
+                // clips what it paints, so it reaches past its content
+                // (hover rows, focus rings) by as much as it pads.
+                message.status !== "streaming" &&
+                    "-m-3 p-3 [contain-intrinsic-size:auto_240px] [content-visibility:auto]"
+            )}
+        >
             <MessageView
                 message={message}
                 onFork={onFork && (() => onFork(message.id))}
@@ -566,7 +576,7 @@ const TranscriptRow = memo(function TranscriptRow({
             />
             {worktree && <WorktreeDivider setup={setup} worktree={worktree} />}
             {handoffs?.map((h) => <HandoffDivider key={h.id} handoff={h} />)}
-        </>
+        </div>
     );
 });
 
@@ -586,8 +596,7 @@ function MessageView({
     restoreBlocked?: boolean;
 }) {
     return message.role === "user" ? (
-        // A turn starts here, for the minimap.
-        <div data-turn={message.id} className="flex flex-col">
+        <div className="flex flex-col">
             <UserMessage message={message} onRestore={onRestore} restoreBlocked={restoreBlocked} />
         </div>
     ) : (

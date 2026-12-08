@@ -49,7 +49,7 @@ fn claude_text() -> TextModel {
 }
 
 /// Collects a watcher's updates.
-fn collect<T: Send + 'static>() -> (Arc<Mutex<Vec<T>>>, impl Fn(T) -> bool + Send + 'static) {
+fn collect<T: Send + 'static>() -> (Arc<Mutex<Vec<T>>>, impl Fn(T) -> bool + Send + Sync + 'static) {
     let seen = Arc::new(Mutex::new(Vec::new()));
     let sink = {
         let seen = seen.clone();
@@ -1410,4 +1410,42 @@ fn watchers_batch_a_chats_events_until_its_next_update() {
         ]
     );
     assert!(watchers.pending.is_empty());
+}
+
+#[tokio::test]
+async fn a_watcher_opened_mid_reply_gets_it_once() {
+    let mock = Mock::new().script(|_| vec![Step::text("a"), Step::Wait, Step::text("b")]);
+    let (_dir, engine, _) = engine_with(mock, Duration::from_secs(60), |_| None);
+    let chat = engine.create_chat("/a".into(), ChatConfig::default()).unwrap();
+    // Another watcher, so the reply's events are held back for a batch.
+    let (_, sink) = collect();
+    engine.watch_messages(&chat.id, sink).unwrap();
+    engine.send(&chat.id, "go".into(), Vec::new()).unwrap();
+    until(|| {
+        let state = engine.state();
+        state.runs[&chat.id].turn.as_ref().is_some_and(|t| !t.assistant.parts.is_empty())
+    })
+    .await;
+
+    let (updates, sink) = collect();
+    engine.watch_messages(&chat.id, sink).unwrap();
+    engine.answer(&chat.id, "r", approve()).unwrap();
+    settle(&engine, &chat.id).await;
+
+    let updates = updates.lock().unwrap();
+    let MessagesUpdate::Snapshot { messages } = &updates[0] else {
+        panic!("{:?}", updates[0]);
+    };
+    let mut reply = messages.last().unwrap().clone();
+    assert!(matches!(&reply.parts[..], [MessagePart::Text { text, .. }] if text == "a"));
+    // What follows the snapshot folds into it without repeating any of it.
+    for update in &updates[1..] {
+        if let MessagesUpdate::Events { message_id, events } = update {
+            assert_eq!(*message_id, reply.id);
+            for event in events {
+                vespcode_proto::fold_event(&mut reply.parts, event);
+            }
+        }
+    }
+    assert!(matches!(&reply.parts[..], [MessagePart::Text { text, .. }] if text == "ab"));
 }

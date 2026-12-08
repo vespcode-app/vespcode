@@ -1111,33 +1111,93 @@ impl Engine {
 
     /// A chat's messages, a reply being written as far as it got, and its
     /// turns' checkpoints, then every change to them.
+    ///
+    /// A long chat's transcript is read and sent without the engine's lock,
+    /// so its other chats carry on meanwhile: the watcher is registered
+    /// first, and what it hears is held until the snapshot has gone.
     pub fn watch_messages(
         &self,
         chat_id: &str,
-        sink: impl Fn(MessagesUpdate) -> bool + Send + 'static,
+        sink: impl Fn(MessagesUpdate) -> bool + Send + Sync + 'static,
     ) -> Result<WatchId> {
-        let mut state = self.state();
-        // The snapshot holds the events held back so far: those go to the
-        // watchers before it, not to it again.
-        state.watchers.flush(chat_id);
-        let mut messages = self.store().messages(chat_id)?;
-        // The saved replies may lag the live ones by up to a second of deltas.
-        if let Some(live) = state.runs.get(chat_id) {
-            for turn in live.turn.iter().chain(live.ended.iter()) {
-                if let Some(saved) = messages.iter_mut().find(|m| m.id == turn.assistant.id) {
-                    *saved = turn.assistant.clone();
+        let sink = Arc::new(sink);
+        // Updates since registering, until the snapshot is sent; `None` after.
+        let held: Arc<Mutex<Option<Vec<MessagesUpdate>>>> = Arc::new(Mutex::new(Some(Vec::new())));
+        let id = {
+            let mut state = self.state();
+            let id = state.watchers.id();
+            let (held, sink) = (held.clone(), sink.clone());
+            let gated = move |update| {
+                let mut held = lock(&held);
+                match held.as_mut() {
+                    Some(updates) => {
+                        updates.push(update);
+                        true
+                    }
+                    None => {
+                        drop(held);
+                        sink(update)
+                    }
+                }
+            };
+            state.watchers.messages.push((id, chat_id.to_owned(), Box::new(gated)));
+            id
+        };
+
+        // Anything saved from here on is in the read, or held (or both:
+        // upserts and removals apply the same twice, checkpoints come whole).
+        let read = self.store().messages(chat_id).map(|m| (m, self.turn_checkpoints(chat_id)));
+        let (mut messages, checkpoints) = match read {
+            Ok(read) => read,
+            Err(error) => {
+                self.unwatch(id);
+                return Err(error.into());
+            }
+        };
+
+        {
+            let mut state = self.state();
+            // The events held back for the watchers so far go to this one's
+            // held updates too...
+            state.watchers.flush(chat_id);
+            // ...and the replies in flight replace their saved copies, which
+            // lag them by up to a second of deltas.
+            let mut live = HashSet::new();
+            if let Some(run) = state.runs.get(chat_id) {
+                for turn in run.turn.iter().chain(run.ended.iter()) {
+                    if let Some(saved) = messages.iter_mut().find(|m| m.id == turn.assistant.id) {
+                        *saved = turn.assistant.clone();
+                        live.insert(saved.id.clone());
+                    }
                 }
             }
+            // So their events held so far are in the snapshot already.
+            if let Some(updates) = lock(&held).as_mut() {
+                updates.retain(|u| !matches!(u, MessagesUpdate::Events { message_id, .. } if live.contains(message_id)));
+            }
         }
-        let checkpoints = self.turn_checkpoints(chat_id);
-        let id = state.watchers.id();
-        if sink(MessagesUpdate::Snapshot { messages })
-            && (checkpoints.is_empty() || sink(MessagesUpdate::Checkpoints { checkpoints }))
-        {
-            state
-                .watchers
-                .messages
-                .push((id, chat_id.to_owned(), Box::new(sink)));
+
+        let sent = sink(MessagesUpdate::Snapshot { messages })
+            && (checkpoints.is_empty() || sink(MessagesUpdate::Checkpoints { checkpoints }));
+        // Then what came meanwhile, in order, until there's no more and
+        // updates go straight through.
+        let sent = sent
+            && loop {
+                let updates = {
+                    let mut held = lock(&held);
+                    let updates = std::mem::take(held.as_mut().expect("held until now"));
+                    if updates.is_empty() {
+                        *held = None;
+                        break true;
+                    }
+                    updates
+                };
+                if !updates.into_iter().all(|update| sink(update)) {
+                    break false;
+                }
+            };
+        if !sent {
+            self.unwatch(id);
         }
         Ok(id)
     }

@@ -15,6 +15,14 @@ import { places, type Place } from "./places";
 const FOLLOW_SLACK = 48;
 
 
+/** Lights the minimap's ticks of the turns `lit`, and only those; touches only the ticks that change. */
+function light(ticks: ReadonlyMap<string, HTMLSpanElement>, lit: ReadonlySet<string>) {
+    for (const [id, tick] of ticks) {
+        const inView = String(lit.has(id));
+        if (tick.dataset.inView !== inView) tick.dataset.inView = inView;
+    }
+}
+
 function placeIn(scroller: HTMLElement, content: HTMLElement): Place | null {
     const top = scroller.getBoundingClientRect().top;
     const block = [...content.children].findIndex((el) => el.getBoundingClientRect().bottom > top);
@@ -33,7 +41,7 @@ function scrollToPlace(scroller: HTMLElement, content: HTMLElement, place: Place
 
 /**
  * The transcript's scroller: messages down the lane, its scrollbar kept
- * clear of it. While scrolled to the end it stays there as `follow` changes
+ * clear of it. While scrolled to the end it stays there as the content grows
  * or the view is resized.
  * Given `id`, one left scrolled elsewhere comes back there when next shown.
  * Given `minimap`, its prompts run as ticks down the left edge. The find
@@ -41,14 +49,12 @@ function scrollToPlace(scroller: HTMLElement, content: HTMLElement, place: Place
  */
 export function TranscriptScroller({
     id,
-    follow,
     minimap,
     partial = false,
     children
 }: {
     /** The thread shown; a scroller keeps the one it mounted with (key it by this). */
     id?: string;
-    follow?: unknown;
     minimap?: Message[];
     /** Its older blocks are still to come: a place among them wouldn't hold once they do, so none is kept. */
     partial?: boolean;
@@ -94,31 +100,42 @@ export function TranscriptScroller({
         };
     }, [id, holdPlace]);
 
-    useLayoutEffect(() => {
-        const scroller = scrollerRef.current;
-        if (scroller && pinnedRef.current) scroller.scrollTop = scroller.scrollHeight;
-    }, [follow]);
-
     const find = useTranscriptFind(scrollerRef, contentRef, pinnedRef);
     useShortcut("findInChat", find.start, useChatPane().focused);
 
     const items = useMemo(() => (minimap ? minimapItems(minimap) : []), [minimap]);
     const [ticks] = useState(() => new Map<string, HTMLSpanElement>());
 
+    // The turns' blocks (`[data-turn]`, among the content's own children),
+    // in order; found again only once the children change.
+    const turnsRef = useRef<HTMLElement[] | null>(null);
+
     // Lights the ticks whose turns are on screen: a turn runs from its
     // prompt to the next one. Written straight onto the ticks, not rendered.
+    // Turns are in order down the page, so only those around the view are measured.
     const markInView = useCallback(() => {
         const el = scrollerRef.current;
-        if (!el || ticks.size === 0) return;
+        const content = contentRef.current;
+        if (!el || !content || ticks.size === 0) return;
+        const turns = (turnsRef.current ??= [...content.children].filter(
+            (child): child is HTMLElement => child instanceof HTMLElement && !!child.dataset.turn
+        ));
         const view = el.getBoundingClientRect();
-        const turns = [...el.querySelectorAll<HTMLElement>("[data-turn]")];
-        const contentBottom = contentRef.current?.getBoundingClientRect().bottom ?? view.bottom;
-        turns.forEach((turn, i) => {
-            const top = turn.getBoundingClientRect().top;
-            const bottom = turns[i + 1]?.getBoundingClientRect().top ?? contentBottom;
-            const tick = ticks.get(turn.dataset.turn ?? "");
-            if (tick) tick.dataset.inView = String(bottom > view.top && top < view.bottom);
-        });
+        const contentBottom = content.getBoundingClientRect().bottom;
+        const bottom = (i: number) => turns[i + 1]?.getBoundingClientRect().top ?? contentBottom;
+        // The first turn that ends below the view's top.
+        let lo = 0;
+        let hi = turns.length;
+        while (lo < hi) {
+            const mid = (lo + hi) >> 1;
+            if (bottom(mid) > view.top) hi = mid;
+            else lo = mid + 1;
+        }
+        const lit = new Set<string>();
+        for (let i = lo; i < turns.length && turns[i]!.getBoundingClientRect().top < view.bottom; i++) {
+            lit.add(turns[i]!.dataset.turn!);
+        }
+        light(ticks, lit);
     }, [ticks]);
 
     const frame = useRef(0);
@@ -131,16 +148,24 @@ export function TranscriptScroller({
         const el = scrollerRef.current;
         const content = contentRef.current;
         if (!el || !content) return;
-        const observer = new ResizeObserver((entries) => {
-            // Text reflows as the view is resized: at the end, it stays there.
-            if (pinnedRef.current && entries.some((e) => e.target === el)) el.scrollTop = el.scrollHeight;
+        // Following the end: as the content grows (a reply streams, older
+        // messages come in) or the view is resized, at the end it stays
+        // there. Told after layout, so it costs no layout of its own.
+        const observer = new ResizeObserver(() => {
+            if (pinnedRef.current) el.scrollTop = el.scrollHeight;
             if (heldRef.current) holdPlace(heldRef.current.place);
             scheduleMark();
         });
         observer.observe(el);
         observer.observe(content);
+        const children = new MutationObserver(() => {
+            turnsRef.current = null;
+            scheduleMark();
+        });
+        children.observe(content, { childList: true });
         return () => {
             observer.disconnect();
+            children.disconnect();
             cancelAnimationFrame(frame.current);
         };
     }, [scheduleMark, holdPlace]);
