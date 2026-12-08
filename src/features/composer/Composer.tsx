@@ -22,7 +22,7 @@ import { SendButton, StopButton, type SendMode } from "./SendButton";
 import { SlashMenu } from "./SlashMenu";
 import { addDraftAttachments, composer, useComposerStore, useDraft, useDraftAttachments } from "./store";
 import { usePromptSuggestion } from "./suggestion";
-import { HINT_ROOM, SuggestionHint } from "./SuggestionHint";
+import { HINT_ROOM, SuggestionHint, SuggestionMeasure } from "./SuggestionHint";
 import { useHighlight } from "./useHighlight";
 import { TagFace } from "./TagChip";
 import { tagPieces, type FoundTag } from "./tags";
@@ -535,7 +535,7 @@ export function Composer({
                                 fit on the one row too. */}
                             {draft === ""
                                 ? suggestion !== null
-                                    ? suggestion + HINT_ROOM
+                                    ? <SuggestionMeasure suggestion={suggestion} />
                                     : placeholder
                                 : tagPieces(draft, tags).map((piece, i) =>
                                       "tag" in piece ? <TagFace key={i} tag={piece.tag} /> : piece.text

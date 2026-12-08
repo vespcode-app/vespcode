@@ -24,6 +24,35 @@ function TabKeyIcon() {
     );
 }
 
+/** The Tab key as the hint draws it. */
+function TabKey() {
+    return (
+        <Kbd className="h-5 rounded-[4px] bg-raised px-1.5 text-[11px]">
+            <TabKeyIcon />
+            Tab
+        </Kbd>
+    );
+}
+
+/** Spaced and aligned as in the hint. */
+const KEY_SLOT = "ml-1.5 inline-flex h-6 items-center align-top";
+
+/**
+ * The suggestion and its Tab hint as drawn, for the one-row measure: sized by
+ * the text stand-in, the real key, a few pixels wider, wrapped onto a line of
+ * its own in a box that had measured as one row.
+ */
+export function SuggestionMeasure({ suggestion }: { suggestion: string }) {
+    return (
+        <>
+            {suggestion}
+            <span className={KEY_SLOT}>
+                <TabKey />
+            </span>
+        </>
+    );
+}
+
 /**
  * The agent's guess at the next prompt, drawn over the field in its place and
  * type so the Tab hint can follow the text; only the hint takes clicks.
@@ -39,12 +68,9 @@ export function SuggestionHint({ suggestion, onUse }: { suggestion: string; onUs
                 onPointerDown={(event) => event.preventDefault()}
                 onClick={onUse}
                 // As tall as the line and top-aligned in it, so the key centers on the text.
-                className="pointer-events-auto ml-1.5 inline-flex h-6 cursor-pointer items-center align-top [&:hover_kbd]:text-text"
+                className={`pointer-events-auto cursor-pointer [&:hover_kbd]:text-text ${KEY_SLOT}`}
             >
-                <Kbd className="h-5 rounded-[4px] bg-raised px-1.5 text-[11px]">
-                    <TabKeyIcon />
-                    Tab
-                </Kbd>
+                <TabKey />
             </button>
         </div>
     );
