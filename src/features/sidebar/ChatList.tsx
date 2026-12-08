@@ -143,7 +143,6 @@ export function ChatList() {
                             foldKey={DRAFTS}
                             name="Drafts"
                             list={NO_CHATS}
-                            count={loose.length}
                             drafts={loose}
                             statuses={statuses.of}
                             row={row}
@@ -297,13 +296,13 @@ function NewChat({ path, name }: { path: string; name: string }) {
 
 /**
  * A foldable group of chats under a caret and a name (a project or Drafts),
- * its count at the header's end, with an optional hover `action` there. With
+ * with an optional hover `action` at the header's end. With
  * `footer` (Archived), the header is a row with that icon instead, kept at
  * the list's bottom, past a hairline, and in view while folded.
  * Lists its new-chat drafts, then the first few chats; the open chat and
  * chats that aren't idle always show. A chat with
  * chats its agent started can hide those (`Family`). Folded, its
- * header says what's inside: what its chats are doing, else how many it has.
+ * header says what its chats are doing; Archived's, else how many it has.
  * With `menu`, the header's "⋯" (on hover, left of `action`) and a
  * right-click open it.
  */
@@ -315,7 +314,6 @@ function Group({
     footer,
     field,
     list,
-    count = list.length,
     drafts = NO_DRAFTS,
     statuses,
     row,
@@ -338,8 +336,6 @@ function Group({
     /** The name being edited: shown in place of the header's button. */
     field?: ReactNode;
     list: Chat[];
-    /** At the header's end; how many chats it has by default. */
-    count?: number;
     /** New chats' unsent prompts, listed above the chats, all of them. */
     drafts?: NewChatDraft[];
     statuses: Statuses["of"];
@@ -400,7 +396,8 @@ function Group({
     const summary = (
         <Summary
             list={list}
-            count={count}
+            // Only Archived says how many it has.
+            count={footer ? list.length : undefined}
             statuses={collapsed ? statuses : undefined}
             // The actions show over it.
             className={cn(
@@ -538,7 +535,7 @@ function RowsSkeleton() {
 
 /**
  * A group header's end: with `statuses` (folded), what its chats are doing,
- * most urgent first; else, or with none doing anything, `count`.
+ * most urgent first; else, or with none doing anything, `count` if given.
  */
 function Summary({
     list,
@@ -547,7 +544,7 @@ function Summary({
     className
 }: {
     list: Chat[];
-    count: number;
+    count?: number;
     statuses?: Statuses["of"];
     className?: string;
 }) {
