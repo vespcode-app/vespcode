@@ -146,7 +146,7 @@ function Bar({
             .catch((error) => toast.error({ title: "Couldn't stop it", description: errorMessage(error) }));
 
     return (
-        <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border/80 pr-2 pl-3 text-xs text-muted">
+        <div className="flex h-9 shrink-0 items-center gap-2 border-b border-border/80 pr-2 pl-3 text-xs text-muted">
             {running ? (
                 <span className="grid size-3.5 shrink-0 place-items-center text-info">
                     <Spinner label="Running" />

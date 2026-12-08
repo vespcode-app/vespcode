@@ -114,7 +114,7 @@ export function BrowserView({ id }: { id: string }) {
 function Toolbar({ tab }: { tab: BrowserTab }) {
     const picking = useBrowserStore((s) => s.picking === tab.id);
     return (
-        <div className="relative flex h-10 shrink-0 items-center gap-0.5 px-2">
+        <div className="relative flex h-9 shrink-0 items-center gap-0.5 px-2">
             <IconButton
                 label="Back"
                 side="top"

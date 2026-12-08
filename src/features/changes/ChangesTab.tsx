@@ -174,7 +174,7 @@ function Toolbar({
     const count = `${files.length} ${files.length === 1 ? "file" : "files"} changed`;
 
     return (
-        <div className="flex h-10 shrink-0 items-center gap-1 border-b border-border/80 pr-2 pl-3">
+        <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border/80 pr-2 pl-3">
             <div className="flex min-w-0 flex-1 items-center gap-2">
                 <span className="truncate text-[13px] font-medium text-text">
                     {files.length === 0 ? (turn ? "Last turn" : "Changes") : turn ? `${count} last turn` : count}

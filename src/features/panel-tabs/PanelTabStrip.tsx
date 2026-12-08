@@ -20,9 +20,10 @@ import { OpenTabChoices } from "./OpenTabChoices";
 import { panelTabs, usePanelTabsStore, type PanelTab } from "./store";
 
 /**
- * The tabs panel's head: its tabs, editor-like, then + for what can be opened
- * (a terminal, a browser tab, the folder's changes or history) and the toggle
- * that maximizes the panel over the chat.
+ * The tabs panel's head: its tabs, editor-like, each as wide as its title,
+ * then + for what can be opened (a terminal, a browser tab, the folder's
+ * changes or history); at the far end, the toggle that maximizes the panel
+ * over the chat.
  * A press shows one, dragging reorders, middle-click or × closes, right-click
  * for more; past its room the strip scrolls (the wheel scrolls it sideways).
  */
@@ -40,7 +41,10 @@ export function PanelTabStrip() {
                 ref={scroller}
                 role="tablist"
                 aria-label="Open tabs"
-                className="hide-scrollbar flex h-full min-w-0 items-center gap-0.5 overflow-x-auto"
+                className={cn(
+                    "hide-scrollbar flex h-full min-w-0 items-center gap-0.5 overflow-x-auto",
+                    list.length === 0 && "hidden"
+                )}
             >
                 {list.map((tab, index) => (
                     <PanelTabItem
@@ -52,6 +56,7 @@ export function PanelTabStrip() {
                 ))}
             </div>
             <NewTabMenu />
+            <span className="min-w-0 flex-1" />
             <MaximizeButton />
         </div>
     );
@@ -94,10 +99,14 @@ function MaximizeButton() {
     );
 }
 
-/** A panel tab: muted, the shown one on `bg-hover`. Its own recipe: the top bar's tabs sit on the chrome. */
+/**
+ * A panel tab: muted, the shown one on `bg-hover`; as wide as its title, up to
+ * 200px, never squeezed (the strip scrolls). Its own recipe: the top bar's
+ * tabs sit on the chrome.
+ */
 const panelTabClassName = (active: boolean) =>
     cn(
-        "group/tab relative flex h-7 w-40 min-w-20 shrink cursor-default items-center gap-1.5 rounded-md pr-1 pl-2.5",
+        "group/tab relative flex h-7 max-w-50 shrink-0 cursor-default items-center gap-1.5 rounded-md pr-1 pl-2",
         "text-[13px] outline-none transition-colors duration-150 focus-visible:ring-1 focus-visible:ring-muted/50",
         active
             ? "bg-hover text-text"
@@ -181,7 +190,8 @@ function CloseButton({ tab, active }: { tab: PanelTab; active: boolean }) {
             aria-label={`Close ${tab.title}`}
             tabIndex={-1}
             onClick={() => panelTabs.close(tab.id)}
-            className={cn(tabCloseClassName(active || !!tab.dirty), "relative")}
+            // On the shown tab's `bg-hover`, the ×'s own hover needs a step more.
+            className={cn(tabCloseClassName(active || !!tab.dirty), "relative", active && "hover:bg-border/70")}
         >
             <XIcon className={cn("size-3", tab.dirty && "opacity-0 group-hover/tab:opacity-100")} />
             {tab.dirty && (

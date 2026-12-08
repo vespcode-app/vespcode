@@ -185,7 +185,7 @@ function Toolbar({
     const readOnly = text ? doc?.file?.readOnly : null;
 
     return (
-        <div className="flex h-10 shrink-0 items-center gap-1 border-b border-border/80 pr-2 pl-3">
+        <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border/80 pr-2 pl-3">
             <FileIcon name={name} className="mr-1 size-3.5" />
             <Tooltip>
                 <Tooltip.Trigger

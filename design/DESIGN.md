@@ -102,7 +102,14 @@ rail.
 **Panel header** (top of a panel / tab / pane):
 `flex h-10 shrink-0 items-center gap-1 border-b border-border/80 px-2` (or
 `pl-3 pr-2` when it starts with text). Title `text-[13px] font-medium`;
-context after it in `text-xs text-muted`.
+context after it in `text-xs text-muted`. A tab's own toolbar, under the
+tabs panel's strip (changes, history, a file, a browser tab…), is a
+secondary bar: the same recipe at `h-9`, so the two don't read as twin headers.
+
+**Tabs panel strip**: tabs, then `+` right after them, then a spacer and the
+maximize toggle at the far end. Panel tabs never squeeze below their title:
+past the room the strip scrolls. Empty, the panel lists what can be opened
+(a muted "Open a tab" label over list rows), a little above the middle.
 
 **List row**: `flex h-7.5 items-center gap-2 rounded-md px-2 text-[13px]
 text-muted hover:bg-hover/60`; selected `bg-hover text-text`. Leading icon

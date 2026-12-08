@@ -44,7 +44,7 @@ export function HistoryToolbar({
     const pressed = "size-7 aria-pressed:bg-hover aria-pressed:text-text";
 
     return (
-        <div className="flex h-10 shrink-0 items-center gap-1 border-b border-border/80 pr-2 pl-3">
+        <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border/80 pr-2 pl-3">
             <div className="flex min-w-0 flex-1 items-center gap-2 text-xs">
                 {branch && (
                     <span className="flex min-w-0 items-center gap-1.5">

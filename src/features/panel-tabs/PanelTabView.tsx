@@ -80,9 +80,11 @@ function useFocusHandover(tab: PanelTab | undefined) {
 
 function Empty() {
     return (
-        <div className="flex min-h-0 flex-1 items-center justify-center p-4">
+        // A little above the middle, where the eye lands.
+        <div className="flex min-h-0 flex-1 items-center justify-center p-4 pb-[12vh]">
             {/* Grid sizes every row to the widest one, so labels and keys never overflow. */}
             <div className="grid min-w-64">
+                <p className="px-2 pb-1 text-xs text-muted">Open a tab</p>
                 <OpenTabChoices as="rows" />
             </div>
         </div>
