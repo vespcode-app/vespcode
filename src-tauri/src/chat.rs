@@ -250,6 +250,21 @@ pub async fn chat_send(
     engine.send_with(&chat_id, prompt, attachments, mode).map_err(err)
 }
 
+/// Starts the chat's agent ahead of its next prompt, as the user types it;
+/// unused, it closes after a couple of minutes. Each call renews that.
+#[tauri::command]
+pub async fn chat_warm(engine: State<'_, Engine>, chat_id: String) -> Result<(), String> {
+    engine.warm(&chat_id).map_err(err)
+}
+
+/// [`chat_warm`] for the new-chat view: an agent in `cwd` on `config`, for
+/// the chat its prompt makes.
+#[tauri::command]
+pub async fn chat_warm_new(engine: State<'_, Engine>, cwd: String, config: ChatConfig) -> Result<(), String> {
+    engine.warm_new(&cwd, &config);
+    Ok(())
+}
+
 /// Stops the chat's running turn; its run stays up for the next prompt. With
 /// `take_back`, a prompt not answered yet leaves the chat and is returned,
 /// once the turn has ended.

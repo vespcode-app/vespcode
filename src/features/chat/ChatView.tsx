@@ -55,6 +55,7 @@ import { QueueShelf } from "./QueueShelf";
 import { SubagentView } from "./SubagentView";
 import { currentTodos } from "./todos";
 import { TodoShelf } from "./TodoShelf";
+import { useWarmAgent } from "./warm";
 
 const LANE_WIDTHS: Record<TranscriptWidth, string> = {
     narrow: "40rem",
@@ -98,6 +99,7 @@ export function ChatView() {
     const turns = useMemo(() => turnsOf(chat?.id, checkpoints), [chat?.id, checkpoints]);
     const [restore, setRestore] = useState<RestoreRequest | null>(null);
     const [config, setConfig] = useChatConfig();
+    useWarmAgent(chat?.id ?? null, cwd, config, busy);
     const lastReply = messages.findLast((m) => m.role === "assistant");
     const waiting = lastReply?.status === "streaming" ? pendingInputs(lastReply.parts) : [];
     const todos = currentTodos(messages);

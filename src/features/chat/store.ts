@@ -117,7 +117,7 @@ const warn = (title: string) => (error: unknown) =>
     toast.error({ title, description: errorMessage(error) });
 
 /** Whether a new chat in `cwd` gets a worktree: picked, and `cwd` is a checkout with a commit. */
-function wantsWorktree(cwd: string) {
+export function wantsWorktree(cwd: string) {
     if (useComposerStore.getState().newChatWorkspace !== "worktree") return false;
     return !!git.known(cwd)?.commit;
 }

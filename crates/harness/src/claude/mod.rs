@@ -2,11 +2,21 @@
 //! protocol over stdin/stdout.
 //!
 //! - The session opens with an `initialize` control request, whose answer
-//!   lists the commands and skills ([`commands`]); the first prompt waits for
-//!   it (or [`INITIALIZE_WAIT`]). Each turn is a user line on stdin (`$skill`
-//!   rewritten to what Claude takes, attachments listed under the prompt and
-//!   images inline) and ends with the CLI's `result` frame. The process stays
-//!   up between turns until stdin closes.
+//!   lists the commands and skills ([`commands`]). The first prompt goes in
+//!   behind it at once, unless it names a `$skill`: rewriting that needs the
+//!   list, so it waits for the answer (or [`INITIALIZE_WAIT`]). Each turn is
+//!   a user line on stdin (`$skill` rewritten to what Claude takes,
+//!   attachments listed under the prompt and images inline) and ends with
+//!   the CLI's `result` frame. The process stays up between turns until
+//!   stdin closes.
+//! - A warm run ([`warm`]) boots with no prompt; its first comes in by
+//!   [`RunCommand::Send`]. The CLI does nothing until then: no model turn.
+//! - VespCode's MCP server is set with the `mcp_set_servers` control request,
+//!   not `--mcp-config`: given that flag, the CLI holds the first turn until
+//!   every MCP server (the user's own too) has connected, seconds on a
+//!   setup with a few; set this way, ours is up for the first turn and the
+//!   user's connect behind it, as in a plain `claude -p`. A warm run gets
+//!   it once it's known whose it is ([`RunCommand::SetMcp`]).
 //! - Permissions ride the control channel (`--permission-prompt-tool stdio`):
 //!   the CLI sends `can_use_tool` and waits for the answer. The access mode
 //!   decides what's asked ([`approval`]); `AskUserQuestion` and plan mode's
@@ -75,12 +85,14 @@ pub use overrides::{configure, parse_env, split_args};
 
 const NAME: &str = "claude";
 const INITIALIZE_ID: &str = "vespcode_initialize";
+/// The `mcp_set_servers` a run starts with.
+const MCP_ID: &str = "vespcode_mcp";
 /// Asked once `initialize` answers: the context window, before the first
 /// turn's `result` would report it.
 const CONTEXT_USAGE_ID: &str = "vespcode_context_usage";
 /// Asked as each turn ends: what fills the window by then.
 const CONTEXT_BREAKDOWN_ID: &str = "vespcode_context_breakdown";
-/// How long the first prompt waits on the `initialize` response.
+/// How long a first prompt naming a `$skill` waits on the `initialize` response.
 const INITIALIZE_WAIT: Duration = Duration::from_secs(5);
 /// How long an interrupted turn may take to report its end before the run
 /// reports it interrupted anyway.
@@ -138,6 +150,13 @@ impl Harness for Claude {
         request.auto_compact_window = options.auto_compact_window;
         request.prompt_suggestions = options.prompt_suggestions;
         run(request, options.binary.as_deref())
+    }
+
+    fn warm(&self, mut request: RunRequest) -> Option<Result<Run, HarnessError>> {
+        let options = (self.options)();
+        request.auto_compact_window = options.auto_compact_window;
+        request.prompt_suggestions = options.prompt_suggestions;
+        Some(warm(request, options.binary.as_deref()))
     }
 
     fn run_text(&self, prompt: String, model: Option<&str>) -> Result<Run, HarnessError> {
@@ -204,7 +223,17 @@ fn permission_mode(access: AccessMode, plan: bool) -> &'static str {
 /// `request.prompt` as its first turn. Must be called from inside a tokio
 /// runtime.
 pub fn run(request: RunRequest, binary: Option<&Path>) -> Result<Run, HarnessError> {
-    start(request, binary, false)
+    start(request, binary, Launch::Chat)
+}
+
+/// Starts a `claude` session for `request` with no prompt yet
+/// (`request.prompt` is unused): the CLI boots, and the first prompt sent
+/// ([`RunHandle::send`]) starts its first turn. Must be called from inside a
+/// tokio runtime.
+///
+/// [`RunHandle::send`]: crate::RunHandle::send
+pub fn warm(request: RunRequest, binary: Option<&Path>) -> Result<Run, HarnessError> {
+    start(request, binary, Launch::Warm)
 }
 
 /// Starts a one-turn text run (a chat title, a branch name) that answers
@@ -215,7 +244,18 @@ pub fn run(request: RunRequest, binary: Option<&Path>) -> Result<Run, HarnessErr
 ///
 /// [`TEXT_INSTRUCTIONS`]: crate::TEXT_INSTRUCTIONS
 pub fn run_text(prompt: String, model: Option<&str>, binary: Option<&Path>) -> Result<Run, HarnessError> {
-    start(crate::text_request(NAME, prompt, model)?, binary, true)
+    start(crate::text_request(NAME, prompt, model)?, binary, Launch::Text)
+}
+
+/// What a session starts as.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Launch {
+    /// A chat's, with its first prompt.
+    Chat,
+    /// A chat's, its first prompt to come.
+    Warm,
+    /// A [`run_text`] run.
+    Text,
 }
 
 /// The launch flags beyond [`ARGS`] for a chat's run.
@@ -235,18 +275,16 @@ fn launch_args(request: &RunRequest) -> Vec<String> {
         args.extend(["--resume".into(), session.into()]);
     }
     args.extend(config_args(&request.config, request.auto_compact_window));
-    // Beside the user's own servers: the CLI merges an inline config with them.
-    if let Some(mcp) = &request.mcp {
-        args.extend(["--mcp-config".into(), mcp_config_arg(mcp)]);
-    }
+    // `request.mcp` goes in by control request, not `--mcp-config` (see the
+    // module docs).
     if request.prompt_suggestions {
         args.extend(["--prompt-suggestions".into(), "true".into()]);
     }
     args
 }
 
-/// `text`: a [`run_text`] run.
-fn start(request: RunRequest, binary: Option<&Path>, text: bool) -> Result<Run, HarnessError> {
+fn start(request: RunRequest, binary: Option<&Path>, launch: Launch) -> Result<Run, HarnessError> {
+    let text = launch == Launch::Text;
     let exe = find(binary)?;
     let mut cmd = overrides::command(&exe);
     cmd.args(ARGS)
@@ -296,8 +334,14 @@ fn start(request: RunRequest, binary: Option<&Path>, text: bool) -> Result<Run, 
     tokio::spawn(cli::write_stdin(stdin, stdin_rx));
     if !text {
         let _ = stdin_tx.send(wire::initialize_line(INITIALIZE_ID, request.prompt_suggestions));
+        if request.mcp.is_some() {
+            let _ = stdin_tx.send(wire::mcp_set_servers_line(MCP_ID, mcp_servers(request.mcp.as_ref())));
+        }
     }
 
+    // Rewriting a `$skill` needs the command list `initialize` answers with.
+    let hold = launch == Launch::Chat && request.prompt.contains('$');
+    let first = (launch != Launch::Warm).then_some((request.prompt, request.attachments));
     let (events_tx, events) = mpsc::channel(256);
     let (handle, commands) = RunHandle::new();
     let session = Session {
@@ -308,15 +352,14 @@ fn start(request: RunRequest, binary: Option<&Path>, text: bool) -> Result<Run, 
         events: events_tx,
         normalizer: Normalizer::default(),
         stderr,
-        turns: 1,
+        turns: usize::from(first.is_some()),
         woken: false,
         text,
         resumed: request.resume.as_deref().is_some_and(|s| !s.is_empty()),
         controls_sent: 0,
         interrupt_deadline: None,
-        first: Some((request.prompt, request.attachments)),
-        // A text run needs nothing `initialize` reports.
-        first_deadline: (!text).then(|| Instant::now() + INITIALIZE_WAIT),
+        first,
+        first_deadline: hold.then(|| Instant::now() + INITIALIZE_WAIT),
         pending: HashMap::new(),
         access: request.config.access,
         plan: request.config.plan,
@@ -431,7 +474,8 @@ struct Session {
     controls_sent: u64,
     /// Set while an interrupt waits for its turn to end.
     interrupt_deadline: Option<Instant>,
-    /// The first prompt and its files, held until `initialize` answers.
+    /// The first prompt and its files until written: at once, or once
+    /// `initialize` answers when it names a `$skill`. None for a warm run.
     first: Option<(String, Vec<String>)>,
     first_deadline: Option<Instant>,
     /// `can_use_tool` requests waiting on the user, by request id.
@@ -663,6 +707,11 @@ impl Session {
                 self.write(wire::stop_task_line(&id, &task_id));
                 Ok(())
             }
+            RunCommand::SetMcp(server) => {
+                let id = self.control_id(MCP_ID);
+                self.write(wire::mcp_set_servers_line(&id, mcp_servers(server.as_ref())));
+                Ok(())
+            }
             RunCommand::Interrupt => {
                 if self.turns == 0 || self.interrupt_deadline.is_some() {
                     return Ok(());
@@ -876,20 +925,22 @@ async fn wait_or_kill(child: &mut Child) -> Option<std::process::ExitStatus> {
     None
 }
 
-/// The inline `--mcp-config` JSON for an injected server. `timeout` (ms) is
-/// how long one of its tool calls may run.
-fn mcp_config_arg(mcp: &vespcode_proto::McpServer) -> String {
-    serde_json::json!({
-        "mcpServers": {
-            &mcp.name: {
-                "command": mcp.command,
-                "args": mcp.args,
-                "env": mcp.env,
-                "timeout": vespcode_proto::McpServer::TOOL_TIMEOUT_SECS * 1000,
-            }
-        }
-    })
-    .to_string()
+/// The `servers` of an `mcp_set_servers` request for an injected server (an
+/// empty map for none). `timeout` (ms) is how long one of its tool calls may
+/// run.
+fn mcp_servers(mcp: Option<&vespcode_proto::McpServer>) -> Value {
+    let mut servers = serde_json::Map::new();
+    if let Some(mcp) = mcp {
+        let config = serde_json::json!({
+            "type": "stdio",
+            "command": mcp.command,
+            "args": mcp.args,
+            "env": mcp.env,
+            "timeout": vespcode_proto::McpServer::TOOL_TIMEOUT_SECS * 1000,
+        });
+        servers.insert(mcp.name.clone(), config);
+    }
+    Value::Object(servers)
 }
 
 #[cfg(test)]
@@ -914,6 +965,29 @@ mod tests {
         assert!(!launch_args(&request).join(" ").contains("--prompt-suggestions"));
         request.prompt_suggestions = true;
         assert!(launch_args(&request).join(" ").contains("--prompt-suggestions true"));
+    }
+
+    #[test]
+    fn our_mcp_server_is_set_by_control_request() {
+        let mcp = vespcode_proto::McpServer {
+            name: "vespcode".into(),
+            command: "/opt/vespcode".into(),
+            args: vec!["mcp".into()],
+            env: [("VESPCODE_CHAT_ID".to_owned(), "c1".to_owned())].into(),
+        };
+        let request = RunRequest {
+            mcp: Some(mcp.clone()),
+            ..RunRequest::default()
+        };
+        assert!(!launch_args(&request).iter().any(|a| a == "--mcp-config"));
+        let line: Value = serde_json::from_str(&wire::mcp_set_servers_line("m", mcp_servers(Some(&mcp)))).unwrap();
+        assert_eq!(line["request"]["subtype"], "mcp_set_servers");
+        let server = &line["request"]["servers"]["vespcode"];
+        assert_eq!(server["type"], "stdio");
+        assert_eq!(server["command"], "/opt/vespcode");
+        assert_eq!(server["env"]["VESPCODE_CHAT_ID"], "c1");
+        assert_eq!(server["timeout"], vespcode_proto::McpServer::TOOL_TIMEOUT_SECS * 1000);
+        assert_eq!(mcp_servers(None), json!({}));
     }
 
     #[test]

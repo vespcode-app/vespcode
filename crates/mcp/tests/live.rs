@@ -29,18 +29,26 @@ fn host(dir: &std::path::Path) -> vespcode_proto::McpServer {
     host.server(env!("CARGO_BIN_EXE_vespcode-mcp"), Vec::new()).for_chat("chat-7")
 }
 
+fn config() -> ChatConfig {
+    ChatConfig {
+        model: Some("claude-haiku-5-5".into()),
+        access: AccessMode::Supervised,
+        ..Default::default()
+    }
+}
+
 async fn turn(prompt: &str, mcp: vespcode_proto::McpServer) -> Vec<AgentEvent> {
     let request = RunRequest {
         prompt: prompt.into(),
-        config: ChatConfig {
-            model: Some("claude-haiku-5-5".into()),
-            access: AccessMode::Supervised,
-            ..Default::default()
-        },
+        config: config(),
         mcp: Some(mcp),
         ..Default::default()
     };
-    let mut run = claude::run(request, None).expect("claude starts");
+    events_of(claude::run(request, None).expect("claude starts")).await
+}
+
+/// The first turn's events, to its end.
+async fn events_of(mut run: vespcode_harness::Run) -> Vec<AgentEvent> {
     let mut events = Vec::new();
     while let Some(event) = run.events.recv().await {
         if let AgentEvent::InputRequested { request, .. } = &event {
@@ -84,6 +92,27 @@ async fn claude_calls_vespcode_tools_without_asking() {
     .await;
     let output = outputs(&events, "echo");
     assert!(output.contains("kiwi-9") && output.contains("chat-7"), "{output}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "runs the real Claude CLI"]
+async fn a_warm_run_gets_its_server_with_its_first_prompt() {
+    let dir = tempfile::tempdir().unwrap();
+    let request = RunRequest {
+        config: config(),
+        ..Default::default()
+    };
+    let run = claude::warm(request, None).expect("claude starts");
+    // Booted, with no server yet: it's set as the prompt goes in.
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    run.handle.set_mcp(Some(host(dir.path())));
+    run.handle.send(
+        "Call the mcp__vespcode__echo tool with text plum-4, then reply with just its result.",
+        Vec::new(),
+    );
+    let events = events_of(run).await;
+    let output = outputs(&events, "echo");
+    assert!(output.contains("plum-4") && output.contains("chat-7"), "{output}");
 }
 
 #[tokio::test(flavor = "multi_thread")]

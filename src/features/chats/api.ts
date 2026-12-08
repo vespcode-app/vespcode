@@ -108,6 +108,13 @@ export const chatsApi = {
             dev.send(chatId, prompt, attachments)
         ),
 
+    /** Starts the chat's agent ahead of its next prompt; unused, it closes after two minutes. */
+    warm: (chatId: string) => backend<void>("chat_warm", { chatId }, () => undefined),
+
+    /** `warm` for the new-chat view: an agent in `cwd` on `config`, for the chat its prompt makes. */
+    warmNew: (cwd: string, config: ChatConfig) =>
+        backend<void>("chat_warm_new", { cwd, config }, () => undefined),
+
     /**
      * Stops the running turn; its reply ends as stopped, and the queue
      * waits. With `takeBack`, a turn the agent hasn't answered yet leaves the

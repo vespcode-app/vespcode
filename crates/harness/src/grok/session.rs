@@ -655,6 +655,8 @@ impl Session {
             }
             // The agent's background work ends with its turn.
             RunCommand::StopTask { .. } => Ok(()),
+            // It never warms, so its server is set as it starts.
+            RunCommand::SetMcp(_) => Ok(()),
             RunCommand::Interrupt => {
                 if self.turn.is_none() || self.interrupt_deadline.is_some() {
                     return Ok(());

@@ -384,6 +384,14 @@ pub(crate) fn initialize_line(request_id: &str, prompt_suggestions: bool) -> Str
     control_request_line(request_id, body)
 }
 
+/// Sets the servers the session launches beside the ones from its settings
+/// (`servers`: name → config, as `--mcp-config` takes them); ones set before
+/// and left out are stopped. Unlike `--mcp-config`, this doesn't hold the
+/// first turn until every server, the user's own too, has connected.
+pub(crate) fn mcp_set_servers_line(request_id: &str, servers: Value) -> String {
+    control_request_line(request_id, json!({ "subtype": "mcp_set_servers", "servers": servers }))
+}
+
 /// Stops one background task.
 pub(crate) fn stop_task_line(request_id: &str, task_id: &str) -> String {
     control_request_line(request_id, json!({ "subtype": "stop_task", "task_id": task_id }))

@@ -12,6 +12,7 @@
 //! - A prompt sent mid-turn waits for the turn to end, as a CLI's does.
 //! - Close ends the run once the turn in flight ends; dropping every handle
 //!   ends it at once.
+//! - A warm run ([`Harness::warm`]) waits for its first prompt.
 //! - Every run request, command and text prompt is kept in [`Seen`].
 
 use std::collections::VecDeque;
@@ -173,7 +174,20 @@ impl Harness for Mock {
             runs.push(request);
             runs.len()
         };
-        Ok(start(self.script.clone(), run, prompt, Some(self.seen.clone())))
+        Ok(start(self.script.clone(), run, Some(prompt), Some(self.seen.clone())))
+    }
+
+    /// Kept in [`Seen::runs`] like any run; its first turn is the first prompt sent.
+    fn warm(&self, request: RunRequest) -> Option<Result<Run, HarnessError>> {
+        if let Some(error) = &self.fail {
+            return Some(Err(error()));
+        }
+        let run = {
+            let mut runs = lock(&self.seen.runs);
+            runs.push(request);
+            runs.len()
+        };
+        Some(Ok(start(self.script.clone(), run, None, Some(self.seen.clone()))))
     }
 
     fn run_text(&self, prompt: String, _model: Option<&str>) -> Result<Run, HarnessError> {
@@ -186,7 +200,7 @@ impl Harness for Mock {
             .clone()
             .ok_or_else(|| HarnessError::Probe("the mock has no text runs".into()))?;
         let script: Script = Arc::new(move |_| vec![Step::text(answer.clone())]);
-        Ok(start(script, 0, prompt, None))
+        Ok(start(script, 0, Some(prompt), None))
     }
 
     fn commands<'a>(&'a self, _cwd: &'a str) -> BoxFuture<'a, Result<Vec<SlashCommand>, HarnessError>> {
@@ -194,7 +208,7 @@ impl Harness for Mock {
     }
 }
 
-fn start(script: Script, run: usize, prompt: String, seen: Option<Arc<Seen>>) -> Run {
+fn start(script: Script, run: usize, prompt: Option<String>, seen: Option<Arc<Seen>>) -> Run {
     let (handle, commands) = RunHandle::new();
     let (tx, events) = mpsc::channel(64);
     let driver = Driver {
@@ -203,7 +217,7 @@ fn start(script: Script, run: usize, prompt: String, seen: Option<Arc<Seen>>) ->
         tx,
         commands,
         seen,
-        queue: VecDeque::from([prompt]),
+        queue: prompt.into_iter().collect(),
         closing: false,
     };
     tokio::spawn(driver.drive());

@@ -14,7 +14,9 @@
 use std::future::Future;
 use std::pin::Pin;
 
-use vespcode_proto::{AccessMode, AgentEvent, Catalog, ChatConfig, HarnessId, InputResponse, RunRequest, SlashCommand};
+use vespcode_proto::{
+    AccessMode, AgentEvent, Catalog, ChatConfig, HarnessId, InputResponse, McpServer, RunRequest, SlashCommand,
+};
 use tokio::sync::mpsc;
 
 mod acp;
@@ -43,6 +45,13 @@ pub trait Harness: Send + Sync {
     /// Starts a session with `request.prompt` as its first turn. Must be
     /// called from inside a tokio runtime.
     fn run(&self, request: RunRequest) -> Result<Run, HarnessError>;
+
+    /// Starts a session ahead of its first prompt (`request.prompt` unused),
+    /// so the CLI has booted by the time one is sent: the first prompt goes
+    /// in with [`RunHandle::send`]. `None` when the harness can't.
+    fn warm(&self, _request: RunRequest) -> Option<Result<Run, HarnessError>> {
+        None
+    }
 
     /// Starts a one-turn text run (a chat title, a branch name) answering
     /// `prompt` with `model` (the CLI's default when `None` or empty): no
@@ -97,6 +106,10 @@ pub enum RunCommand {
     SetModes { access: AccessMode, plan: bool },
     /// Stops one background task.
     StopTask { task_id: String },
+    /// Launches VespCode's MCP server beside the agent from the next turn
+    /// on, in place of the one it had: for a warm run, once it's known whose
+    /// it is. Only a harness that warms takes it.
+    SetMcp(Option<McpServer>),
     Interrupt,
     Close,
 }
@@ -133,6 +146,10 @@ impl RunHandle {
 
     pub fn set_modes(&self, access: AccessMode, plan: bool) {
         let _ = self.commands.send(RunCommand::SetModes { access, plan });
+    }
+
+    pub fn set_mcp(&self, server: Option<McpServer>) {
+        let _ = self.commands.send(RunCommand::SetMcp(server));
     }
 
     pub fn stop_task(&self, task_id: impl Into<String>) {

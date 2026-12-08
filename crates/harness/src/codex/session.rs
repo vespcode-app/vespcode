@@ -706,6 +706,8 @@ impl Session {
             }
             // Codex keeps no background tasks of its own to stop.
             RunCommand::StopTask { .. } => Ok(()),
+            // It never warms, so its server is set as it starts.
+            RunCommand::SetMcp(_) => Ok(()),
             RunCommand::Interrupt => {
                 let Some(turn) = &self.turn else {
                     return Ok(());

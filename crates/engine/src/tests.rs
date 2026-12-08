@@ -403,6 +403,92 @@ async fn an_idle_run_closes_and_the_next_prompt_resumes_it() {
 }
 
 #[tokio::test]
+async fn a_warm_run_takes_the_chats_next_prompt() {
+    let (dir, engine, seen) = engine(Duration::from_secs(60));
+    let cwd = dir.path().to_string_lossy().into_owned();
+    let chat = engine.create_chat(cwd.clone(), ChatConfig::default()).unwrap();
+    engine.warm(&chat.id).unwrap();
+    engine.warm(&chat.id).unwrap();
+    assert_eq!(seen.runs().len(), 1, "warmed once");
+    assert!(!engine.state().working(&chat.id), "no turn yet");
+
+    engine.send(&chat.id, "one".into(), Vec::new()).unwrap();
+    settle(&engine, &chat.id).await;
+    assert_eq!(seen.runs().len(), 1, "the warm run took it");
+    assert_eq!(reply_text(&engine, &chat.id), "echo: one");
+    assert!(engine.state().warm.leases.is_empty(), "off lease once used");
+    assert_eq!(seen.runs()[0].cwd, cwd);
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_unused_warm_run_closes_when_its_lease_is_up() {
+    let (dir, engine, _) = engine(Duration::from_secs(600));
+    let cwd = dir.path().to_string_lossy().into_owned();
+    let chat = engine.create_chat(cwd.clone(), ChatConfig::default()).unwrap();
+    engine.warm(&chat.id).unwrap();
+    tokio::time::sleep(warm::LEASE - Duration::from_secs(10)).await;
+    engine.warm(&chat.id).unwrap();
+    tokio::time::sleep(Duration::from_secs(20)).await;
+    assert!(engine.any_live(), "renewed");
+    tokio::time::sleep(warm::LEASE).await;
+    assert!(!engine.any_live(), "lapsed");
+
+    engine.warm_new(&cwd, &ChatConfig::default());
+    assert!(engine.any_live());
+    tokio::time::sleep(warm::LEASE + Duration::from_secs(1)).await;
+    assert!(!engine.any_live(), "the spare lapsed too");
+}
+
+#[tokio::test]
+async fn a_new_chat_takes_the_spare_that_fits_it() {
+    let (dir, engine, seen) = engine(Duration::from_secs(60));
+    let cwd = dir.path().to_string_lossy().into_owned();
+    engine.warm_new(&cwd, &ChatConfig::default());
+    engine.warm_new(&cwd, &ChatConfig::default());
+    assert_eq!(seen.runs().len(), 1, "warmed once");
+    let mcp = McpServer {
+        name: "vespcode".into(),
+        command: "/opt/vespcode".into(),
+        ..McpServer::default()
+    };
+    engine.set_mcp(Some(mcp.clone()));
+
+    // Plan mode switches in place, so it still fits.
+    let config = ChatConfig {
+        plan: true,
+        ..ChatConfig::default()
+    };
+    let chat = engine.create_chat(cwd.clone(), config).unwrap();
+    engine.send(&chat.id, "one".into(), Vec::new()).unwrap();
+    settle(&engine, &chat.id).await;
+    assert_eq!(seen.runs().len(), 1, "the spare took it");
+    assert_eq!(reply_text(&engine, &chat.id), "echo: one");
+    let commands = seen.commands();
+    assert!(commands.contains(&RunCommand::SetMcp(Some(mcp.for_chat(&chat.id)))), "{commands:?}");
+    assert!(commands.contains(&RunCommand::SetModes {
+        access: config_access(),
+        plan: true
+    }));
+    assert!(engine.state().warm.spare.is_none());
+
+    // One on another model doesn't fit: the next chat starts its own.
+    engine.warm_new(&cwd, &ChatConfig::default());
+    let other = ChatConfig {
+        model: Some("other".into()),
+        ..ChatConfig::default()
+    };
+    let chat = engine.create_chat(cwd, other).unwrap();
+    engine.send(&chat.id, "two".into(), Vec::new()).unwrap();
+    settle(&engine, &chat.id).await;
+    assert_eq!(seen.runs().len(), 3);
+    assert!(engine.state().warm.spare.is_some(), "kept for a chat it fits");
+}
+
+fn config_access() -> vespcode_proto::AccessMode {
+    ChatConfig::default().access
+}
+
+#[tokio::test]
 async fn a_run_that_cant_start_ends_the_turn_with_its_error() {
     let broken = Mock::new().failing(|| HarnessError::NotInstalled("claude"));
     let (_dir, engine, _) = engine_with(broken, Duration::from_secs(60), |_| None);

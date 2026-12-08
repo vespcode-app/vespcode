@@ -3,7 +3,8 @@
 //! Each chat has at most one live run: started by its first prompt (resuming
 //! the CLI's session, so the agent remembers the chat), kept for the prompts
 //! after, and closed once it has sat idle for the idle timeout (never while
-//! it has background work). Every event is recorded in the store and passed
+//! it has background work). A run may also start ahead of a prompt, as one
+//! is typed ([`warm`]). Every event is recorded in the store and passed
 //! on to watchers: `watch_chats` hears the chat list and each chat's live
 //! [`Session`] (running, queued prompts, background tasks, context), and
 //! `watch_messages` one chat's transcript, each a snapshot first and then
@@ -36,8 +37,10 @@ mod queue;
 mod take_back;
 mod text_runs;
 mod titles;
+mod warm;
 
 use checkpoints::CheckpointState;
+use warm::WarmState;
 
 pub use agents::{ChildAgent, ChildState, ChildStatus, MAX_WORKING_CHILDREN};
 
@@ -216,6 +219,7 @@ struct State {
     /// read it, is told with the next one.
     taken_back: HashSet<String>,
     checkpoints: CheckpointState,
+    warm: WarmState,
 }
 
 struct Live {
@@ -486,6 +490,7 @@ impl Engine {
         state.summarizing.remove(chat_id);
         state.lost.remove(chat_id);
         state.taken_back.remove(chat_id);
+        state.warm.leases.remove(chat_id);
         state.checkpoints.forget(chat_id);
         self.drop_checkpoints(chat_id);
         self.store().delete_chat(chat_id)?;
@@ -569,8 +574,11 @@ impl Engine {
             lost,
             taken_back,
             checkpoints,
+            warm,
             ..
         } = &mut *state;
+        // A warm run that takes this turn is no longer on lease.
+        warm.leases.remove(chat_id);
         for message in turn.user.iter().chain([&turn.assistant]) {
             let message = message.clone();
             watchers.messages(chat_id, MessagesUpdate::Upsert { message });
@@ -642,6 +650,11 @@ impl Engine {
         if let Some(note) = take_back::note(taken_back, &chat, &prompt) {
             prompt = format!("{note}\n\n{prompt}");
         }
+        // For whichever run takes it: one live now (a warm one) started
+        // after the run that lost the work.
+        if let Some(lost) = lost.remove(chat_id) {
+            prompt = format!("{}\n\n{prompt}", lost_work_note(&lost));
+        }
 
         if let Some(live) = runs.get_mut(chat_id)
             && live.handle.send(prompt.clone(), paths.clone())
@@ -656,9 +669,6 @@ impl Engine {
             return Ok(());
         }
 
-        if let Some(lost) = lost.remove(chat_id) {
-            prompt = format!("{}\n\n{prompt}", lost_work_note(&lost));
-        }
         let request = RunRequest {
             cwd: chat.work_dir().to_owned(),
             prompt,
@@ -669,29 +679,17 @@ impl Engine {
             prompt_suggestions: false,
             mcp: lock(&self.shared.mcp).as_ref().map(|m| m.for_chat(chat_id)),
         };
-        let started = match self.harness(request.config.harness) {
-            Some(harness) => harness.run(request),
-            None => Err(HarnessError::NotInstalled(request.config.harness.as_str())),
+        // The new-chat view's warm run, when it fits.
+        let started = match warm.take_spare(&request) {
+            Some(run) => Ok(run),
+            None => match self.harness(request.config.harness) {
+                Some(harness) => harness.run(request),
+                None => Err(HarnessError::NotInstalled(request.config.harness.as_str())),
+            },
         };
         match started {
             Ok(run) => {
-                *next_run += 1;
-                let id = *next_run;
-                runs.insert(
-                    chat_id.into(),
-                    Live {
-                        id,
-                        handle: run.handle,
-                        turn: Some(turn),
-                        ended: Vec::new(),
-                        stopped: false,
-                        take_back: None,
-                        after_tool: Vec::new(),
-                        finished: 0,
-                        stale: false,
-                    },
-                );
-                tokio::spawn(self.clone().pump(chat_id.into(), id, run.events));
+                self.add_run(runs, next_run, chat_id, run, Some(turn));
                 delivered(self, watchers);
                 if restored.is_some() {
                     checkpoints.told(chat_id);
@@ -788,6 +786,36 @@ impl Engine {
         ] {
             self.record(watchers, turn, event);
         }
+    }
+
+    /// Makes `run` the chat's live run, with `turn` in flight (none for a
+    /// warm run), and feeds it its events; returns its id.
+    fn add_run(
+        &self,
+        runs: &mut HashMap<String, Live>,
+        next_run: &mut u64,
+        chat_id: &str,
+        run: vespcode_harness::Run,
+        turn: Option<Turn>,
+    ) -> u64 {
+        *next_run += 1;
+        let id = *next_run;
+        runs.insert(
+            chat_id.into(),
+            Live {
+                id,
+                handle: run.handle,
+                turn,
+                ended: Vec::new(),
+                stopped: false,
+                take_back: None,
+                after_tool: Vec::new(),
+                finished: 0,
+                stale: false,
+            },
+        );
+        tokio::spawn(self.clone().pump(chat_id.into(), id, run.events));
+        id
     }
 
     /// Feeds run `id`'s events into its chat's turns until the process exits.
@@ -1056,15 +1084,17 @@ impl Engine {
 
     // Shutdown
 
-    /// Whether any run is live.
+    /// Whether any run is live, warm ones too.
     pub fn any_live(&self) -> bool {
-        !self.state().runs.is_empty()
+        let state = self.state();
+        !state.runs.is_empty() || state.warm.spare.is_some()
     }
 
     /// Closes every run: each one's stdin closes once no login refresh is in
     /// flight. A turn cut short is closed at the next start (`Store::recover`).
     pub fn close_all(&self) {
         let mut state = self.state();
+        state.warm.close();
         for (_, mut live) in state.runs.drain() {
             for turn in live.turn.iter_mut().chain(live.ended.iter_mut()) {
                 let _ = self.shared.store.flush(turn);

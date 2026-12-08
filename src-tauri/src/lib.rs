@@ -127,6 +127,8 @@ pub fn run() {
             chat::chat_fork,
             chat::harness_catalog,
             chat::chat_send,
+            chat::chat_warm,
+            chat::chat_warm_new,
             chat::chat_interrupt,
             chat::chat_answer,
             chat::chat_stop_task,
