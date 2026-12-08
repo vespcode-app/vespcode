@@ -12,6 +12,8 @@ characters, or the app cuts it off), without a closing full stop.
 
 ## Unreleased
 
+## 0.5.0 — 2026-12-08
+
 ### New
 
 - A Usage page in Settings, with every agent's plan limits in one place
