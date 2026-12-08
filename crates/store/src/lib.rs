@@ -27,6 +27,15 @@ use journal::{Journal, JournalLine};
 /// journal has every delta regardless.
 const SAVE_INTERVAL: Duration = Duration::from_secs(1);
 
+/// Whether `event` only adds text: the reply's own, or a subagent's in it.
+fn is_delta(event: &AgentEvent) -> bool {
+    match event {
+        AgentEvent::TextDelta { .. } | AgentEvent::ReasoningDelta { .. } => true,
+        AgentEvent::Subagent { event, .. } => is_delta(event),
+        _ => false,
+    }
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
     #[error("sqlite: {0}")]
@@ -435,11 +444,7 @@ impl Store {
             _ => None,
         };
 
-        let streaming = matches!(
-            event,
-            AgentEvent::TextDelta { .. } | AgentEvent::ReasoningDelta { .. }
-        );
-        if !streaming || turn.last_saved.elapsed() >= SAVE_INTERVAL {
+        if !is_delta(event) || turn.last_saved.elapsed() >= SAVE_INTERVAL {
             self.flush(turn)?;
         }
         Ok(chat)
@@ -648,6 +653,27 @@ mod tests {
         store.delete_chat(&b.id).unwrap();
         assert!(store.chat(&b.id).unwrap().is_none());
         assert!(store.messages(&b.id).unwrap().is_empty());
+    }
+
+    #[test]
+    fn deltas_wait_for_the_next_save_a_subagents_too() {
+        let (_dir, store) = store();
+        let chat = store.create_chat("/a", ChatConfig::default()).unwrap();
+        let (mut turn, _) = store.start_turn(&chat.id, Some("hi"), Vec::new()).unwrap();
+        store.record(&mut turn, &text("a")).unwrap();
+        assert!(turn.dirty, "a delta isn't saved right away");
+        let nested = AgentEvent::Subagent {
+            parent_tool_id: "t1".into(),
+            event: Box::new(AgentEvent::Subagent {
+                parent_tool_id: "t2".into(),
+                event: Box::new(AgentEvent::ReasoningDelta { text: "r".into() }),
+            }),
+        };
+        store.flush(&mut turn).unwrap();
+        store.record(&mut turn, &nested).unwrap();
+        assert!(turn.dirty, "nor is a subagent's");
+        store.record(&mut turn, &AgentEvent::Error { message: "x".into() }).unwrap();
+        assert!(!turn.dirty, "anything else is");
     }
 
     #[test]
