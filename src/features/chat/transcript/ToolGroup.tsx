@@ -1,4 +1,4 @@
-import { use, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { memo, use, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Collapsible } from "@base-ui/react/collapsible";
 import { parseDiffFromFile } from "@pierre/diffs";
 import {
@@ -88,7 +88,10 @@ const MAX_LINES = 24;
  * searches) share one line. Nothing folds them away while the turn runs; a
  * finished turn folds its work as a whole (`AssistantMessage`).
  */
-export function ToolGroup({ items, streaming }: { items: GroupItem[]; streaming: boolean }) {
+/** A group's line; one whose item is unchanged skips rendering as the group grows. */
+const Item = memo(ItemLine);
+
+export const ToolGroup = memo(function ToolGroup({ items, streaming }: { items: GroupItem[]; streaming: boolean }) {
     return (
         <div className="flex flex-col">
             {withFolds(items).map((item) =>
@@ -101,7 +104,7 @@ export function ToolGroup({ items, streaming }: { items: GroupItem[]; streaming:
             )}
         </div>
     );
-}
+});
 
 /**
  * Back-to-back lines of a kind as one, opening onto them: those that only
@@ -417,7 +420,7 @@ function readFiles(parts: ToolPart[]) {
     });
 }
 
-function Item({ item, streaming }: { item: GroupItem; streaming: boolean }) {
+function ItemLine({ item, streaming }: { item: GroupItem; streaming: boolean }) {
     const cwd = use(ChatCwd);
     // Everything starts folded (a live thought's preview is on its line)
     // unless Settings › Chats keeps that kind open; a click toggles it.

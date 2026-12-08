@@ -66,6 +66,55 @@ export function toBlocks(parts: MessagePart[], streaming: boolean, show: ToolCal
     return blocks.filter((b) => (b.kind === "group" ? b.items.length : b.kind === "agents" ? b.parts.length : true));
 }
 
+/** Blocks last drawn, by the part each starts at. */
+const drawn = new WeakMap<MessagePart, Block>();
+
+/**
+ * `blocks` (of `parts`) with each group or stack that holds the same parts
+ * as last time given back as it was, and each group's unchanged lines too:
+ * while text streams after them, their rows skip rendering.
+ */
+export function reuseBlocks(parts: MessagePart[], blocks: Block[]): Block[] {
+    return blocks.map((block) => {
+        if (block.kind === "part") return block;
+        const start = parts[block.first]!;
+        const last = drawn.get(start);
+        const next = last ? reuse(block, last) : block;
+        drawn.set(start, next);
+        return next;
+    });
+}
+
+function reuse(block: Extract<Block, { kind: "group" | "agents" }>, last: Block): Block {
+    if (block.kind === "agents") {
+        return last.kind === "agents" && last.first === block.first && sameList(last.parts, block.parts) ? last : block;
+    }
+    if (last.kind !== "group" || last.first !== block.first) return block;
+    let same = last.items.length === block.items.length;
+    const items = block.items.map((item, at) => {
+        const before = last.items[at];
+        if (before && sameItem(before, item)) return before;
+        same = false;
+        return item;
+    });
+    return same ? last : { ...block, items };
+}
+
+const NONE: readonly ToolPart[] = [];
+
+function sameItem(a: GroupItem, b: GroupItem): boolean {
+    switch (a.kind) {
+        case "call":
+            return b.kind === "call" && a.part === b.part && sameList(a.repeats ?? NONE, b.repeats ?? NONE);
+        case "thought":
+            return b.kind === "thought" && a.part === b.part && a.live === b.live;
+        default:
+            return b.kind === a.kind && sameList(a.parts, b.parts);
+    }
+}
+
+const sameList = <T,>(a: readonly T[], b: readonly T[]) => a.length === b.length && a.every((x, i) => x === b[i]);
+
 /** A call that came back without an error; a subagent, once it's done. */
 function succeeded(part: ToolPart) {
     return !!part.resolved && !part.isError && (part.subagent ?? "done") === "done";

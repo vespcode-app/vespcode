@@ -489,19 +489,45 @@ function turnsOf(chatId: string | undefined, checkpoints: TurnCheckpoint[]) {
     return { byReply, prompts };
 }
 
-/** Every file the chat's agent read or changed, by `foldPath` of its absolute path. */
-function knownFiles(messages: Message[], cwd: string): Set<string> {
+const NO_FILES: ReadonlySet<string> = new Set();
+
+/** Each message's files, by its parts: only a reply that changed is scanned again. */
+const filesOfParts = new WeakMap<Message["parts"], { cwd: string; files: string[] }>();
+
+/** The set last given for a chat, by its first message. */
+const knownOf = new WeakMap<Message, ReadonlySet<string>>();
+
+/**
+ * Every file the chat's agent read or changed, by `foldPath` of its absolute
+ * path. The same set as last time while those stay the same, so what reads
+ * it (`KnownFiles`) doesn't render again as a reply streams.
+ */
+function knownFiles(messages: Message[], cwd: string): ReadonlySet<string> {
+    const first = messages[0];
+    if (!first) return NO_FILES;
     const known = new Set<string>();
     for (const message of messages) {
-        for (const part of message.parts) {
-            if (part.kind !== "tool") continue;
-            const path = pathOf(part.call);
-            const ref = path && parseFileRef(path);
-            const target = ref && resolveFileRef(cwd || undefined, ref);
-            if (target) known.add(foldPath(fullPath(target)));
-        }
+        for (const file of filesOf(message.parts, cwd)) known.add(file);
     }
+    const last = knownOf.get(first);
+    if (last && last.size === known.size && [...known].every((file) => last.has(file))) return last;
+    knownOf.set(first, known);
     return known;
+}
+
+function filesOf(parts: Message["parts"], cwd: string): string[] {
+    const cached = filesOfParts.get(parts);
+    if (cached?.cwd === cwd) return cached.files;
+    const files: string[] = [];
+    for (const part of parts) {
+        if (part.kind !== "tool") continue;
+        const path = pathOf(part.call);
+        const ref = path && parseFileRef(path);
+        const target = ref && resolveFileRef(cwd || undefined, ref);
+        if (target) files.push(foldPath(fullPath(target)));
+    }
+    filesOfParts.set(parts, { cwd, files });
+    return files;
 }
 
 /**

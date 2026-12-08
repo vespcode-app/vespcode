@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { Collapsible } from "@base-ui/react/collapsible";
 import { CaretRightIcon, TerminalWindowIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/cn";
@@ -48,7 +49,13 @@ const rowClassName =
     "flex w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-md px-2 py-1 text-left outline-none transition-colors duration-150 compact:py-0.5 hover:bg-(--row) hover:[--row:color-mix(in_srgb,var(--color-hover)_60%,var(--color-bg))] focus-visible:bg-(--row) focus-visible:[--row:color-mix(in_srgb,var(--color-hover)_60%,var(--color-bg))]";
 
 /** Consecutive subagent spawns: one is a row, more fold into a stack. */
-export function SubagentStack({ parts, streaming }: { parts: ToolPart[]; streaming: boolean }) {
+export const SubagentStack = memo(function SubagentStack({
+    parts,
+    streaming
+}: {
+    parts: ToolPart[];
+    streaming: boolean;
+}) {
     if (parts.length > 1) return <Stack parts={parts} streaming={streaming} />;
     return (
         <div className="-mx-2">
@@ -57,7 +64,7 @@ export function SubagentStack({ parts, streaming }: { parts: ToolPart[]; streami
             ))}
         </div>
     );
-}
+});
 
 /** What matters most first: the order of a pile, and of whose words its row shows. */
 const URGENCY: SubagentPhase[] = ["running", "failed", "stopped", "done"];

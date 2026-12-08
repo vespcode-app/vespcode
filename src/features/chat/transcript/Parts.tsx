@@ -8,7 +8,7 @@ import { CompactionDivider, WakeDivider } from "./Dividers";
 import { Shown } from "./Shown";
 import { SubagentStack } from "./Subagent";
 import { ToolGroup } from "./ToolGroup";
-import { toBlocks, type Block } from "./blocks";
+import { reuseBlocks, toBlocks, type Block } from "./blocks";
 
 /** An error in a turn: a line in the danger colour, as a step's line is laid out. */
 function ErrorLine({ message }: { message: string }) {
@@ -62,5 +62,5 @@ export function TurnParts({ parts, streaming }: { parts: MessagePart[]; streamin
         }
     };
 
-    return <>{toBlocks(parts, streaming, show).map(render)}</>;
+    return <>{reuseBlocks(parts, toBlocks(parts, streaming, show)).map(render)}</>;
 }
