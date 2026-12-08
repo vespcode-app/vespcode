@@ -12,6 +12,27 @@ characters, or the app cuts it off), without a closing full stop.
 
 ## Unreleased
 
+### New
+
+- A Usage page in Settings, with every agent's plan limits in one place
+- Tool groups show the lines an agent read, its search results and file icons
+- Commands an agent runs back to back fold into one line
+
+### Changed
+
+- A redesigned look: flatter, sharper surfaces across the app
+- A slimmer top bar and dock, with flat tabs shared with the tabs panel
+- A new spinner that waves while an agent works and breathes while it waits
+- Side panels open and close without animation
+- The idle compaction notice sits on the shelf above the composer
+- Claude chats start sooner: the agent starts while you type your prompt
+- Replies stream more smoothly, and long chats scroll faster
+
+### Fixed
+
+- Opening a long chat no longer stalls the app
+- The composer's Tab hint no longer wraps onto a line of its own
+
 ## 0.4.1 — 2026-12-05
 
 ### New
