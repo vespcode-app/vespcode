@@ -33,4 +33,8 @@ thread?: Array<MessagePart>,
  * its `Done`), stamped by [`crate::stamp_event`] (folding has no
  * clock), so how long it took outlives the run.
  */
-startedAt?: number, endedAt?: number, } | { "kind": "input", id: string, requestId: string, request: InputRequest, resolved: boolean, response?: InputResponse, } | { "kind": "compaction", id: string, status: CompactionStatus, auto: boolean, beforeTokens?: number, afterTokens?: number, error?: string, } | { "kind": "wake", id: string, finished: Array<FinishedTask>, } | { "kind": "error", id: string, message: string, };
+startedAt?: number, endedAt?: number, } | { "kind": "input", id: string, requestId: string, request: InputRequest, resolved: boolean, response?: InputResponse, } | { "kind": "compaction", id: string, status: CompactionStatus, auto: boolean, beforeTokens?: number, afterTokens?: number, error?: string, } | { "kind": "wake", id: string, finished: Array<FinishedTask>, } | { "kind": "notice", id: string, message: string, 
+/**
+ * What a later notice with the same key, right after, replaces.
+ */
+key?: string, } | { "kind": "error", id: string, message: string, };

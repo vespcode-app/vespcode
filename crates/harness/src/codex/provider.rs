@@ -101,14 +101,35 @@ fn parse_account(result: &Value) -> ProviderAccount {
         }),
         email: field("email"),
         organization: field("workspaceName"),
-        plan: field("planType").filter(|p| p != "unknown"),
+        plan: field("planType").filter(|p| p != "unknown").map(|p| plan_label(&p)),
+    }
+}
+
+/// `prolite` → "Pro Lite", `self_serve_business_usage_based` → "Business".
+fn plan_label(plan: &str) -> String {
+    match plan {
+        "prolite" => "Pro Lite".into(),
+        "promax" => "Pro Max".into(),
+        p if p.contains("business") => "Business".into(),
+        p if p.starts_with("enterprise") || p == "ent26" => "Enterprise".into(),
+        p => p
+            .split('_')
+            .filter(|w| !w.is_empty())
+            .map(|w| {
+                let mut chars = w.chars();
+                chars.next().map_or_else(String::new, |c| c.to_uppercase().chain(chars).collect())
+            })
+            .collect::<Vec<_>>()
+            .join(" "),
     }
 }
 
 /// The ChatGPT plan's rate-limit windows; `None` without a ChatGPT login.
 pub async fn usage(binary: Option<&Path>) -> Result<Option<Vec<UsageWindow>>, HarnessError> {
     let exe = find(binary)?;
-    let mut answers = ask(&exe, vec![("account/read", json!({})), ("account/rateLimits/read", Value::Null)]).await?;
+    // The count of reset credits is enough; their details are a lookup more.
+    let limits = json!({ "excludeResetCreditDetails": true });
+    let mut answers = ask(&exe, vec![("account/read", json!({})), ("account/rateLimits/read", limits)]).await?;
     let limits = answers.pop().expect("asked two");
     let account = answers.pop().expect("asked two")?;
     // API keys and the rest have no plan; their limits may not even read.
@@ -137,19 +158,35 @@ fn usage_windows(result: &Value) -> Vec<UsageWindow> {
 }
 
 fn push_windows(out: &mut Vec<UsageWindow>, snapshot: &Value, scope: Option<&str>) {
-    for key in ["primary", "secondary"] {
+    let label = |span: String| match scope {
+        Some(scope) => format!("{span} · {scope}"),
+        None => span,
+    };
+    // A window without its length is the plan's usual one in that place:
+    // 5 hours then a week, or a month on Free and Go.
+    let monthly = matches!(snapshot["planType"].as_str(), Some("free" | "go"));
+    let usual = [("primary", if monthly { 43_200 } else { 300 }), ("secondary", 10_080)];
+    for (key, usual) in usual {
         let window = &snapshot[key];
         let Some(used) = window["usedPercent"].as_f64() else {
             continue;
         };
-        let span = window_label(window["windowDurationMins"].as_i64());
+        let span = window_label(Some(window["windowDurationMins"].as_i64().unwrap_or(usual)));
         out.push(UsageWindow {
-            label: match scope {
-                Some(scope) => format!("{span} · {scope}"),
-                None => span,
-            },
+            label: label(span),
             used: (used / 100.0).clamp(0.0, 1.0),
             resets_at: window["resetsAt"].as_i64().map(rfc3339),
+        });
+    }
+    // A workspace's cap on what one member spends (Business, Enterprise).
+    let cap = &snapshot["individualLimit"];
+    if let Some(remaining) = cap["remainingPercent"].as_f64()
+        && cap["limit"].as_str() != Some("unlimited")
+    {
+        out.push(UsageWindow {
+            label: label("Monthly credit limit".into()),
+            used: ((100.0 - remaining) / 100.0).clamp(0.0, 1.0),
+            resets_at: cap["resetsAt"].as_i64().map(rfc3339),
         });
     }
 }
@@ -340,7 +377,10 @@ mod tests {
         assert!(account.logged_in);
         assert_eq!(account.method.as_deref(), Some("ChatGPT"));
         assert_eq!(account.email.as_deref(), Some("a@b.c"));
-        assert_eq!(account.plan.as_deref(), Some("plus"));
+        assert_eq!(account.plan.as_deref(), Some("Plus"));
+        assert_eq!(plan_label("prolite"), "Pro Lite");
+        assert_eq!(plan_label("self_serve_business_usage_based"), "Business");
+        assert_eq!(plan_label("edu_plus"), "Edu Plus");
         let key = parse_account(&json!({"account": {"type": "apiKey"}}));
         assert_eq!((key.logged_in, key.method.as_deref()), (true, Some("api-key")));
         assert!(!parse_account(&json!({"account": null, "requiresOpenaiAuth": true})).logged_in);
@@ -364,6 +404,21 @@ mod tests {
         assert_eq!(windows[1].label, "Week");
         assert_eq!(windows[1].resets_at, None);
         assert_eq!(windows[2].label, "Week · Spark");
+    }
+
+    #[test]
+    fn usual_windows_and_the_members_credit_cap() {
+        let windows = usage_windows(&json!({"rateLimits": {"planType": "business",
+            "primary": {"usedPercent": 10, "windowDurationMins": null, "resetsAt": null},
+            "secondary": {"usedPercent": 20, "windowDurationMins": null, "resetsAt": null},
+            "individualLimit": {"limit": "500", "used": "125", "remainingPercent": 75, "resetsAt": 0}}}));
+        let labels: Vec<&str> = windows.iter().map(|w| w.label.as_str()).collect();
+        assert_eq!(labels, ["5 hours", "Week", "Monthly credit limit"]);
+        assert!((windows[2].used - 0.25).abs() < 1e-9);
+        let free = usage_windows(&json!({"rateLimits": {"planType": "free",
+            "primary": {"usedPercent": 1, "windowDurationMins": null},
+            "individualLimit": {"limit": "unlimited", "used": "0", "remainingPercent": 100, "resetsAt": 0}}}));
+        assert_eq!(free.iter().map(|w| w.label.as_str()).collect::<Vec<_>>(), ["Month"]);
     }
 
     #[test]

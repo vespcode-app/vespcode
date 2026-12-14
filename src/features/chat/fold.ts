@@ -43,6 +43,13 @@ export function foldEvent(parts: MessagePart[], event: AgentEvent): MessagePart[
             return [...parts, part];
         }
 
+        case "toolOutput": {
+            const index = toolIndex(parts, event.id);
+            const part = parts[index] as ToolPart | undefined;
+            if (!part || part.resolved) return parts;
+            return replace(parts, index, { ...part, output: keepTail((part.output ?? "") + event.text) });
+        }
+
         case "toolResult": {
             const index = toolIndex(parts, event.id);
             if (index === -1) return parts;
@@ -101,6 +108,14 @@ export function foldEvent(parts: MessagePart[], event: AgentEvent): MessagePart[
         case "subagent":
             return foldIntoSpawn(parts, event.parentToolId, event.event) ?? parts;
 
+        case "notice": {
+            const last = parts.at(-1);
+            if (last?.kind === "notice" && last.key !== undefined && last.key === event.key) {
+                return [...parts.slice(0, -1), { ...last, message: event.message }];
+            }
+            return [...parts, { kind: "notice", id: `n${parts.length}`, message: event.message, key: event.key }];
+        }
+
         case "error":
             return [...parts, { kind: "error", id: `e${parts.length}`, message: event.message }];
 
@@ -158,6 +173,22 @@ function foldIntoSpawn(parts: MessagePart[], id: string, event: AgentEvent): Mes
         }
     }
     return undefined;
+}
+
+/** How much of a running call's streamed output is kept; `LIVE_OUTPUT_MAX` in `fold.rs`. */
+const LIVE_OUTPUT_MAX = 64 * 1024;
+
+/**
+ * `text` without its front past `LIVE_OUTPUT_MAX`, cut at a line start when
+ * one is near. Counts UTF-16 units where Rust counts bytes: close enough
+ * for a tail the result replaces.
+ */
+function keepTail(text: string): string {
+    if (text.length <= LIVE_OUTPUT_MAX) return text;
+    let cut = text.length - LIVE_OUTPUT_MAX;
+    const newline = text.indexOf("\n", cut);
+    if (newline !== -1 && newline - cut < 1024 && newline + 1 < text.length) cut = newline + 1;
+    return text.slice(cut);
 }
 
 function toolIndex(parts: MessagePart[], id: string) {

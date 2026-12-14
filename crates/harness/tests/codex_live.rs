@@ -126,6 +126,65 @@ async fn interrupt_ends_the_turn_and_the_session_takes_another() {
 
 #[tokio::test]
 #[ignore = "spends tokens on the real codex CLI"]
+async fn command_output_streams_before_it_ends() {
+    let dir = scratch("stream-output");
+    let command = if cfg!(windows) {
+        "1..3 | ForEach-Object { \"tick $_\"; Start-Sleep -Seconds 1 }"
+    } else {
+        "for i in 1 2 3; do echo tick $i; sleep 1; done"
+    };
+    let mut run = codex()
+        .run(request(&format!("Run exactly this shell command: {command}. Then reply with just done."), &dir))
+        .unwrap();
+    let mut exec = None;
+    let mut streamed = String::new();
+    loop {
+        match next(&mut run).await {
+            AgentEvent::ToolCall { id, call: ToolCall::Exec { .. } } => exec = Some(id),
+            AgentEvent::ToolOutput { id, text } if Some(&id) == exec.as_ref() => streamed.push_str(&text),
+            AgentEvent::ToolResult { id, .. } if Some(&id) == exec.as_ref() => break,
+            AgentEvent::Done { .. } => panic!("the command never ended"),
+            _ => {}
+        }
+    }
+    assert!(streamed.contains("tick 1"), "streamed: {streamed:?}");
+}
+
+#[tokio::test]
+#[ignore = "spends tokens on the real codex CLI"]
+async fn stopping_kills_the_running_command() {
+    let dir = scratch("stop-command");
+    let command = if cfg!(windows) {
+        "Start-Sleep -Seconds 12; Set-Content -Path late.txt -Value late"
+    } else {
+        "sleep 12; echo late > late.txt"
+    };
+    let mut run = codex()
+        .run(request(
+            &format!("Run exactly this shell command and wait for it to finish: {command}"),
+            &dir,
+        ))
+        .unwrap();
+    loop {
+        if let AgentEvent::ToolCall { call: ToolCall::Exec { .. }, .. } = next(&mut run).await {
+            tokio::time::sleep(Duration::from_secs(3)).await;
+            run.handle.interrupt();
+            break;
+        }
+    }
+    loop {
+        if let AgentEvent::Done { status } = next(&mut run).await {
+            assert_eq!(status, DoneStatus::Interrupted);
+            break;
+        }
+    }
+    // Past when it would have written: it was stopped with the turn.
+    tokio::time::sleep(Duration::from_secs(15)).await;
+    assert!(!dir.join("late.txt").exists(), "the command ran on after the stop");
+}
+
+#[tokio::test]
+#[ignore = "spends tokens on the real codex CLI"]
 async fn supervised_asks_and_a_refusal_stops_the_command() {
     let dir = scratch("deny");
     let mut req = request(

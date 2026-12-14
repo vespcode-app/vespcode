@@ -60,6 +60,19 @@ pub fn fold_event(parts: &mut Vec<MessagePart>, event: &AgentEvent) {
             }
         }
 
+        AgentEvent::ToolOutput { id, text } => {
+            if let Some(MessagePart::Tool {
+                resolved: false,
+                output,
+                ..
+            }) = find_tool(parts, id)
+            {
+                let out = output.get_or_insert_with(String::new);
+                out.push_str(text);
+                keep_tail(out, LIVE_OUTPUT_MAX);
+            }
+        }
+
         AgentEvent::ToolResult {
             id,
             is_error,
@@ -178,6 +191,25 @@ pub fn fold_event(parts: &mut Vec<MessagePart>, event: &AgentEvent) {
             }
         }
 
+        AgentEvent::Notice { message, key } => {
+            if let Some(MessagePart::Notice {
+                message: shown,
+                key: Some(last),
+                ..
+            }) = parts.last_mut()
+                && key.as_ref() == Some(last)
+            {
+                shown.clone_from(message);
+                return;
+            }
+            let id = format!("n{}", parts.len());
+            parts.push(MessagePart::Notice {
+                id,
+                message: message.clone(),
+                key: key.clone(),
+            });
+        }
+
         AgentEvent::Error { message } => {
             let id = format!("e{}", parts.len());
             parts.push(MessagePart::Error {
@@ -210,6 +242,26 @@ pub fn fold_event(parts: &mut Vec<MessagePart>, event: &AgentEvent) {
         | AgentEvent::BackgroundTasks { .. }
         | AgentEvent::PromptSuggestion { .. } => {}
     }
+}
+
+/// How much of a running call's streamed output is kept: its tail. Its
+/// result brings the whole of it. `LIVE_OUTPUT_MAX` in `fold.ts` too.
+const LIVE_OUTPUT_MAX: usize = 64 * 1024;
+
+/// Drops the front of `text` past `max` bytes, at a line start when one is
+/// near, else a char boundary.
+fn keep_tail(text: &mut String, max: usize) {
+    if text.len() <= max {
+        return;
+    }
+    let mut cut = text.len() - max;
+    while !text.is_char_boundary(cut) {
+        cut += 1;
+    }
+    if let Some(newline) = text[cut..].find('\n').filter(|&n| n < 1024 && cut + n + 1 < text.len()) {
+        cut += newline + 1;
+    }
+    text.drain(..cut);
 }
 
 fn find_tool<'a>(parts: &'a mut [MessagePart], id: &str) -> Option<&'a mut MessagePart> {
@@ -402,6 +454,55 @@ mod tests {
             &parts[1],
             MessagePart::Tool { resolved: true, is_error: true, output: Some(o), .. } if o == "exit 1"
         ));
+    }
+
+    #[test]
+    fn output_streams_until_the_result_replaces_it() {
+        let out = |t: &str| AgentEvent::ToolOutput {
+            id: "a".into(),
+            text: t.into(),
+        };
+        let parts = fold(&[exec("a", "make"), out("one\n"), out("two\n")]);
+        assert!(matches!(&parts[0], MessagePart::Tool { output: Some(o), resolved: false, .. } if o == "one\ntwo\n"));
+        let parts = fold(&[
+            exec("a", "make"),
+            out("partial"),
+            AgentEvent::ToolResult {
+                id: "a".into(),
+                is_error: false,
+                output: Some("all".into()),
+            },
+            out("late"),
+        ]);
+        assert!(matches!(&parts[0], MessagePart::Tool { output: Some(o), .. } if o == "all"));
+
+        let mut long = "x\n".repeat(LIVE_OUTPUT_MAX);
+        keep_tail(&mut long, LIVE_OUTPUT_MAX);
+        assert!(long.len() <= LIVE_OUTPUT_MAX && long.starts_with('x'));
+    }
+
+    #[test]
+    fn a_keyed_notice_replaces_the_one_it_follows() {
+        let notice = |m: &str, key: Option<&str>| AgentEvent::Notice {
+            message: m.into(),
+            key: key.map(Into::into),
+        };
+        let parts = fold(&[
+            notice("Reconnecting 1/5", Some("retry")),
+            notice("Reconnecting 2/5", Some("retry")),
+            text("ok"),
+            notice("Reconnecting 1/5", Some("retry")),
+            notice("plain", None),
+            notice("plain", None),
+        ]);
+        let shown: Vec<&str> = parts
+            .iter()
+            .filter_map(|p| match p {
+                MessagePart::Notice { message, .. } => Some(message.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(shown, ["Reconnecting 2/5", "Reconnecting 1/5", "plain", "plain"]);
     }
 
     #[test]

@@ -2,29 +2,48 @@
 //!
 //! Turn lifecycle (`turn/started`, `turn/completed` on the main thread) is
 //! the session's business; this turns items and deltas into transcript
-//! events. A subagent's thread is followed once its spawn call names it, and
-//! its events come out wrapped in [`AgentEvent::Subagent`]. A plan (plan
-//! mode) isn't text: it's kept for the question that offers it.
+//! events. A subagent's thread is followed once its spawn names it (a
+//! `collabAgentToolCall` `spawnAgent`, or, from Codex's v2 agents on, a
+//! `subAgentActivity` item), at any depth, and its events come out wrapped
+//! in [`AgentEvent::Subagent`] under that spawn. A plan (plan mode) isn't
+//! text: it's kept for the question that offers it.
 
 use std::collections::{HashMap, HashSet};
 
 use vespcode_proto::{AgentEvent, CompactionStatus, DoneStatus, TodoItem, TodoStatus, ToolCall};
-use serde_json::Value;
+use serde_json::{Value, json};
+
+/// How much of one command's output goes out as it prints: past that, its
+/// result brings the rest (a long build would fill the journal otherwise).
+const OUTPUT_FORWARD_MAX: usize = 256 * 1024;
 
 #[derive(Default)]
 pub(super) struct Normalizer {
     /// The run's own thread.
     thread_id: String,
-    /// Subagent threads → the spawn call's id.
-    children: HashMap<String, String>,
+    /// Subagent threads, by thread id.
+    children: HashMap<String, Child>,
     /// What each thread streamed last, for separating text blocks.
     last: HashMap<String, Last>,
     /// Items whose deltas came: their completion repeats nothing.
     streamed: HashSet<String>,
+    /// Final answers whose deltas are held back: one came already this
+    /// turn, and a retry after a dropped stream sends it again under a new
+    /// id. Shown at completion unless it's the same text.
+    held: HashSet<String>,
+    /// The turn's completed final answers, per thread.
+    finals: HashMap<String, Vec<String>>,
     /// Each call as last reported, so a completion repeats only what changed.
     calls: HashMap<String, ToolCall>,
     /// A file change item's paths, for its approval.
     paths: HashMap<String, Vec<String>>,
+    /// Commands still running: item id → (thread, process id), for
+    /// stopping them with the turn.
+    processes: HashMap<String, (String, String)>,
+    /// How much of each command's output went out as it printed.
+    output_sent: HashMap<String, usize>,
+    /// MCP servers already reported as failing to start.
+    failed_servers: HashSet<String>,
     /// The turn's plan (plan mode), as far as it came.
     pub plan: String,
     /// The last error the server gave up on, for a failed turn without one.
@@ -33,10 +52,19 @@ pub(super) struct Normalizer {
     pub compact_turn: bool,
 }
 
+/// A subagent's thread.
+struct Child {
+    /// The spawn call its events go under.
+    tool_id: String,
+    /// Its turn in flight.
+    turn: Option<String>,
+}
+
 #[derive(Clone, PartialEq)]
 enum Last {
     Text(String),
-    Reasoning(String, i64),
+    /// Item, whether it's raw content (not the summary), part index.
+    Reasoning(String, bool, i64),
     Other,
 }
 
@@ -67,7 +95,22 @@ impl Normalizer {
         self.compact_turn = false;
         self.last_error = None;
         self.streamed.clear();
+        self.held.clear();
+        self.finals.clear();
         self.last.remove(&self.thread_id);
+    }
+
+    /// Commands still running, as (thread, process id).
+    pub(super) fn running_processes(&self) -> Vec<(String, String)> {
+        self.processes.values().cloned().collect()
+    }
+
+    /// Subagents' turns in flight, as (thread, turn id).
+    pub(super) fn child_turns(&self) -> Vec<(String, String)> {
+        self.children
+            .iter()
+            .filter_map(|(thread, child)| Some((thread.clone(), child.turn.clone()?)))
+            .collect()
     }
 
     pub(super) fn notification(&mut self, method: &str, params: &Value) -> Vec<AgentEvent> {
@@ -75,30 +118,84 @@ impl Normalizer {
         if thread.is_empty() || thread == self.thread_id {
             return self.events(method, params, &thread, true);
         }
-        let Some(parent) = self.children.get(&thread).cloned() else {
+        if !self.children.contains_key(&thread) {
             return Vec::new(); // Some other thread's traffic.
+        }
+        let events = match method {
+            "turn/started" => {
+                if let Some(child) = self.children.get_mut(&thread) {
+                    child.turn = str_field(&params["turn"], "id").map(str::to_owned);
+                }
+                self.finals.remove(&thread);
+                Vec::new()
+            }
+            "turn/completed" => return self.child_ended(&thread, &params["turn"]),
+            _ => self.events(method, params, &thread, false),
         };
-        let events = if method == "turn/completed" {
-            vec![AgentEvent::Done {
-                status: turn_status(&params["turn"]),
-            }]
-        } else {
-            self.events(method, params, &thread, false)
+        self.wrap(&thread, events)
+    }
+
+    /// A subagent's turn ended: its error, if it failed, and its end.
+    fn child_ended(&mut self, thread: &str, turn: &Value) -> Vec<AgentEvent> {
+        let Some(child) = self.children.get_mut(thread) else {
+            return Vec::new();
+        };
+        child.turn = None;
+        let status = turn_status(turn);
+        let mut events = Vec::new();
+        if status == DoneStatus::Errored
+            && let Some(message) = str_field(&turn["error"], "message").filter(|m| !m.is_empty())
+        {
+            events.push(AgentEvent::Error {
+                message: message.to_owned(),
+            });
+        }
+        events.push(AgentEvent::Done { status });
+        self.wrap(thread, events)
+    }
+
+    /// `thread`'s events as the transcript takes them: the run's own as
+    /// they are, a subagent's under its spawn.
+    fn wrap(&self, thread: &str, events: Vec<AgentEvent>) -> Vec<AgentEvent> {
+        if thread.is_empty() || thread == self.thread_id {
+            return events;
+        }
+        let Some(child) = self.children.get(thread) else {
+            return Vec::new();
         };
         events
             .into_iter()
             .map(|event| AgentEvent::Subagent {
-                parent_tool_id: parent.clone(),
+                parent_tool_id: child.tool_id.clone(),
                 event: Box::new(event),
             })
             .collect()
+    }
+
+    /// Follows `child`'s thread under the spawn call `tool_id`.
+    fn adopt(&mut self, child: &str, tool_id: &str) {
+        if child.is_empty() || child == self.thread_id || self.children.contains_key(child) {
+            return;
+        }
+        self.children.insert(
+            child.to_owned(),
+            Child {
+                tool_id: tool_id.to_owned(),
+                turn: None,
+            },
+        );
     }
 
     fn events(&mut self, method: &str, params: &Value, thread: &str, main: bool) -> Vec<AgentEvent> {
         let item_id = str_field(params, "itemId").unwrap_or_default();
         let delta = str_field(params, "delta").unwrap_or_default();
         match method {
-            "item/agentMessage/delta" => self.text(thread, item_id, delta).into_iter().collect(),
+            "item/agentMessage/delta" => {
+                if self.held.contains(item_id) {
+                    return Vec::new();
+                }
+                self.text(thread, item_id, delta).into_iter().collect()
+            }
             "item/plan/delta" => {
                 self.streamed.insert(item_id.to_owned());
                 self.plan.push_str(delta);
@@ -106,11 +203,11 @@ impl Normalizer {
             }
             "item/reasoning/summaryTextDelta" => {
                 let index = params["summaryIndex"].as_i64().unwrap_or(0);
-                self.reasoning(thread, item_id, index, delta).into_iter().collect()
+                self.reasoning(thread, item_id, false, index, delta).into_iter().collect()
             }
             "item/reasoning/textDelta" => {
                 let index = params["contentIndex"].as_i64().unwrap_or(0);
-                self.reasoning(thread, item_id, index, delta).into_iter().collect()
+                self.reasoning(thread, item_id, true, index, delta).into_iter().collect()
             }
             "item/started" => self.item(&params["item"], thread, main, false),
             "item/completed" => self.item(&params["item"], thread, main, true),
@@ -148,11 +245,73 @@ impl Normalizer {
                     breakdown: None,
                 }]
             }
-            "error" if main => {
-                if params["willRetry"].as_bool() != Some(true) {
-                    self.last_error = str_field(&params["error"], "message").map(str::to_owned);
+            "item/commandExecution/outputDelta" => {
+                let sent = self.output_sent.entry(item_id.to_owned()).or_default();
+                if delta.is_empty() || *sent >= OUTPUT_FORWARD_MAX {
+                    return Vec::new();
                 }
+                *sent += delta.len();
+                vec![AgentEvent::ToolOutput {
+                    id: item_id.to_owned(),
+                    text: delta.to_owned(),
+                }]
+            }
+            "error" if main => {
+                let error = &params["error"];
+                let message = str_field(error, "message").unwrap_or_default().trim();
+                let details = str_field(error, "additionalDetails").map(str::trim).filter(|d| !d.is_empty());
+                let full = match details {
+                    Some(details) if !message.contains(details) => format!("{message}\n{details}"),
+                    _ => message.to_owned(),
+                };
+                if params["willRetry"].as_bool() == Some(true) {
+                    // Retrying: the chat would look stuck without a word.
+                    return (!message.is_empty())
+                        .then(|| notice(message.to_owned(), Some("retry")))
+                        .into_iter()
+                        .collect();
+                }
+                self.last_error = Some(full).filter(|m| !m.is_empty());
                 Vec::new()
+            }
+            "mcpServer/startupStatus/updated" if main => {
+                let name = str_field(params, "name").unwrap_or("An MCP server");
+                if str_field(params, "status") != Some("failed") || !self.failed_servers.insert(name.to_owned()) {
+                    return Vec::new();
+                }
+                let message = if str_field(params, "failureReason") == Some("reauthenticationRequired") {
+                    format!("The MCP server {name} needs signing in again: run `codex mcp login {name}`.")
+                } else {
+                    match str_field(params, "error").map(str::trim).filter(|e| !e.is_empty()) {
+                        Some(error) => format!("The MCP server {name} didn't start: {error}"),
+                        None => format!("The MCP server {name} didn't start."),
+                    }
+                };
+                vec![notice(message, None)]
+            }
+            "model/rerouted" if main => {
+                let to = str_field(params, "toModel").unwrap_or("another model");
+                let from = str_field(params, "fromModel").unwrap_or("the chosen model");
+                let why = match str_field(params, "reason") {
+                    Some("highRiskCyberActivity") => " (flagged as high-risk cyber activity)",
+                    _ => "",
+                };
+                vec![notice(format!("Codex moved this turn from {from} to {to}{why}."), None)]
+            }
+            "configWarning" => {
+                let summary = str_field(params, "summary").unwrap_or_default().trim();
+                let message = match str_field(params, "details").map(str::trim).filter(|d| !d.is_empty()) {
+                    Some(details) => format!("Codex config: {summary}\n{details}"),
+                    None => format!("Codex config: {summary}"),
+                };
+                (!summary.is_empty()).then(|| notice(message, None)).into_iter().collect()
+            }
+            "warning" if main => {
+                let message = str_field(params, "message").unwrap_or_default().trim();
+                (!message.is_empty())
+                    .then(|| notice(message.to_owned(), None))
+                    .into_iter()
+                    .collect()
             }
             _ => Vec::new(),
         }
@@ -170,12 +329,12 @@ impl Normalizer {
         })
     }
 
-    fn reasoning(&mut self, thread: &str, item: &str, index: i64, delta: &str) -> Option<AgentEvent> {
+    fn reasoning(&mut self, thread: &str, item: &str, raw: bool, index: i64, delta: &str) -> Option<AgentEvent> {
         if delta.is_empty() {
             return None;
         }
         self.streamed.insert(item.to_owned());
-        let key = Last::Reasoning(item.to_owned(), index);
+        let key = Last::Reasoning(item.to_owned(), raw, index);
         let last = self.last.insert(thread.to_owned(), key.clone());
         let gap = matches!(&last, Some(prev @ Last::Reasoning(..)) if *prev != key);
         Some(AgentEvent::ReasoningDelta {
@@ -188,10 +347,23 @@ impl Normalizer {
         let kind = str_field(item, "type").unwrap_or_default();
         match kind {
             "agentMessage" => {
-                if !completed || self.streamed.contains(&id) {
+                let last = str_field(item, "phase") == Some("final_answer");
+                let finals = self.finals.entry(thread.to_owned()).or_default();
+                if !completed {
+                    if last && !finals.is_empty() {
+                        self.held.insert(id);
+                    }
                     return Vec::new();
                 }
                 let text = str_field(item, "text").unwrap_or_default().to_owned();
+                let repeat = last && finals.iter().any(|f| f.trim() == text.trim());
+                if last {
+                    finals.push(text.clone());
+                }
+                let held = self.held.remove(&id);
+                if repeat || (!held && self.streamed.contains(&id)) {
+                    return Vec::new();
+                }
                 self.text(thread, &id, &text).into_iter().collect()
             }
             "plan" => {
@@ -221,20 +393,75 @@ impl Normalizer {
                 if !completed || self.streamed.contains(&id) {
                     return Vec::new();
                 }
-                let summary: Vec<&str> = item["summary"]
-                    .as_array()
-                    .map(Vec::as_slice)
-                    .unwrap_or_default()
-                    .iter()
-                    .filter_map(Value::as_str)
-                    .collect();
-                self.reasoning(thread, &id, 0, &summary.join("\n\n")).into_iter().collect()
+                let texts = |key: &str| -> Vec<&str> {
+                    item[key]
+                        .as_array()
+                        .map(Vec::as_slice)
+                        .unwrap_or_default()
+                        .iter()
+                        .filter_map(Value::as_str)
+                        .filter(|s| !s.trim().is_empty())
+                        .collect()
+                };
+                // The summary, else the raw thinking when that's all it has.
+                let (raw, parts) = match texts("summary") {
+                    summary if !summary.is_empty() => (false, summary),
+                    _ => (true, texts("content")),
+                };
+                self.reasoning(thread, &id, raw, 0, &parts.join("\n\n")).into_iter().collect()
+            }
+            // A v2 subagent: no spawn call, this says it started (and, at
+            // once, completed: the spawn returns as the child runs on, as a
+            // background agent's does).
+            "subAgentActivity" => {
+                let child = str_field(item, "agentThreadId").unwrap_or_default().to_owned();
+                let mut events = Vec::new();
+                // `interacted` for a child unseen yet: one from before a resume.
+                let new = matches!(str_field(item, "kind"), Some("started" | "interacted"))
+                    && !child.is_empty()
+                    && !self.children.contains_key(&child);
+                if new {
+                    self.adopt(&child, &id);
+                    let path = str_field(item, "agentPath").unwrap_or_default();
+                    let name = path.rsplit('/').find(|s| !s.is_empty()).unwrap_or("Subagent");
+                    let call = ToolCall::Subagent {
+                        description: name.replace('_', " "),
+                        model: str_field(item, "model").filter(|m| !m.is_empty()).map(str::to_owned),
+                        prompt: None,
+                        agent: None,
+                    };
+                    self.calls.insert(id.clone(), call.clone());
+                    self.last.insert(thread.to_owned(), Last::Other);
+                    events.push(AgentEvent::ToolCall { id: id.clone(), call });
+                }
+                let spawned_here = self.children.get(&child).is_some_and(|c| c.tool_id == id);
+                if completed && spawned_here {
+                    events.push(AgentEvent::ToolResult {
+                        id,
+                        is_error: false,
+                        output: None,
+                    });
+                }
+                events
             }
             _ => {
-                if main && kind == "collabAgentToolCall" && str_field(item, "tool") == Some("spawnAgent") {
+                if kind == "collabAgentToolCall" && str_field(item, "tool") == Some("spawnAgent") {
                     for child in item["receiverThreadIds"].as_array().into_iter().flatten() {
                         if let Some(child) = child.as_str() {
-                            self.children.insert(child.to_owned(), id.clone());
+                            self.adopt(child, &id);
+                        }
+                    }
+                }
+                if kind == "commandExecution" {
+                    if completed {
+                        self.output_sent.remove(&id);
+                    }
+                    match str_field(item, "processId").filter(|p| !p.is_empty()) {
+                        Some(process) if !completed => {
+                            self.processes.insert(id.clone(), (thread.to_owned(), process.to_owned()));
+                        }
+                        _ => {
+                            self.processes.remove(&id);
                         }
                     }
                 }
@@ -310,7 +537,7 @@ impl Normalizer {
                             .unwrap_or("Subagent")
                             .trim()
                             .to_owned(),
-                        model: str_field(item, "model").map(str::to_owned),
+                        model: str_field(item, "model").filter(|m| !m.is_empty()).map(str::to_owned),
                         prompt: prompt.clone(),
                         agent: None,
                     },
@@ -322,20 +549,30 @@ impl Normalizer {
             }
             "webSearch" => {
                 let action = &item["action"];
-                one(match str_field(action, "type") {
-                    Some("openPage" | "findInPage") => ToolCall::WebFetch {
-                        url: str_field(action, "url").unwrap_or_default().to_owned(),
+                let query = || {
+                    let first = action["queries"].as_array().and_then(|q| q.iter().find_map(Value::as_str));
+                    [str_field(item, "query"), str_field(action, "query"), first]
+                        .into_iter()
+                        .flatten()
+                        .find(|q| !q.is_empty())
+                        .unwrap_or_default()
+                        .to_owned()
+                };
+                let url = str_field(action, "url").filter(|u| !u.is_empty());
+                one(match (str_field(action, "type"), url) {
+                    (Some("openPage" | "findInPage"), Some(url)) => ToolCall::WebFetch {
+                        url: url.to_owned(),
                         prompt: str_field(action, "pattern").map(str::to_owned),
                     },
-                    _ => ToolCall::WebSearch {
-                        query: str_field(item, "query")
-                            .filter(|q| !q.is_empty())
-                            .or_else(|| str_field(action, "query"))
-                            .unwrap_or_default()
-                            .to_owned(),
-                    },
+                    _ => ToolCall::WebSearch { query: query() },
                 })
             }
+            "imageGeneration" => one(ToolCall::Unknown {
+                name: "Generate image".into(),
+                input: str_field(item, "revisedPrompt")
+                    .filter(|p| !p.is_empty())
+                    .map(|prompt| json!({ "prompt": prompt })),
+            }),
             "imageView" => one(ToolCall::ReadFile {
                 path: str_field(item, "path").unwrap_or_default().to_owned(),
                 offset: None,
@@ -343,6 +580,13 @@ impl Normalizer {
             }),
             _ => Vec::new(),
         }
+    }
+}
+
+fn notice(message: String, key: Option<&str>) -> AgentEvent {
+    AgentEvent::Notice {
+        message,
+        key: key.map(str::to_owned),
     }
 }
 
@@ -401,6 +645,19 @@ fn outcome(item: &Value) -> (bool, Option<String>) {
             failed || item["success"].as_bool() == Some(false),
             content_text(&item["contentItems"]),
         ),
+        "imageGeneration" => {
+            let failure = &item["failure"];
+            if !failure.is_null() {
+                let why = match str_field(failure, "type") {
+                    Some("usageLimitExceeded") => "The image generation limit was reached.".to_owned(),
+                    Some(other) => format!("Image generation failed ({other})."),
+                    None => "Image generation failed.".to_owned(),
+                };
+                return (true, Some(why));
+            }
+            (failed, str_field(item, "savedPath").map(str::to_owned))
+        }
+        "collabAgentToolCall" => (failed || status == "interrupted", None),
         _ => (failed, None),
     }
 }
@@ -704,6 +961,126 @@ mod tests {
         assert!(
             n.notification("item/agentMessage/delta", &json!({"threadId": "Z", "itemId": "m", "delta": "x"}))
                 .is_empty()
+        );
+    }
+
+    fn under(event: &AgentEvent) -> (&str, &AgentEvent) {
+        match event {
+            AgentEvent::Subagent { parent_tool_id, event } => (parent_tool_id, event),
+            other => panic!("not a subagent's: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn v2_subagents_nest_and_end_with_their_turns() {
+        let mut n = normalizer();
+        let activity = |thread: &str, id: &str, child: &str, path: &str| {
+            json!({"threadId": thread, "item": {"type": "subAgentActivity", "id": id, "kind": "started",
+                "agentThreadId": child, "agentPath": path}})
+        };
+        let events = n.notification("item/started", &activity("T", "s1", "C1", "/root/chain_level_1"));
+        assert!(matches!(&events[..], [AgentEvent::ToolCall { id, call: ToolCall::Subagent { description, .. } }]
+            if id == "s1" && description == "chain level 1"));
+        // Its completion, right after, ends the call; the child runs on.
+        assert_eq!(
+            n.notification("item/completed", &activity("T", "s1", "C1", "/root/chain_level_1")),
+            [AgentEvent::ToolResult { id: "s1".into(), is_error: false, output: None }]
+        );
+
+        // The child spawns one of its own.
+        let nested = n.notification("item/started", &activity("C1", "s2", "C2", "/root/chain_level_1/hi"));
+        let (parent, event) = under(&nested[0]);
+        assert_eq!(parent, "s1");
+        assert!(matches!(event, AgentEvent::ToolCall { id, .. } if id == "s2"));
+        let text = n.notification("item/agentMessage/delta", &json!({"threadId": "C2", "itemId": "m", "delta": "Hello"}));
+        assert_eq!(under(&text[0]).0, "s2");
+
+        n.notification("turn/started", &json!({"threadId": "C2", "turn": {"id": "u2"}}));
+        assert_eq!(n.child_turns(), [("C2".to_owned(), "u2".to_owned())]);
+        let done = n.notification(
+            "turn/completed",
+            &json!({"threadId": "C2", "turn": {"id": "u2", "status": "failed", "error": {"message": "boom"}}}),
+        );
+        assert_eq!(done.len(), 2);
+        assert!(matches!(under(&done[0]).1, AgentEvent::Error { message } if message == "boom"));
+        assert!(matches!(under(&done[1]).1, AgentEvent::Done { status: DoneStatus::Errored }));
+        assert!(n.child_turns().is_empty());
+    }
+
+    #[test]
+    fn a_retried_final_answer_shows_once() {
+        let mut n = normalizer();
+        let item = |id: &str, text: &str| {
+            json!({"threadId": "T", "item": {"type": "agentMessage", "id": id, "text": text, "phase": "final_answer"}})
+        };
+        let delta = |id: &str, d: &str| json!({"threadId": "T", "itemId": id, "delta": d});
+        n.notification("item/started", &item("a", ""));
+        assert_eq!(n.notification("item/agentMessage/delta", &delta("a", "Done.")).len(), 1);
+        assert!(n.notification("item/completed", &item("a", "Done.")).is_empty());
+        // The stream dropped and Codex retried: the same answer again.
+        n.notification("item/started", &item("b", ""));
+        assert!(n.notification("item/agentMessage/delta", &delta("b", "Done.")).is_empty());
+        assert!(n.notification("item/completed", &item("b", "Done.")).is_empty());
+        // A different one is shown whole.
+        n.notification("item/started", &item("c", ""));
+        assert!(n.notification("item/agentMessage/delta", &delta("c", "More")).is_empty());
+        assert_eq!(
+            n.notification("item/completed", &item("c", "More.")),
+            [AgentEvent::TextDelta { text: "\n\nMore.".into() }]
+        );
+    }
+
+    #[test]
+    fn output_streams_and_retries_and_failed_servers_are_told() {
+        let mut n = normalizer();
+        let out = n.notification(
+            "item/commandExecution/outputDelta",
+            &json!({"threadId": "T", "turnId": "u", "itemId": "x", "delta": "Compiling\n"}),
+        );
+        assert_eq!(out, [AgentEvent::ToolOutput { id: "x".into(), text: "Compiling\n".into() }]);
+
+        let retry = n.notification(
+            "error",
+            &json!({"threadId": "T", "turnId": "u", "willRetry": true,
+                    "error": {"message": "Reconnecting... 2/5", "codexErrorInfo": "responseStreamDisconnected"}}),
+        );
+        assert_eq!(retry, [AgentEvent::Notice { message: "Reconnecting... 2/5".into(), key: Some("retry".into()) }]);
+        assert_eq!(n.last_error, None);
+        n.notification(
+            "error",
+            &json!({"threadId": "T", "turnId": "u", "willRetry": false,
+                    "error": {"message": "Gave up", "additionalDetails": "stream closed"}}),
+        );
+        assert_eq!(n.last_error.as_deref(), Some("Gave up\nstream closed"));
+
+        let failed = json!({"threadId": "T", "name": "vespcode", "status": "failed", "error": "spawn ENOENT"});
+        let told = n.notification("mcpServer/startupStatus/updated", &failed);
+        assert!(matches!(&told[..], [AgentEvent::Notice { message, .. }] if message.contains("vespcode") && message.contains("ENOENT")));
+        // Once per server.
+        assert!(n.notification("mcpServer/startupStatus/updated", &failed).is_empty());
+        let ready = json!({"threadId": "T", "name": "docs", "status": "ready"});
+        assert!(n.notification("mcpServer/startupStatus/updated", &ready).is_empty());
+    }
+
+    #[test]
+    fn running_commands_are_tracked_and_images_generated() {
+        let mut n = normalizer();
+        let cmd = |status: &str| {
+            json!({"threadId": "T", "item": {"type": "commandExecution", "id": "x", "command": "sleep 100",
+                "processId": "p1", "status": status, "commandActions": []}})
+        };
+        n.notification("item/started", &cmd("inProgress"));
+        assert_eq!(n.running_processes(), [("T".to_owned(), "p1".to_owned())]);
+        n.notification("item/completed", &cmd("completed"));
+        assert!(n.running_processes().is_empty());
+
+        let image = json!({"threadId": "T", "item": {"type": "imageGeneration", "id": "i", "status": "completed",
+            "revisedPrompt": "a fox", "savedPath": "/w/fox.png"}});
+        let events = n.notification("item/completed", &image);
+        assert!(matches!(&events[0], AgentEvent::ToolCall { call: ToolCall::Unknown { name, .. }, .. } if name == "Generate image"));
+        assert_eq!(
+            events[1],
+            AgentEvent::ToolResult { id: "i".into(), is_error: false, output: Some("/w/fox.png".into()) }
         );
     }
 }

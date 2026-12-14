@@ -30,7 +30,7 @@ const SAVE_INTERVAL: Duration = Duration::from_secs(1);
 /// Whether `event` only adds text: the reply's own, or a subagent's in it.
 fn is_delta(event: &AgentEvent) -> bool {
     match event {
-        AgentEvent::TextDelta { .. } | AgentEvent::ReasoningDelta { .. } => true,
+        AgentEvent::TextDelta { .. } | AgentEvent::ReasoningDelta { .. } | AgentEvent::ToolOutput { .. } => true,
         AgentEvent::Subagent { event, .. } => is_delta(event),
         _ => false,
     }

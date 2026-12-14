@@ -69,12 +69,18 @@ fn from_list(data: &[Value]) -> Models {
         if entry["isDefault"].as_bool() == Some(true) {
             out.default = Some(id.to_owned());
         }
+        // Older catalogs name their tiers only in the deprecated list.
+        let mut tiers = entry["serviceTiers"].clone();
+        if tiers.as_array().is_none_or(Vec::is_empty) {
+            let legacy = entry["additionalSpeedTiers"].as_array().cloned().unwrap_or_default();
+            tiers = legacy.iter().filter_map(Value::as_str).map(|id| json!({ "id": id })).collect();
+        }
         out.models.push(model(
             id,
             str_field(entry, "displayName"),
             str_field(entry, "description"),
             efforts,
-            &entry["serviceTiers"],
+            &tiers,
         ));
     }
     if out.default.is_none() {
@@ -169,10 +175,13 @@ mod tests {
              "supportedReasoningEfforts": [{"reasoningEffort": "low"}, {"reasoningEffort": "ultra"}, {"reasoningEffort": "max"}],
              "isDefault": true, "serviceTiers": [{"id": "fast", "name": "Fast", "description": ""}]},
             {"id": "secret", "displayName": "S", "hidden": true, "supportedReasoningEfforts": [], "isDefault": false, "serviceTiers": []},
+            {"id": "old", "displayName": "Old", "hidden": false, "supportedReasoningEfforts": [], "isDefault": false,
+             "serviceTiers": [], "additionalSpeedTiers": ["fast"]},
         ]);
         let models = from_list(data.as_array().unwrap());
         assert_eq!(models.default.as_deref(), Some("gpt-6-luna"));
-        assert_eq!(models.models.len(), 1);
+        assert_eq!(models.models.len(), 2);
+        assert_eq!(models.models[1].options[0].id, ChatConfig::FAST_MODE);
         let m = &models.models[0];
         assert_eq!(m.reasoning_levels, [ReasoningLevel::Low, ReasoningLevel::Max]);
         assert_eq!(m.options[0].id, ChatConfig::FAST_MODE);

@@ -5,6 +5,7 @@ import type { Pluggable, Plugin } from "unified";
 import { cn } from "@/lib/cn";
 import { openLink } from "@/features/browser/open";
 import { CodeBlock } from "./CodeBlock";
+import { renderCodexDirectives } from "./codexDirectives";
 import { ChatCwd, KnownFiles } from "./context";
 import { FileLink } from "./FileLink";
 import { codeFileTarget, parseFileRef, resolveFileRef } from "./filePaths";
@@ -164,7 +165,7 @@ export function Markdown({
                 rehypePlugins={REHYPE_FILE_LINKS}
                 components={COMPONENTS}
             >
-                {children}
+                {renderCodexDirectives(children)}
             </Streamdown>
         </div>
     );

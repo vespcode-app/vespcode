@@ -7,14 +7,22 @@
 //!   prompt sent mid-turn waits for the turn to end.
 //! - Notifications become events in [`normalize`]: agent messages as text,
 //!   reasoning, commands / file changes / MCP calls / web searches as tool
-//!   calls, `turn/plan/updated` as a todo list, token usage as context
-//!   occupancy, a spawned subagent's thread as [`AgentEvent::Subagent`].
-//! - Access: full access runs unsandboxed with `approvalPolicy: never`; the
-//!   others with `untrusted` in the user's own sandbox, and the server's
-//!   approval requests are answered here by the mode (auto-accept edits
-//!   accepts file changes) or asked as [`InputRequest::Approval`]s.
-//!   `item/tool/requestUserInput` (the model's own questions) is asked as is.
-//!   Each turn names the policy, so a mode change applies from the next.
+//!   calls, a command's output as it prints, `turn/plan/updated` as a todo
+//!   list, token usage as context occupancy, a spawned subagent's thread (at
+//!   any depth) as [`AgentEvent::Subagent`]. Retries after a dropped stream,
+//!   MCP servers that fail to start, model reroutes and config warnings are
+//!   notices; ones between turns wait for the next reply.
+//! - Access: full access runs unsandboxed, asked nothing but MCP
+//!   elicitations (a granular policy: `never` would refuse those unseen);
+//!   the others with `untrusted` in the user's own sandbox (`config/read`),
+//!   and the server's approval requests are answered here by the mode
+//!   (auto-accept edits accepts file changes that stay in bounds) or asked
+//!   as [`InputRequest::Approval`]s. `item/tool/requestUserInput` (the
+//!   model's own questions) is asked as is. Each turn names the policy and
+//!   the sandbox, which stick, so a mode change applies from the next and
+//!   full access never outlasts it; the thread's settings follow too.
+//! - Elicitations (a connector's "Allow …?") answer their form from its own
+//!   choices ([`elicitation`]); what can't be answered is cancelled.
 //! - Plan mode is Codex's `plan` collaboration mode, named on every turn. A
 //!   plan-mode turn that ends with a plan asks whether to implement it
 //!   ([`InputRequest::Plan`]), then runs "Implement the plan." in default
@@ -26,8 +34,12 @@
 //! - Prompt suggestions: after a completed turn, `thread/sample` (Codex
 //!   0.165+) guesses the next prompt, reported as
 //!   [`AgentEvent::PromptSuggestion`] unless another turn started first.
-//! - Interrupt is `turn/interrupt`; a turn that doesn't report its end within
-//!   a few seconds is reported interrupted anyway.
+//! - Interrupt is `turn/interrupt`, for subagents' turns too, and the
+//!   commands still running are terminated (interrupting leaves them be).
+//!   Whatever waited on the user is cancelled. A turn that doesn't report
+//!   its end within a few seconds is reported interrupted anyway; the next
+//!   prompt waits a while yet for that end, since one started before it
+//!   comes would be folded into the old turn.
 //! - Models come from `model/list`, cached and refreshed in the background;
 //!   until the first answer, from the CLI's own `models_cache.json`.
 //! - ⚠ App-servers starting together race on `$CODEX_HOME`'s SQLite and one
@@ -38,6 +50,7 @@
 //! [`InputRequest::Approval`]: vespcode_proto::InputRequest::Approval
 //! [`InputRequest::Plan`]: vespcode_proto::InputRequest::Plan
 
+mod elicitation;
 mod models;
 mod normalize;
 pub mod provider;

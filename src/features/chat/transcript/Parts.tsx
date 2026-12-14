@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { WarningCircleIcon } from "@phosphor-icons/react";
+import { InfoIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import type { MessagePart } from "@/proto";
 import { useSettingsStore } from "@/features/settings";
 import { InputRecord } from "./InputRecord";
@@ -15,6 +15,16 @@ function ErrorLine({ message }: { message: string }) {
     return (
         <div className="flex min-h-6.5 max-w-full items-start gap-2.5 py-[3px] text-[13px] leading-5 text-danger compact:min-h-5.5 compact:py-px">
             <WarningCircleIcon className="mt-[3px] size-3.5 shrink-0" />
+            <span className="min-w-0 break-words whitespace-pre-wrap">{message}</span>
+        </div>
+    );
+}
+
+/** Something said in passing (a retry, a server that didn't start): an error's line, muted. */
+function NoticeLine({ message }: { message: string }) {
+    return (
+        <div className="flex min-h-6.5 max-w-full items-start gap-2.5 py-[3px] text-[13px] leading-5 text-muted compact:min-h-5.5 compact:py-px">
+            <InfoIcon className="mt-[3px] size-3.5 shrink-0" />
             <span className="min-w-0 break-words whitespace-pre-wrap">{message}</span>
         </div>
     );
@@ -49,6 +59,8 @@ export function TurnParts({ parts, streaming }: { parts: MessagePart[]; streamin
                 );
             case "error":
                 return <ErrorLine key={part.id} message={part.message} />;
+            case "notice":
+                return <NoticeLine key={part.id} message={part.message} />;
             case "input":
                 return <InputRecord key={part.id} part={part} />;
             case "compaction":

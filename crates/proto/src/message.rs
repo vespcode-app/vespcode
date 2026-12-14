@@ -107,6 +107,15 @@ pub enum MessagePart {
         id: String,
         finished: Vec<FinishedTask>,
     },
+    /// Something said in passing (a retry, a server that didn't start); no
+    /// failure.
+    Notice {
+        id: String,
+        message: String,
+        /// What a later notice with the same key, right after, replaces.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        key: Option<String>,
+    },
     Error {
         id: String,
         message: String,
@@ -122,6 +131,7 @@ impl MessagePart {
             | MessagePart::Input { id, .. }
             | MessagePart::Compaction { id, .. }
             | MessagePart::Wake { id, .. }
+            | MessagePart::Notice { id, .. }
             | MessagePart::Error { id, .. } => id,
         }
     }

@@ -55,7 +55,13 @@ async fn start_once(exe: &Path, cwd: Option<&Path>) -> Result<Server, HarnessErr
     }
     let params = json!({
         "clientInfo": { "name": "vespcode", "title": "VespCode", "version": env!("CARGO_PKG_VERSION") },
-        "capabilities": { "experimentalApi": true, "requestAttestation": false },
+        "capabilities": {
+            "experimentalApi": true,
+            "requestAttestation": false,
+            // Streams nothing reads: the whole turn's diff on every change,
+            // and a patch's output (its item's completion has it all).
+            "optOutNotificationMethods": ["turn/diff/updated", "item/fileChange/outputDelta"],
+        },
     });
     let (server, _) = Server::start(cmd, NAME, &DIALECT, params, INITIALIZE_TIMEOUT).await?;
     server.client.notify("initialized", Value::Null);

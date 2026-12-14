@@ -390,6 +390,9 @@ pub enum AgentEvent {
     ReasoningDelta { text: String },
     /// A tool call started. The same id again refreshes it (a todo list).
     ToolCall { id: String, call: ToolCall },
+    /// More of the running call `id`'s output (a command's, as it prints),
+    /// to append; its `ToolResult`'s output replaces it.
+    ToolOutput { id: String, text: String },
     /// The call `id` finished.
     ToolResult {
         id: String,
@@ -447,6 +450,14 @@ pub enum AgentEvent {
     Subagent {
         parent_tool_id: String,
         event: Box<AgentEvent>,
+    },
+    /// Something the user should know that isn't a failure (a retry after a
+    /// dropped connection, an MCP server that didn't start). One with the
+    /// `key` of the notice the reply ends with replaces it.
+    Notice {
+        message: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        key: Option<String>,
     },
     Error { message: String },
     Done { status: DoneStatus },

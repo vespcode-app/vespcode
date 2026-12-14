@@ -14,6 +14,7 @@ use tokio::process::Child;
 use tokio::sync::mpsc;
 use tokio::time::Instant;
 
+use super::elicitation;
 use super::models::FAST_TIER;
 use super::normalize::{Normalizer, unwrap_shell};
 use super::rpc::{self, Client, Incoming, Server};
@@ -25,6 +26,14 @@ use crate::{Gone, Run, RunCommand, RunHandle, attachments, cli};
 /// How long an interrupted turn may take to report its end before the run
 /// reports it interrupted anyway.
 const INTERRUPT_SETTLE: Duration = Duration::from_secs(5);
+/// How long the next prompt waits on a turn reported interrupted that
+/// never said it ended: one sent before it does would join it.
+const SETTLED_WAIT: Duration = Duration::from_secs(30);
+/// How long Codex gets to answer opening a thread or starting a turn; one
+/// silent that long is wedged.
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(120);
+/// How long the user's config gets to come back as a session opens.
+const CONFIG_TIMEOUT: Duration = Duration::from_secs(10);
 /// The turn an approved plan runs, in default mode.
 const IMPLEMENT_PROMPT: &str = "Implement the plan.";
 /// What `thread/sample` asks for after a completed turn: the user's next prompt.
@@ -92,12 +101,14 @@ enum Pending {
 
 #[derive(Debug, Clone, PartialEq)]
 enum ApprovalKind {
-    /// Commands and file changes: `{ decision }`.
-    Decision,
+    /// Commands and file changes: `{ decision }`. `session`: allowing for
+    /// the session is on offer.
+    Decision { session: bool },
     /// `{ permissions, scope }`, granting what was asked.
     Permissions(Value),
-    /// An MCP elicitation: `{ action, content }`.
-    Elicitation,
+    /// An MCP elicitation: `{ action, content, _meta }`, answering the form
+    /// it carries (null for none).
+    Elicitation(Value),
 }
 
 /// Answers to our own requests, fed back into the loop.
@@ -129,13 +140,23 @@ struct Session {
     skills_cache: Arc<Mutex<HashMap<String, Vec<Skill>>>>,
     /// Told as the first turn starts: the old thread couldn't be resumed.
     resume_note: Option<String>,
+    /// Notices that came between turns, for the next reply.
+    notices: Vec<AgentEvent>,
     turn: Option<Turn>,
     queue: VecDeque<Prompt>,
     pending: HashMap<String, Pending>,
     /// Turns that ended here before the server said so (an interrupt that
-    /// didn't settle); their late `turn/completed` is dropped.
+    /// didn't settle); their late `turn/completed` is dropped. The next
+    /// prompt waits for it (or [`SETTLED_WAIT`]): Codex folds a turn started
+    /// while one runs into that one.
     settled: Vec<String>,
+    settled_deadline: Option<Instant>,
     interrupt_deadline: Option<Instant>,
+    /// The sandbox the modes short of full access run in: the user's own.
+    sandbox: Value,
+    /// The reasoning summary each turn asks for; none when the user's config
+    /// names one.
+    summary: Option<&'static str>,
     replies: mpsc::UnboundedSender<Reply>,
     replies_rx: mpsc::UnboundedReceiver<Reply>,
     closing: bool,
@@ -147,14 +168,63 @@ struct Session {
     sampled: Option<String>,
 }
 
-/// A run in full access is never asked; otherwise every command that isn't
-/// known safe is, and the access mode decides here which reach the user.
-fn approval_policy(access: AccessMode, text: bool) -> &'static str {
-    if text || access == AccessMode::FullAccess {
-        "never"
+/// A run in full access is asked nothing but MCP elicitations; otherwise
+/// every command that isn't known safe is, and the access mode decides here
+/// which reach the user.
+///
+/// ⚠ Not `never` for full access: Codex then refuses elicitations itself
+/// (a connector's or plugin's "Allow …?"), and those tools fail.
+fn approval_policy(access: AccessMode, text: bool) -> Value {
+    if text {
+        json!("never")
+    } else if access == AccessMode::FullAccess {
+        json!({ "granular": {
+            "mcp_elicitations": true,
+            "rules": false,
+            "sandbox_approval": false,
+            "request_permissions": false,
+            "skill_approval": false,
+        }})
     } else {
-        "untrusted"
+        json!("untrusted")
     }
+}
+
+/// The sandbox the user's config sets (`sandbox_mode`, with
+/// `sandbox_workspace_write`), as a turn's `sandboxPolicy`.
+fn configured_sandbox(config: &Value) -> Option<Value> {
+    let write = &config["sandbox_workspace_write"];
+    Some(match config["sandbox_mode"].as_str()? {
+        "read-only" => json!({ "type": "readOnly" }),
+        "danger-full-access" => json!({ "type": "dangerFullAccess" }),
+        "workspace-write" => json!({
+            "type": "workspaceWrite",
+            "writableRoots": write["writable_roots"].as_array().cloned().unwrap_or_default(),
+            "networkAccess": write["network_access"].as_bool().unwrap_or(false),
+            "excludeTmpdirEnvVar": write["exclude_tmpdir_env_var"].as_bool().unwrap_or(false),
+            "excludeSlashTmp": write["exclude_slash_tmp"].as_bool().unwrap_or(false),
+        }),
+        _ => return None,
+    })
+}
+
+/// The sandbox short of full access: the user's configured one, else the
+/// one the thread opened with unless that's full access (ours, from an
+/// earlier run), else workspace writes.
+fn user_sandbox(config: &Value, opened: &Value) -> Value {
+    configured_sandbox(config)
+        .or_else(|| {
+            let kind = opened["type"].as_str()?;
+            (kind != "dangerFullAccess").then(|| opened.clone())
+        })
+        .unwrap_or_else(|| json!({ "type": "workspaceWrite" }))
+}
+
+/// A request Codex has [`REQUEST_TIMEOUT`] to answer.
+async fn ask(client: &Client, method: &str, params: Value) -> Result<Value, String> {
+    tokio::time::timeout(REQUEST_TIMEOUT, client.request(method, params))
+        .await
+        .unwrap_or_else(|_| Err(format!("Codex didn't answer {method} in time")))
 }
 
 /// `thread/start` (or `thread/resume`) parameters. Full access runs
@@ -220,23 +290,37 @@ impl Session {
         } = server;
         let cwd = cwd.map(|c| c.to_string_lossy().into_owned());
         let params = thread_params(request, cwd.as_deref(), launch.text);
+        // The user's own sandbox and summary setting, asked alongside.
+        let config = (!launch.text).then(|| {
+            let read = client.request("config/read", json!({ "cwd": cwd }));
+            tokio::spawn(async move { tokio::time::timeout(CONFIG_TIMEOUT, read).await })
+        });
         let mut resume_note = None;
         let opened = match request.resume.as_deref().filter(|r| !r.is_empty() && !launch.text) {
             Some(thread) => {
                 let mut resume = params.clone();
                 resume.insert("threadId".into(), json!(thread));
                 resume.insert("excludeTurns".into(), json!(true));
-                match client.request("thread/resume", Value::Object(resume)).await {
+                let resume = Value::Object(resume);
+                let mut result = ask(&client, "thread/resume", resume.clone()).await;
+                // Archived in Codex's own app: brought back, then resumed.
+                if let Err(e) = &result
+                    && e.contains("archived")
+                    && ask(&client, "thread/unarchive", json!({ "threadId": thread })).await.is_ok()
+                {
+                    result = ask(&client, "thread/resume", resume).await;
+                }
+                match result {
                     Ok(result) => Ok(result),
                     Err(e) => {
                         resume_note = Some(format!(
                             "Couldn't resume the earlier Codex session ({e}); this continues in a new one."
                         ));
-                        client.request("thread/start", Value::Object(params)).await
+                        ask(&client, "thread/start", Value::Object(params)).await
                     }
                 }
             }
-            None => client.request("thread/start", Value::Object(params)).await,
+            None => ask(&client, "thread/start", Value::Object(params)).await,
         };
         let opened = match opened {
             Ok(opened) => opened,
@@ -253,6 +337,19 @@ impl Session {
             .map(str::to_owned)
             .or_else(|| request.config.model.clone())
             .unwrap_or_default();
+        let config = match config {
+            Some(read) => match read.await {
+                Ok(Ok(Ok(answer))) => answer["config"].clone(),
+                _ => Value::Null,
+            },
+            None => Value::Null,
+        };
+        // Fast mode, off now, may linger on a thread from when it was on;
+        // a tier of the user's own config stays.
+        let tier = opened["serviceTier"].as_str().is_some_and(|t| !t.is_empty());
+        if !launch.text && !request.config.fast_mode() && tier && config["service_tier"].is_null() {
+            client.fire("thread/settings/update", json!({ "threadId": thread_id, "serviceTier": null }));
+        }
 
         let (replies, replies_rx) = mpsc::unbounded_channel();
         let skills = launch
@@ -280,11 +377,15 @@ impl Session {
             skills,
             skills_cache: Arc::clone(&launch.skills),
             resume_note,
+            notices: Vec::new(),
             turn: None,
             queue: VecDeque::new(),
             pending: HashMap::new(),
             settled: Vec::new(),
+            settled_deadline: None,
             interrupt_deadline: None,
+            sandbox: user_sandbox(&config, &opened["sandbox"]),
+            summary: (!launch.text && config["model_reasoning_summary"].is_null()).then_some("auto"),
             replies,
             replies_rx,
             closing: false,
@@ -325,6 +426,11 @@ impl Session {
                 },
                 Some(reply) = self.replies_rx.recv() => self.on_reply(reply).await,
                 _ = sleep_until(self.interrupt_deadline) => self.settle_interrupt().await,
+                _ = sleep_until(self.settled_deadline) => {
+                    // It never said; the next prompt goes anyway.
+                    self.settled.clear();
+                    self.unsettled().await
+                }
             };
             if outcome.is_err() {
                 return self.abandon();
@@ -346,6 +452,9 @@ impl Session {
             if let Some(message) = self.resume_note.take() {
                 self.emit(AgentEvent::Error { message }).await?;
             }
+        }
+        for notice in std::mem::take(&mut self.notices) {
+            self.emit(notice).await?;
         }
         self.sampled = None;
         self.normalizer.start_turn();
@@ -378,7 +487,10 @@ impl Session {
         };
         let replies = self.replies.clone();
         tokio::spawn(async move {
-            let _ = replies.send(Reply::TurnStarted(request.await));
+            let started = tokio::time::timeout(REQUEST_TIMEOUT, request)
+                .await
+                .unwrap_or_else(|_| Err("Codex didn't start the turn in time.".into()));
+            let _ = replies.send(Reply::TurnStarted(started));
         });
         Ok(())
     }
@@ -414,10 +526,23 @@ impl Session {
         if self.fast {
             params["serviceTier"] = json!(FAST_TIER);
         }
-        if self.access == AccessMode::FullAccess && !self.text {
-            params["sandboxPolicy"] = json!({ "type": "dangerFullAccess" });
+        if let Some(summary) = self.summary {
+            params["summary"] = json!(summary);
+        }
+        if !self.text {
+            // Named every turn: it sticks, and full access must not outlast
+            // a switch to another mode.
+            params["sandboxPolicy"] = self.sandbox_policy();
         }
         params
+    }
+
+    fn sandbox_policy(&self) -> Value {
+        if self.access == AccessMode::FullAccess {
+            json!({ "type": "dangerFullAccess" })
+        } else {
+            self.sandbox.clone()
+        }
     }
 
     /// Asks for a guess at the user's next prompt after the completed turn
@@ -500,9 +625,31 @@ impl Session {
             return;
         }
         turn.id = Some(id.to_owned());
-        if turn.interrupt_pending {
+        let interrupt = turn.interrupt_pending;
+        // Codex folded it into a turn that ended here unsettled: that turn's
+        // end is this one's.
+        if let Some(at) = self.settled.iter().position(|s| s == id) {
+            self.settled.remove(at);
+            if self.settled.is_empty() {
+                self.settled_deadline = None;
+            }
+        }
+        if interrupt {
             self.send_interrupt();
         }
+    }
+
+    /// No unsettled turn holds the next prompt back any more: it goes.
+    async fn unsettled(&mut self) -> Result<(), Gone> {
+        self.settled_deadline = None;
+        if self.turn.is_none()
+            && !self.closing
+            && let Some(next) = self.queue.pop_front()
+        {
+            let plan = self.plan;
+            self.begin(next, true, plan).await?;
+        }
+        Ok(())
     }
 
     async fn report_commands(&mut self) -> Result<(), Gone> {
@@ -538,6 +685,9 @@ impl Session {
                 let id = turn["id"].as_str().unwrap_or_default();
                 if let Some(at) = self.settled.iter().position(|s| s == id) {
                     self.settled.remove(at);
+                    if self.settled.is_empty() {
+                        return self.unsettled().await;
+                    }
                     return Ok(());
                 }
                 let ours = self
@@ -592,19 +742,50 @@ impl Session {
                 }
                 Ok(())
             }
+            // The server let the thread go: nothing more comes of it, and
+            // the next prompt resumes it in a new run.
+            "thread/closed" if main => {
+                self.closing = true;
+                self.queue.clear();
+                self.fail_turn("Codex closed the session.").await
+            }
+            "thread/status/changed" if main && params["status"]["type"] == "systemError" => {
+                let message = self
+                    .normalizer
+                    .last_error
+                    .clone()
+                    .unwrap_or_else(|| "Codex hit an internal error.".into());
+                self.fail_turn(&message).await
+            }
             _ => {
                 let between = self.turn.is_none();
                 for event in self.normalizer.notification(method, params) {
                     // Between turns only session state and subagents still
-                    // working have anything to say.
-                    if between && !matches!(event, AgentEvent::Subagent { .. } | AgentEvent::ContextUsage { .. }) {
-                        continue;
+                    // working have anything to say; a notice waits for the
+                    // next reply.
+                    if between {
+                        match event {
+                            AgentEvent::Subagent { .. } | AgentEvent::ContextUsage { .. } => {}
+                            AgentEvent::Notice { .. } if !self.text => {
+                                self.notices.push(event);
+                                continue;
+                            }
+                            _ => continue,
+                        }
                     }
                     self.emit(event).await?;
                 }
                 Ok(())
             }
         }
+    }
+
+    /// Ends a turn in flight as failed; a plan waiting on the user stays.
+    async fn fail_turn(&mut self, message: &str) -> Result<(), Gone> {
+        if self.turn.as_ref().is_some_and(|t| !t.awaiting_plan) {
+            return self.end_turn(DoneStatus::Errored, Some(message.to_owned())).await;
+        }
+        Ok(())
     }
 
     /// A plan-mode turn that produced a plan asks whether to implement it,
@@ -650,6 +831,7 @@ impl Session {
         }
         self.emit(AgentEvent::Done { status }).await?;
         if !self.closing
+            && self.settled.is_empty()
             && let Some(next) = self.queue.pop_front()
         {
             let plan = self.plan;
@@ -671,10 +853,12 @@ impl Session {
         self.client.fire("turn/interrupt", params);
     }
 
-    /// The interrupted turn never reported; end it here.
+    /// The interrupted turn never reported; end it here. The next prompt
+    /// waits a while yet for its end.
     async fn settle_interrupt(&mut self) -> Result<(), Gone> {
         if let Some(id) = self.turn.as_ref().and_then(|t| t.id.clone()) {
             self.settled.push(id);
+            self.settled_deadline = Some(Instant::now() + SETTLED_WAIT);
         }
         self.end_turn(DoneStatus::Interrupted, None).await
     }
@@ -689,7 +873,7 @@ impl Session {
                     text: prompt,
                     files: attachments,
                 };
-                if self.turn.is_some() {
+                if self.turn.is_some() || !self.settled.is_empty() {
                     self.queue.push_back(prompt);
                     Ok(())
                 } else {
@@ -699,9 +883,18 @@ impl Session {
             }
             RunCommand::Answer { request_id, response } => self.answer(request_id, response).await,
             RunCommand::SetModes { access, plan } => {
-                // Every turn names both: they apply from the next one.
+                // Every turn of ours names both: they apply from the next
+                // one. The thread's own settings cover a turn Codex starts.
                 self.access = access;
                 self.plan = plan;
+                if !self.text {
+                    let params = json!({
+                        "threadId": self.thread_id,
+                        "approvalPolicy": approval_policy(access, false),
+                        "sandboxPolicy": self.sandbox_policy(),
+                    });
+                    self.client.fire("thread/settings/update", params);
+                }
                 Ok(())
             }
             // Codex keeps no background tasks of its own to stop.
@@ -719,17 +912,28 @@ impl Session {
                 if self.interrupt_deadline.is_some() {
                     return Ok(());
                 }
-                // Whatever the turn waited on is refused, so it can stop.
+                // Whatever the turn waited on is cancelled (not declined,
+                // which would have it carry on), so it can stop.
                 for (_, pending) in self.pending.drain() {
                     match pending {
-                        Pending::Approval { rpc_id, kind } => {
-                            self.client.respond(&rpc_id, approval_response(&kind, ApprovalDecision::Deny));
-                        }
+                        Pending::Approval { rpc_id, kind } => self.client.respond(&rpc_id, cancel_response(&kind)),
                         Pending::Questions { rpc_id } => self.client.respond(&rpc_id, json!({ "answers": {} })),
                         Pending::Plan => {}
                     }
                 }
                 self.send_interrupt();
+                // Interrupting the turn stops neither its subagents nor the
+                // commands it has running; they would carry on, spending.
+                for (thread, turn) in self.normalizer.child_turns() {
+                    self.client
+                        .fire("turn/interrupt", json!({ "threadId": thread, "turnId": turn }));
+                }
+                for (thread, process) in self.normalizer.running_processes() {
+                    self.client.fire(
+                        "thread/backgroundTerminals/terminate",
+                        json!({ "threadId": thread, "processId": process }),
+                    );
+                }
                 self.interrupt_deadline = Some(Instant::now() + INTERRUPT_SETTLE);
                 Ok(())
             }
@@ -816,52 +1020,87 @@ impl Session {
                     command: unwrap_shell(params["command"].as_str().unwrap_or_default()),
                     description: None,
                 });
+                // A sandboxed command that wants the network names the host.
+                let network = &params["networkApprovalContext"];
+                let host = network["host"].as_str().filter(|h| !h.is_empty());
+                let amendments = params["proposedNetworkPolicyAmendments"]
+                    .as_array()
+                    .is_some_and(|a| !a.is_empty());
+                let reason = match host {
+                    Some(host) => {
+                        let protocol = network["protocol"].as_str().unwrap_or("network");
+                        let access = format!("Wants network access to {host} ({protocol}).");
+                        Some(reason.map_or(access.clone(), |r| format!("{access} {r}")))
+                    }
+                    None => reason,
+                };
+                let title = match params["kind"].as_str() {
+                    Some("writeStdin") => "Send input to command",
+                    _ => "Run command",
+                };
                 let request = InputRequest::Approval {
-                    title: "Run command".into(),
+                    title: title.into(),
                     call: Some(call),
                     tool_call_id: Some(item.to_owned()).filter(|i| !i.is_empty()),
                     reason,
                 };
-                (request, ApprovalKind::Decision, full)
+                let session = offers(params, "acceptForSession");
+                // Full access lets commands run; reaching out of the sandbox's
+                // network policy is still the user's call.
+                (request, ApprovalKind::Decision { session }, full && host.is_none() && !amendments)
             }
             "item/fileChange/requestApproval" => {
                 let files = self.normalizer.paths(item).len();
                 let call_id = if files > 1 { format!("{item}:0") } else { item.to_owned() };
+                // Accepting also opens writes under this root for the session.
+                let root = params["grantRoot"].as_str().filter(|r| !r.is_empty());
+                let reason = match root {
+                    Some(root) => {
+                        let grant = format!("Also allows writing anywhere under {root} for the rest of the session.");
+                        Some(reason.map_or(grant.clone(), |r| format!("{r} {grant}")))
+                    }
+                    None => reason,
+                };
                 let request = InputRequest::Approval {
                     title: if files > 1 { format!("Edit {files} files") } else { "Edit file".into() },
                     call: self.normalizer.call(item).cloned(),
                     tool_call_id: Some(call_id).filter(|i| !i.is_empty()),
                     reason,
                 };
-                let free = full || self.access == AccessMode::AutoAcceptEdits;
-                (request, ApprovalKind::Decision, free)
+                // Auto-accepting edits isn't widening where they may go.
+                let free = full || (self.access == AccessMode::AutoAcceptEdits && root.is_none());
+                (request, ApprovalKind::Decision { session: true }, free)
             }
             "item/permissions/requestApproval" => {
+                let asked = &params["permissions"];
+                let wanted = describe_permissions(asked);
+                let reason = match (reason, wanted) {
+                    (Some(r), Some(w)) => Some(format!("{w}\n\n{r}")),
+                    (r, w) => r.or(w),
+                };
                 let request = InputRequest::Approval {
                     title: "Grant extra permissions".into(),
                     call: None,
                     tool_call_id: None,
                     reason,
                 };
-                (request, ApprovalKind::Permissions(params["permissions"].clone()), full)
+                (request, ApprovalKind::Permissions(asked.clone()), full)
             }
             "mcpServer/elicitation/request" => {
                 let mode = params["mode"].as_str().unwrap_or_default();
-                if !matches!(mode, "form" | "openai/form" | "openaiForm") {
-                    // Nothing here can fill in a URL flow or a verification.
-                    self.client
-                        .respond(&id, approval_response(&ApprovalKind::Elicitation, ApprovalDecision::Deny));
+                if !elicitation::is_form(mode) {
+                    // Nothing here can go through a URL flow or a verification.
+                    self.client.respond(&id, elicitation::cancel());
                     return Ok(());
                 }
-                let server = params["serverName"].as_str().unwrap_or("an MCP server");
                 let message = params["message"].as_str().unwrap_or_default().trim();
                 let request = InputRequest::Approval {
-                    title: format!("Allow {server}"),
+                    title: format!("Allow {}", elicitation::app_name(params)),
                     call: None,
                     tool_call_id: None,
                     reason: Some(message.to_owned()).filter(|m| !m.is_empty()),
                 };
-                (request, ApprovalKind::Elicitation, full)
+                (request, ApprovalKind::Elicitation(params["requestedSchema"].clone()), full)
             }
             "item/tool/requestUserInput" => {
                 if self.text {
@@ -933,13 +1172,66 @@ impl Session {
     }
 }
 
+/// Whether an approval request offers `decision`: when it lists none, all.
+fn offers(params: &Value, decision: &str) -> bool {
+    params["availableDecisions"]
+        .as_array()
+        .is_none_or(|all| all.iter().any(|d| d.as_str() == Some(decision)))
+}
+
+/// What a permissions request asks for, a line each.
+fn describe_permissions(asked: &Value) -> Option<String> {
+    let mut lines = Vec::new();
+    if asked["network"]["enabled"].as_bool() == Some(true) {
+        lines.push("Network access".to_owned());
+    }
+    let fs = &asked["fileSystem"];
+    let paths = |key: &str| -> Vec<String> {
+        fs[key]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|p| p.as_str().map(str::to_owned))
+            .collect()
+    };
+    for (key, verb) in [("read", "Read"), ("write", "Write")] {
+        lines.extend(paths(key).into_iter().map(|p| format!("{verb} {p}")));
+    }
+    for entry in fs["entries"].as_array().into_iter().flatten() {
+        let access = match entry["access"].as_str() {
+            Some("read") => "Read",
+            Some("write") => "Write",
+            Some("deny") => "No access to",
+            _ => continue,
+        };
+        let path = &entry["path"];
+        let shown = path
+            .as_str()
+            .map(str::to_owned)
+            .or_else(|| path.as_object()?.values().find_map(|v| v.as_str().map(str::to_owned)))
+            .unwrap_or_else(|| path.to_string());
+        lines.push(format!("{access} {shown}"));
+    }
+    (!lines.is_empty()).then(|| lines.join("\n"))
+}
+
+/// The answer that cancels a request as the turn stops.
+fn cancel_response(kind: &ApprovalKind) -> Value {
+    match kind {
+        ApprovalKind::Decision { .. } => json!({ "decision": "cancel" }),
+        ApprovalKind::Permissions(_) => approval_response(kind, ApprovalDecision::Deny),
+        ApprovalKind::Elicitation(_) => elicitation::cancel(),
+    }
+}
+
 fn approval_response(kind: &ApprovalKind, decision: ApprovalDecision) -> Value {
     let yes = decision != ApprovalDecision::Deny;
     match kind {
-        ApprovalKind::Decision => json!({
+        ApprovalKind::Decision { session } => json!({
             "decision": match decision {
                 ApprovalDecision::Allow => "accept",
-                ApprovalDecision::AllowSession => "acceptForSession",
+                ApprovalDecision::AllowSession if *session => "acceptForSession",
+                ApprovalDecision::AllowSession => "accept",
                 ApprovalDecision::Deny => "decline",
             }
         }),
@@ -955,13 +1247,7 @@ fn approval_response(kind: &ApprovalKind, decision: ApprovalDecision) -> Value {
             let scope = if decision == ApprovalDecision::AllowSession { "session" } else { "turn" };
             json!({ "permissions": granted, "scope": scope })
         }
-        ApprovalKind::Elicitation => {
-            if yes {
-                json!({ "action": "accept", "content": {}, "_meta": null })
-            } else {
-                json!({ "action": "decline", "content": null, "_meta": null })
-            }
-        }
+        ApprovalKind::Elicitation(schema) => elicitation::response(schema, decision),
     }
 }
 
@@ -1038,7 +1324,9 @@ mod tests {
     #[test]
     fn access_maps_onto_policy_and_sandbox() {
         let p = thread_params(&request(AccessMode::FullAccess), None, false);
-        assert_eq!(p["approvalPolicy"], "never");
+        // Asked nothing but elicitations, which `never` would refuse unseen.
+        assert_eq!(p["approvalPolicy"]["granular"]["mcp_elicitations"], true);
+        assert_eq!(p["approvalPolicy"]["granular"]["sandbox_approval"], false);
         assert_eq!(p["sandbox"], "danger-full-access");
         assert_eq!(p["model"], "m");
         let p = thread_params(&request(AccessMode::Supervised), None, false);
@@ -1051,13 +1339,44 @@ mod tests {
     }
 
     #[test]
+    fn the_users_sandbox_outside_full_access() {
+        let config = json!({"sandbox_mode": "workspace-write",
+            "sandbox_workspace_write": {"network_access": true, "writable_roots": ["/x"]}});
+        let s = user_sandbox(&config, &json!({"type": "dangerFullAccess"}));
+        assert_eq!(s["type"], "workspaceWrite");
+        assert_eq!(s["networkAccess"], true);
+        assert_eq!(s["writableRoots"], json!(["/x"]));
+        // Unconfigured: the thread's own, but never full access left over.
+        assert_eq!(user_sandbox(&Value::Null, &json!({"type": "readOnly"})), json!({"type": "readOnly"}));
+        assert_eq!(
+            user_sandbox(&Value::Null, &json!({"type": "dangerFullAccess"})),
+            json!({"type": "workspaceWrite"})
+        );
+    }
+
+    #[test]
+    fn describes_permissions() {
+        let asked = json!({"network": {"enabled": true}, "fileSystem": {"read": ["/a"], "write": ["/b"],
+            "entries": [{"access": "deny", "path": {"glob_pattern": "**/.env"}}]}});
+        assert_eq!(
+            describe_permissions(&asked).as_deref(),
+            Some("Network access\nRead /a\nWrite /b\nNo access to **/.env")
+        );
+        assert_eq!(describe_permissions(&json!({"network": null, "fileSystem": null})), None);
+    }
+
+    #[test]
     fn answers_and_grants() {
         use ApprovalDecision::*;
-        assert_eq!(approval_response(&ApprovalKind::Decision, Deny), json!({ "decision": "decline" }));
-        assert_eq!(
-            approval_response(&ApprovalKind::Decision, AllowSession),
-            json!({ "decision": "acceptForSession" })
-        );
+        let decision = ApprovalKind::Decision { session: true };
+        assert_eq!(approval_response(&decision, Deny), json!({ "decision": "decline" }));
+        assert_eq!(approval_response(&decision, AllowSession), json!({ "decision": "acceptForSession" }));
+        // Not on offer: once.
+        let once = ApprovalKind::Decision { session: false };
+        assert_eq!(approval_response(&once, AllowSession), json!({ "decision": "accept" }));
+        assert_eq!(cancel_response(&once), json!({ "decision": "cancel" }));
+        assert!(offers(&json!({}), "acceptForSession"));
+        assert!(!offers(&json!({"availableDecisions": ["accept", "decline"]}), "acceptForSession"));
         let asked = json!({ "network": { "enabled": true }, "fileSystem": null });
         assert_eq!(
             approval_response(&ApprovalKind::Permissions(asked.clone()), Allow),
