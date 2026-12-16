@@ -12,6 +12,20 @@ characters, or the app cuts it off), without a closing full stop.
 
 ## Unreleased
 
+### New
+
+- Images Codex generates show in the chat; click one to see it full size
+- Codex commands show their output live as they run
+- Codex's subagents show in the chat
+- Codex's retries, reroutes and MCP servers that fail to start show as notes
+- Files Codex cites open from its replies, and its suggestions read cleanly
+
+### Fixed
+
+- Stopping a Codex chat also stops its running commands and subagents
+- Switching a Codex chat's access mode takes effect on the next prompt
+- MCP servers' questions reach you in Codex chats with full access
+
 ## 0.5.0 — 2026-12-08
 
 ### New
