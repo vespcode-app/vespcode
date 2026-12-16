@@ -12,6 +12,8 @@ characters, or the app cuts it off), without a closing full stop.
 
 ## Unreleased
 
+## 0.5.1 — 2026-12-16
+
 ### New
 
 - Images Codex generates show in the chat; click one to see it full size
