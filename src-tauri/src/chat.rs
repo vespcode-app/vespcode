@@ -347,14 +347,23 @@ pub async fn attachment_add(engine: State<'_, Engine>, path: String) -> Result<A
     engine.store().save_attachment(&name, &bytes).map_err(err)
 }
 
-/// An attachment's bytes as a `data:` URL, for previews.
+/// An attachment's bytes as a `data:` URL, for previews. Also an image Codex
+/// generated, where Codex keeps it.
 #[tauri::command]
 pub async fn attachment_data_url(engine: State<'_, Engine>, path: String, mime_type: String) -> Result<String, String> {
     use base64::Engine as _;
-    if !engine.store().is_attachment(Path::new(&path)) {
+    let generated = !engine.store().is_attachment(Path::new(&path));
+    if generated && !is_generated_image(Path::new(&path)) {
         return Err(format!("{path} isn't an attachment"));
     }
     let bytes = std::fs::read(&path).map_err(err)?;
+    let mime_type = if generated {
+        vespcode_harness::attachments::image_type(&bytes)
+            .ok_or_else(|| format!("{path} isn't an image"))?
+            .to_owned()
+    } else {
+        mime_type
+    };
     // Without a charset, a data URL's text is read as windows-1252, so a page
     // with no `<meta charset>` shows its UTF-8 as mojibake.
     let charset = if mime_type.starts_with("text/") && !mime_type.contains("charset") { ";charset=utf-8" } else { "" };
@@ -362,6 +371,17 @@ pub async fn attachment_data_url(engine: State<'_, Engine>, path: String, mime_t
         "data:{mime_type}{charset};base64,{}",
         base64::engine::general_purpose::STANDARD.encode(bytes)
     ))
+}
+
+/// Whether `path` is a file in Codex's generated images.
+fn is_generated_image(path: &Path) -> bool {
+    let Some(root) = vespcode_harness::codex::generated_images_dir() else {
+        return false;
+    };
+    match (path.canonicalize(), root.canonicalize()) {
+        (Ok(path), Ok(root)) => path.starts_with(root) && path.is_file(),
+        _ => false,
+    }
 }
 
 /// A blank title clears it.

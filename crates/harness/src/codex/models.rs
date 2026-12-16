@@ -128,7 +128,7 @@ fn parse_cache(json: &Value) -> Option<Models> {
 }
 
 /// `$CODEX_HOME`, else `~/.codex`.
-fn codex_home() -> Option<PathBuf> {
+pub(super) fn codex_home() -> Option<PathBuf> {
     match std::env::var_os("CODEX_HOME").filter(|d| !d.is_empty()) {
         Some(dir) => Some(dir.into()),
         None => Some(cli::home_dir()?.join(".codex")),

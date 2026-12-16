@@ -227,7 +227,7 @@ function ImageView({ image, counter }: { image: Attachment; counter?: string }) 
             <header className="relative z-10 flex h-10 shrink-0 items-center gap-3 bg-black/40 pr-2 pl-3 text-[13px]">
                 <span className="min-w-0 truncate font-medium text-white">{image.name}</span>
                 <span className="shrink-0 text-xs text-white/60 tabular-nums">
-                    {[natural && `${natural.width} × ${natural.height}`, formatBytes(image.size), counter]
+                    {[natural && `${natural.width} × ${natural.height}`, image.size > 0 && formatBytes(image.size), counter]
                         .filter(Boolean)
                         .join("  ·  ")}
                 </span>

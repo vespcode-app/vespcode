@@ -74,6 +74,12 @@ const NAME: &str = "codex";
 const PROBE_TTL: Duration = Duration::from_secs(30);
 const PROBE_TIMEOUT: Duration = Duration::from_secs(30);
 
+/// Where Codex keeps the images it generates (`$CODEX_HOME/generated_images`):
+/// an image generation's result is a file in there.
+pub fn generated_images_dir() -> Option<PathBuf> {
+    Some(models::codex_home()?.join("generated_images"))
+}
+
 /// Codex as a [`Harness`]. Its [`Options`] are read as each call starts.
 pub struct Codex {
     options: Box<dyn Fn() -> Options + Send + Sync>,
