@@ -433,7 +433,7 @@ pub enum TranscriptWidth {
 impl Default for ChatSettings {
     fn default() -> Self {
         Self {
-            default_model: "claude-opus-5-5".into(),
+            default_model: "claude-opus-5-6".into(),
             default_effort: ReasoningLevel::High,
             default_fast_mode: false,
             idle_timeout_minutes: 15,

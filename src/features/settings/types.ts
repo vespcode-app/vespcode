@@ -333,7 +333,7 @@ export const DEFAULT_SETTINGS: Settings = {
         showUsageInDock: false
     },
     chat: {
-        defaultModel: "claude-opus-5-5",
+        defaultModel: "claude-opus-5-6",
         defaultEffort: "high",
         defaultFastMode: false,
         idleTimeoutMinutes: 15,

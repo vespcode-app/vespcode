@@ -26,7 +26,8 @@ fn model(id: &str, label: &str, description: &str, reasoning: &[ReasoningLevel])
     }
 }
 
-/// An Opus model: these take fast mode (Claude's `fastMode` setting).
+/// An Opus model that takes fast mode (Claude's `fastMode` setting). Opus 5.6
+/// doesn't: on the Anthropic API it runs at standard speed even with it on.
 fn opus(id: &str, label: &str, description: &str) -> Model {
     Model {
         options: vec![fast_mode_option()],
@@ -40,7 +41,7 @@ pub fn catalog(binary: Option<&Path>) -> Catalog {
     Catalog {
         installed: super::find(binary).is_ok(),
         models: vec![
-            opus("claude-opus-5-5", "Opus 5.5", "Best for everyday, complex tasks"),
+            model("claude-opus-5-6", "Opus 5.6", "Best for everyday, complex tasks", &EFFORTS),
             model(
                 "claude-fable-5-2",
                 "Fable 5.2",
@@ -48,18 +49,20 @@ pub fn catalog(binary: Option<&Path>) -> Catalog {
                 &EFFORTS,
             ),
             model(
-                "claude-sonnet-5-5",
-                "Sonnet 5.5",
+                "claude-sonnet-5-6",
+                "Sonnet 5.6",
                 "Most efficient for simpler tasks",
                 &EFFORTS,
             ),
             model("claude-haiku-5-5", "Haiku 5.5", "Fastest for quick answers", &EFFORTS),
             model("claude-fable-5-1", "Fable 5.1", "Previous generation Fable", &EFFORTS),
+            opus("claude-opus-5-5", "Opus 5.5", "Previous generation Opus, with fast mode"),
             opus("claude-opus-5", "Opus 5", "Previous generation Opus"),
+            model("claude-sonnet-5-5", "Sonnet 5.5", "Previous generation Sonnet", &EFFORTS),
             model("claude-sonnet-5", "Sonnet 5", "Previous generation Sonnet", &EFFORTS),
             model("claude-haiku-4-5", "Haiku 4.5", "Previous generation Haiku", &[]),
         ],
-        default_model: Some("claude-opus-5-5".into()),
+        default_model: Some("claude-opus-5-6".into()),
     }
 }
 
@@ -120,11 +123,12 @@ mod tests {
     }
 
     #[test]
-    fn only_opus_offers_fast_mode() {
+    fn opus_before_5_6_offers_fast_mode() {
         let catalog = catalog(Some(Path::new("/nowhere/claude")));
         assert!(!catalog.installed);
         for model in &catalog.models {
-            assert_eq!(!model.options.is_empty(), model.id.starts_with("claude-opus-"));
+            let fast = model.id.starts_with("claude-opus-") && model.id != "claude-opus-5-6";
+            assert_eq!(!model.options.is_empty(), fast, "{}", model.id);
         }
         let default = catalog.default_model.as_deref();
         assert!(catalog.models.iter().any(|m| Some(m.id.as_str()) == default));

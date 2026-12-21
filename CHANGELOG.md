@@ -12,6 +12,11 @@ characters, or the app cuts it off), without a closing full stop.
 
 ## Unreleased
 
+### New
+
+- Claude Opus 5.6 and Sonnet 5.6, with Claude Code 2.1.354 or later
+- Opus 5.6 is the default model on new installs; your saved default stays
+
 ## 0.5.1 — 2026-12-16
 
 ### New

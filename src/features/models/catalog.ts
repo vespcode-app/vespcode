@@ -49,12 +49,14 @@ const DEV_CLAUDE: Catalog = {
     installed: true,
     models: (
         [
-            ["claude-opus-5-5", "Opus 5.5", "Best for everyday, complex tasks"],
+            ["claude-opus-5-6", "Opus 5.6", "Best for everyday, complex tasks"],
             ["claude-fable-5-2", "Fable 5.2", "Most intelligent model for building agents"],
-            ["claude-sonnet-5-5", "Sonnet 5.5", "Most efficient for simpler tasks"],
+            ["claude-sonnet-5-6", "Sonnet 5.6", "Most efficient for simpler tasks"],
             ["claude-haiku-5-5", "Haiku 5.5", "Fastest for quick answers"],
             ["claude-fable-5-1", "Fable 5.1", "Previous generation Fable"],
+            ["claude-opus-5-5", "Opus 5.5", "Previous generation Opus, with fast mode"],
             ["claude-opus-5", "Opus 5", "Previous generation Opus"],
+            ["claude-sonnet-5-5", "Sonnet 5.5", "Previous generation Sonnet"],
             ["claude-sonnet-5", "Sonnet 5", "Previous generation Sonnet"],
             ["claude-haiku-4-5", "Haiku 4.5", "Previous generation Haiku"]
         ] as const
@@ -63,9 +65,9 @@ const DEV_CLAUDE: Catalog = {
         label,
         description,
         reasoningLevels: id === "claude-haiku-4-5" ? [] : EFFORTS,
-        options: id.startsWith("claude-opus-") ? [FAST_OPTION] : []
+        options: id.startsWith("claude-opus-") && id !== "claude-opus-5-6" ? [FAST_OPTION] : []
     })),
-    defaultModel: "claude-opus-5-5"
+    defaultModel: "claude-opus-5-6"
 };
 
 const DEV_CODEX: Catalog = {
@@ -169,7 +171,7 @@ function fitOptions(
 
 const FAST_MODE = "fastMode";
 
-/** Whether `model` offers fast mode (Opus). */
+/** Whether `model` offers fast mode. */
 export function hasFastMode(model: Model | undefined): boolean {
     return !!model?.options.some((o) => o.id === FAST_MODE);
 }
