@@ -12,6 +12,8 @@ characters, or the app cuts it off), without a closing full stop.
 
 ## Unreleased
 
+## 0.5.2 — 2026-12-21
+
 ### New
 
 - Claude Opus 5.6 and Sonnet 5.6, with Claude Code 2.1.354 or later
